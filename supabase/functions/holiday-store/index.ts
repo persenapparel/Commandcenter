@@ -72,7 +72,14 @@ async function execute(req) {
     if (get && path === 'health') return reply({phase:status.phase, releaseAt:status.release_at, emailConfigured:!!(getEnv('RESEND_TRANSACTIONAL_API_KEY')&&getEnv('RESEND_RECEIPTS_FROM'))});
     if (status.phase !== 'open') return reply({error:'The collection is not yet available.'},423);
   }
-  if(get&&path==='options')return reply({shipping:getEnv('HOLIDAY_SHIPPING_APPROVED')==='true'&&getEnv('HOLIDAY_MERCHANT_PAYMENT_APPROVED')==='true',venmo:getEnv('HOLIDAY_MERCHANT_PAYMENT_APPROVED')==='true'});
+  // Owner enables ordering after inventory and fulfillment are confirmed.
+  // Tax approval records the account holder's decision, independently of the reveal.
+  const ordering = getEnv('HOLIDAY_ORDERS_APPROVED') === 'true' &&
+    getEnv('HOLIDAY_TAX_HANDLING_CONFIRMED') === 'true';
+  if (post && ['order', 'quote'].includes(path) && !ordering) {
+    return reply({error:'Ordering is paused while we confirm availability.'}, 423);
+  }
+  if(get&&path==='options')return reply({ordering,shipping:getEnv('HOLIDAY_SHIPPING_APPROVED')==='true'&&getEnv('HOLIDAY_MERCHANT_PAYMENT_APPROVED')==='true',venmo:getEnv('HOLIDAY_MERCHANT_PAYMENT_APPROVED')==='true'});
   if(get&&path==='catalog')return reply(await rpc('catalog'));
   if(get&&path.startsWith('media/')){
     const key=path.slice(6);if(!/^[a-z0-9-]{1,70}$/.test(key))return reply({error:'Image unavailable.'},404);
