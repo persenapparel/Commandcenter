@@ -7,7 +7,7 @@ const code=await readFile(new URL('../supabase/functions/holiday-store/index.ts'
 const requestId='00000000-0000-4000-8000-000000000001',itemId='00000000-0000-4000-8000-000000000002',userId='00000000-0000-4000-8000-000000000003',orderId='00000000-0000-4000-8000-000000000004';
 const body=()=>({request:requestId,guestCapability:'a'.repeat(64),challenge:'fixture-1',details:{email:' Guest@Example.invalid ',name:'Guest Fixture',phone:'555-0100',fulfillment:'pickup',method:'cash',expected_subtotal:4500,expected_discount:0},lines:[{id:itemId,qty:1}]});
 function fixture(){
- const env={SUPABASE_URL:'https://fixture.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture-only',HOLIDAY_ORDERS_APPROVED:'true',HOLIDAY_TAX_HANDLING_CONFIRMED:'true',HOLIDAY_GUEST_CHECKOUT_APPROVED:'true',HOLIDAY_GUEST_ID_SECRET:'s'.repeat(64),HOLIDAY_GUEST_TURNSTILE_SECRET:'fixture-turnstile-secret',HOLIDAY_GUEST_TURNSTILE_SITE_KEY:'fixture-site',HOLIDAY_GUEST_MAX_UNITS:'6',HOLIDAY_SHIPPING_APPROVED:'true',HOLIDAY_MERCHANT_PAYMENT_APPROVED:'true'};
+ const env={SUPABASE_URL:'https://fixture.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture-service-key-'.repeat(3),HOLIDAY_ORDERS_APPROVED:'true',HOLIDAY_TAX_HANDLING_CONFIRMED:'true',HOLIDAY_GUEST_CHECKOUT_APPROVED:'true',HOLIDAY_GUEST_ID_SECRET:'s'.repeat(64),HOLIDAY_GUEST_TURNSTILE_SECRET:'fixture-turnstile-secret',HOLIDAY_GUEST_TURNSTILE_SITE_KEY:'fixture-site',HOLIDAY_GUEST_MAX_UNITS:'6',HOLIDAY_SHIPPING_APPROVED:'true',HOLIDAY_MERCHANT_PAYMENT_APPROVED:'true'};
  let handler,phase='open',challengeAllowed=true,challengeHost='persenapparel.com',challengeAction='holiday_guest_order',rateAllowed=true,dbCalls=[],orders=new Map(),usedChallenges=new Set(),reservations=0;
  const fetch=async(url,opts={})=>{
    const u=new URL(url),p=u.pathname,b=opts.body?JSON.parse(opts.body):{};
@@ -61,4 +61,13 @@ test('guest discounts, shipping approval and account access stay protected',asyn
  assert.equal((await f.call('order',body())).status,401);
  assert.equal((await f.call('order',body(),{Authorization:'Bearer fixture-account'})).status,201);
  assert.equal(f.orders.get(requestId).p_customer,userId);assert.equal(f.orders.get(requestId).p_details.email,'account@example.invalid');
+});
+
+test('simple mode needs no third-party keys; retains approval and shared rate limit',async()=>{
+ const f=fixture();delete f.env.HOLIDAY_GUEST_TURNSTILE_SECRET;delete f.env.HOLIDAY_GUEST_TURNSTILE_SITE_KEY;delete f.env.HOLIDAY_GUEST_ID_SECRET;delete f.env.HOLIDAY_GUEST_MAX_UNITS;
+ const o=await (await f.call('options')).json();assert.equal(o.guest,true);assert.equal(o.guestSiteKey,null);assert.equal(o.guestMaxUnits,6);
+ const b=body();delete b.challenge;assert.equal((await f.call('guest-order',b)).status,201);assert.equal((await f.call('guest-order',b)).status,201);assert.equal(f.reservations(),1);
+ const rates=f.dbCalls.filter(x=>x.name==='rate');assert.equal(rates.length,6);assert.equal(rates[0].b.p_bucket,rates[3].b.p_bucket);
+ f.rate(false);b.request='00000000-0000-4000-8000-000000000009';assert.equal((await f.call('guest-order',b)).status,429);assert.equal(f.reservations(),1);
+ f.env.HOLIDAY_GUEST_CHECKOUT_APPROVED='false';assert.equal((await f.call('guest-order',b)).status,423);
 });

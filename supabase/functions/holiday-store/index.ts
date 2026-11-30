@@ -38,10 +38,13 @@ async function readBody(req){
 }
 async function digest(value){const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');}
 // Guest capabilities are not customer accounts. Never use an email address or caller-provided UUID as an identity.
-const guestEnabled=()=>getEnv('HOLIDAY_GUEST_CHECKOUT_APPROVED')==='true'&&getEnv('HOLIDAY_GUEST_ID_SECRET').length>=32&&!!getEnv('HOLIDAY_GUEST_TURNSTILE_SECRET')&&!!getEnv('HOLIDAY_GUEST_TURNSTILE_SITE_KEY')&&/^[1-9][0-9]?$/.test(getEnv('HOLIDAY_GUEST_MAX_UNITS'));
+const guestIdentitySecret=()=>getEnv('HOLIDAY_GUEST_ID_SECRET')||service||'';
+const guestMaxUnits=()=>{const n=Number(getEnv('HOLIDAY_GUEST_MAX_UNITS')||'6');return Number.isInteger(n)&&n>=1&&n<=6?n:0;};
+const guestEnabled=()=>getEnv('HOLIDAY_GUEST_CHECKOUT_APPROVED')==='true'&&guestIdentitySecret().length>=32&&guestMaxUnits()>0;
+const challengeConfigured=()=>!!getEnv('HOLIDAY_GUEST_TURNSTILE_SECRET')&&!!getEnv('HOLIDAY_GUEST_TURNSTILE_SITE_KEY');
 async function guestCustomer(capability){
   if(typeof capability!=='string'||!/^[0-9a-f]{64}$/.test(capability))throw error(400,'Guest session unavailable. Return to checkout.');
-  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(getEnv('HOLIDAY_GUEST_ID_SECRET')),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(guestIdentitySecret()),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const bytes=new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('holiday-guest-v1|'+capability)));
   // Version 8 is a separate synthetic identity namespace; the storefront Auth users use v4 UUIDs.
   bytes[6]=(bytes[6]&15)|128;bytes[8]=(bytes[8]&63)|128;
@@ -97,7 +100,7 @@ async function execute(req) {
   if (post && ['order', 'guest-order', 'quote'].includes(path) && !ordering) {
     return reply({error:'Ordering is paused while we confirm availability.'}, 423);
   }
-  if(get&&path==='options')return reply({ordering,guest:ordering&&guestEnabled(),guestSiteKey:ordering&&guestEnabled()?getEnv('HOLIDAY_GUEST_TURNSTILE_SITE_KEY'):null,guestMaxUnits:ordering&&guestEnabled()?Number(getEnv('HOLIDAY_GUEST_MAX_UNITS')):null,shipping:getEnv('HOLIDAY_SHIPPING_APPROVED')==='true'&&getEnv('HOLIDAY_MERCHANT_PAYMENT_APPROVED')==='true',venmo:getEnv('HOLIDAY_MERCHANT_PAYMENT_APPROVED')==='true'});
+  if(get&&path==='options')return reply({ordering,guest:ordering&&guestEnabled(),guestSiteKey:ordering&&guestEnabled()&&challengeConfigured()?getEnv('HOLIDAY_GUEST_TURNSTILE_SITE_KEY'):null,guestMaxUnits:ordering&&guestEnabled()?guestMaxUnits():null,shipping:getEnv('HOLIDAY_SHIPPING_APPROVED')==='true'&&getEnv('HOLIDAY_MERCHANT_PAYMENT_APPROVED')==='true',venmo:getEnv('HOLIDAY_MERCHANT_PAYMENT_APPROVED')==='true'});
   if(get&&path==='catalog')return reply(await rpc('catalog'));
   if(get&&path.startsWith('media/')){
     const key=path.slice(6);if(!/^[a-z0-9-]{1,70}$/.test(key))return reply({error:'Image unavailable.'},404);
@@ -118,13 +121,15 @@ async function execute(req) {
     if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw error(400,'Enter a valid contact email.');
     // Per-account discounts must not be bypassable by creating fresh guest identities.
     if(b.details.discount_code||Number(b.details.expected_discount||0)!==0)throw error(400,'Sign in to use a discount code.');
-    const max=Number(getEnv('HOLIDAY_GUEST_MAX_UNITS'));
+    const max=guestMaxUnits();
     if(!b.lines.length||b.lines.length>24||b.lines.some(l=>!Number.isSafeInteger(l?.qty)||l.qty<1)||b.lines.reduce((n,l)=>n+l.qty,0)>max)throw error(400,'Guest quantity limit exceeded. Sign in or contact us for larger orders.');
     if(b.details.fulfillment==='shipping'&&(getEnv('HOLIDAY_SHIPPING_APPROVED')!=='true'||getEnv('HOLIDAY_MERCHANT_PAYMENT_APPROVED')!=='true'))throw error(409,'Shipping is not yet available. Please choose local pickup.');
     if(b.details.method==='venmo'&&getEnv('HOLIDAY_MERCHANT_PAYMENT_APPROVED')!=='true')throw error(409,'This payment method is not yet available.');
     const customer=await guestCustomer(b.guestCapability);
-    await guestChallenge(b.challenge);
-    for(const part of ['guest-email|'+email,'guest-customer|'+customer,'guest-challenge|'+b.challenge]){
+    if(challengeConfigured())await guestChallenge(b.challenge);
+    // Shared budget also applies to direct requests, so rotating emails or sessions cannot evade it.
+    // Existing database limiter uses an atomic fixed 15-minute window.
+    for(const part of ['guest-global-v1','guest-email|'+email,'guest-customer|'+customer,...(challengeConfigured()?['guest-challenge|'+b.challenge]:[])]){
       if(!await rpc('rate',{p_bucket:await digest(service+'|'+part)}))throw error(429,'Too many attempts. Try again in 15 minutes.');
     }
     const details={...b.details,email,discount_code:'',expected_discount:0};
