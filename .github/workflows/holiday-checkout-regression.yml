@@ -5,6 +5,8 @@ on:
       - 'supabase/migrations/20261127221000_holiday_venmo.sql'
       - 'supabase/migrations/20261130212432_christmas_2026_final_catalog_prices_and_shipping.sql'
       - 'tests/holiday-checkout-fixture.sql'
+      - 'supabase/functions/holiday-store/**'
+      - 'tests/holiday-guest-edge.test.mjs'
       - '.github/workflows/holiday-checkout-regression.yml'
   workflow_dispatch:
 permissions:
@@ -35,3 +37,9 @@ jobs:
         env:
           PGPASSWORD: fixture_only
         run: psql -h 127.0.0.1 -p 5432 -U postgres -d holiday_checkout_test -v ON_ERROR_STOP=1 -f tests/holiday-checkout-fixture.sql
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify isolated guest Edge Function
+        run: node --test tests/holiday-guest-edge.test.mjs
