@@ -110,6 +110,31 @@ function pickVariant(title,options){
  }
  if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
 }
+// Images-only enhancement: keep the existing icon slot, and retain its icon
+// until the gated storefront thumbnails have loaded successfully.
+function loadQuickProductPhotos(icon,variants){
+ if(Date.now()<Date.parse('2026-12-01T05:00:00Z'))return;
+ const keyByCode={'CEH-RD':'hoodie-red','CEH-GN':'hoodie-green','CEC-RD':'crewneck-red','CEC-GN':'crewneck-green','WLL-NV':'long-sleeve-navy','WLL-TN':'long-sleeve-tan'};
+ const keys=[...new Set(variants.map(v=>{
+  const match=/^PA26-(CEH|CEC|WLL)-(RD|GN|NV|TN)-[A-Z0-9]+$/i.exec(String(v.sku||''));
+  return match?keyByCode[(match[1]+'-'+match[2]).toUpperCase()]:null;
+ }).filter(Boolean))];
+ if(!keys.length||keys.length>2)return;
+ const strip=document.createElement('span');
+ strip.style.cssText='display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;overflow:hidden;pointer-events:none';
+ strip.setAttribute('aria-hidden','true');
+ let remaining=keys.length,failed=false;
+ for(const key of keys){
+  const img=document.createElement('img');
+  img.alt='';img.width=keys.length===1?36:18;img.height=36;
+  img.style.cssText='object-fit:contain;display:block;flex:none;pointer-events:none';
+  img.decoding='async';img.referrerPolicy='no-referrer';
+  img.onload=()=>{if(--remaining===0&&!failed&&icon.isConnected)icon.replaceChildren(strip)};
+  img.onerror=()=>{failed=true};
+  strip.append(img);
+  img.src='https://persenapparel.com/api/holiday/media/'+key;
+ }
+}
 function renderQuickCatalog(){
  const host=by('catalog'),filters=by('category-filters');host.replaceChildren();filters.replaceChildren();
  const q=by('search').value.trim().toLowerCase();
@@ -141,6 +166,7 @@ function renderQuickCatalog(){
   const tile=document.createElement('button');tile.type='button';tile.className='quick-product'+(pinned.includes(g.name.toLowerCase())?' event-featured':'');
   tile.disabled=!ready.length||employeeMode==='inventory';tile.setAttribute('aria-label','Choose size and color for '+g.name);
   const icon=document.createElement('span');icon.className='quick-symbol';icon.textContent=TYPE_ICONS[g.type]||TYPE_ICONS.other;
+  loadQuickProductPhotos(icon,g.variants);
   const badge=document.createElement('span');badge.className='quick-count';badge.textContent=total+' in stock';
   const title=document.createElement('span');title.className='quick-name';title.textContent=g.name;
   const detail=document.createElement('span');detail.className='quick-detail';
