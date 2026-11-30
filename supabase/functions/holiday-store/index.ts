@@ -113,9 +113,9 @@ async function execute(req) {
     if(!guestEnabled())throw error(423,'Guest checkout is currently unavailable.');
     if(req.headers.has('authorization'))throw error(400,'Use the separate account checkout.');
     const b=await readBody(req);
-    if(!b||typeof b.details!=='object'||!b.details||!Array.isArray(b.lines)||typeof b.request!=='string'||!/^[0-9a-f-]{36}$/i.test(b.request))throw error(400,'Check your bag and contact details.');
+    if(!b||typeof b.details!=='object'||!b.details||!Array.isArray(b.lines)||typeof b.request!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(b.request))throw error(400,'Check your bag and contact details.');
     const email=typeof b.details.email==='string'?b.details.email.trim().toLowerCase():'';
-    if(email.length>254||!/^\S+@[^\s@]+\.[^\s@]+$/.test(email))throw error(400,'Enter a valid contact email.');
+    if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw error(400,'Enter a valid contact email.');
     // Per-account discounts must not be bypassable by creating fresh guest identities.
     if(b.details.discount_code||Number(b.details.expected_discount||0)!==0)throw error(400,'Sign in to use a discount code.');
     const max=Number(getEnv('HOLIDAY_GUEST_MAX_UNITS'));
