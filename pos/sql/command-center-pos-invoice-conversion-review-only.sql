@@ -70,19 +70,19 @@ grant execute on function public.convert_accepted_pos_estimate(uuid) to authenti
 -- Owner-only current response summaries for the existing document tracker.
 create or replace function public.list_pos_estimate_responses()
 returns table(invoice_id uuid,response text,change_message text,responded_at timestamptz)
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 begin
  if auth.uid() is null or not public.is_persen_admin() then
   raise exception 'Owner authorization required' using errcode='42501';
  end if;
  return query select r.invoice_id,r.response,r.change_message,r.responded_at
  from public.estimate_customer_responses r join public.business_invoices d on d.id=r.invoice_id
- where d.document_type='Estimate' and d.invoice_number ~ '^EST-POS-[A-F0-9]{48}
+ where d.document_type='Estimate' and d.invoice_number ~ '^EST-POS-[A-F0-9]{48}$'
  and lower(d.status::text) in ('draft','sent')
  and r.snapshot_hash=public.estimate_response_snapshot(d)
  and r.email_hash=encode(extensions.digest(lower(trim(d.customer_email)),'sha256'),'hex')
  order by r.responded_at desc limit 300;
-end $;
+end $$;
 revoke all on function public.list_pos_estimate_responses() from public,anon,authenticated;
 grant execute on function public.list_pos_estimate_responses() to authenticated;
 commit;

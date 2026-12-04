@@ -73,6 +73,11 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run connected barcode and receipt-safety tests (offline)
         run: node --test pos/tests/*.test.cjs
+      - name: Run native showroom estimate and recovery tests (mock services only)
+        run: |
+          node --experimental-strip-types --test pos/tests/showroom-estimate-*.test.mjs
+          node pos/preorder-durable-recovery.test.cjs
+          node pos/preorder-view-recovery.test.cjs
       - name: Fail if a browser PIN is embedded in the staging home
         run: node pos/staging-access-guard.cjs
       - name: Test POS holiday and Simple Black appearance safeguards
@@ -118,6 +123,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f pos/tests/staging-owner-self-enrollment-sql-test.sql
           psql -v ON_ERROR_STOP=1 -f pos/tests/staging-staff-authorized-begin-sql-test.sql
           psql -v ON_ERROR_STOP=1 -f pos/tests/staging-register-scoped-resume-sql-test.sql
+          # Parse/install review-only estimate schema in disposable runner database, never hosted.
+          psql -v ON_ERROR_STOP=1 -f pos/sql/showroom-estimate-staging-draft.sql
       - name: Build separate credential-free customer-origin project (CI placeholders only)
         run: |
           node pos/build-guest-pages.mjs
