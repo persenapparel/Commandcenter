@@ -69,6 +69,34 @@ begin
   perform pos_internal.showroom_require_full_payment('online',req,'venmo',null);
   raise exception 'expected rejection';
  exception when others then if sqlerrm<>'Full verified payment required; deposits not accepted' then raise; end if; end;
+ -- Expiry/cancel is private and leaves a tombstone; repeat release does not
+ -- free another order's inventory, and a released request cannot be reused.
+ begin
+  perform pos_internal.showroom_release_batch('online',req,'expired');
+  raise exception 'expected rejection';
+ exception when others then if sqlerrm<>'Preorder hold not expired' then raise; end if; end;
+ if not pos_internal.showroom_release_batch('online',req,'cancelled')
+ or not pos_internal.showroom_release_batch('online',req,'cancelled')
+ then raise exception 'Cancellation did not remain idempotent'; end if;
+ if (select reserved_quantity from pos_internal.showroom_incoming_allocations where id=h)<>1
+ or (select reserved_quantity from pos_internal.showroom_incoming_allocations where id=c)<>1
+ or (select count(*) from pos_internal.showroom_incoming_reservations where channel='online' and request_id=req and released_at is not null)<>2
+ then raise exception 'Cancellation failed ledger reconciliation'; end if;
+ begin
+  perform pos_internal.showroom_reserve_batch('online',req,lines,'shipping');
+  raise exception 'expected rejection';
+ exception when others then if sqlerrm<>'Preorder hold no longer active' then raise; end if; end;
+ update pos_internal.showroom_preorder_batches set expires_at=clock_timestamp()-interval '1 second' where channel='pos' and request_id=req;
+ begin
+  perform pos_internal.showroom_require_full_payment('pos',req,'cash',9000);
+  raise exception 'expected rejection';
+ exception when others then if sqlerrm<>'Full verified payment required; deposits not accepted' then raise; end if; end;
+ if not pos_internal.showroom_release_batch('pos',req,'expired') then raise exception 'Expiry failed'; end if;
+ if (select reserved_quantity from pos_internal.showroom_incoming_allocations where id=h)<>0
+ or (select reserved_quantity from pos_internal.showroom_incoming_allocations where id=c)<>0
+ then raise exception 'Expiry did not restore capacity'; end if;
+ if has_function_privilege('authenticated','pos_internal.showroom_release_batch(text,uuid,text)','execute')
+ then raise exception 'Unexpected release grant'; end if;
  if has_function_privilege('authenticated','pos_internal.showroom_reserve_batch(text,uuid,jsonb,text)','execute')
  or has_function_privilege('authenticated','pos_internal.showroom_require_full_payment(text,uuid,text,integer)','execute')
  or has_function_privilege('anon','public.pos_showroom_owner_verify_allocation(uuid,text,uuid,uuid,text,text,text,integer,text)','execute')
