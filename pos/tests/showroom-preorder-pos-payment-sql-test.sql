@@ -15,6 +15,7 @@ declare
  req uuid; alloc uuid; checkout uuid; sale uuid;
  login jsonb; shift uuid; secret text; result jsonb; items jsonb;
  amount integer; tender_method text; guest_token text; details jsonb;
+ source_payload jsonb; remote_order uuid; previous_remote uuid;
 begin
  perform set_config('request.jwt.claim.sub',owner::text,true);
  result:=public.pos_owner_enroll_staff_self(repeat('P',32),'123456','Payment CI Owner');
@@ -139,6 +140,31 @@ begin
   if not exists(select 1 from pos_internal.showroom_paid_order_outbox o where o.request_id=req and o.sale_id=sale
    and o.payload->>'paid_cents'=amount::text and o.payload->>'method'=tender_method
    and o.payload->'customer'->>'email'='ci@example.invalid') then raise exception 'Paid order outbox missing'; end if;
+  -- The private outbox cannot be acknowledged with a fabricated or changed
+  -- payload, and one remote order cannot represent two independent sales.
+  select p.payload into strict source_payload from pos_internal.showroom_pending_paid_orders(100) p
+  where p.request_id=req and p.sale_id=sale;
+  remote_order:=gen_random_uuid();
+  begin
+   perform pos_internal.showroom_ack_paid_order(req,sale,remote_order,source_payload||jsonb_build_object('paid_cents',0));
+   raise exception 'expected rejection';
+  exception when others then if sqlerrm<>'Paid order acknowledgment evidence mismatch' then raise; end if; end;
+  if previous_remote is not null then
+   begin
+    perform pos_internal.showroom_ack_paid_order(req,sale,previous_remote,source_payload);
+    raise exception 'expected rejection';
+   exception when unique_violation then null; end;
+  end if;
+  if pos_internal.showroom_ack_paid_order(req,sale,remote_order,source_payload) is distinct from remote_order
+  or pos_internal.showroom_ack_paid_order(req,sale,remote_order,source_payload) is distinct from remote_order
+  then raise exception 'Delivery acknowledgment not idempotent'; end if;
+  begin
+   perform pos_internal.showroom_ack_paid_order(req,sale,gen_random_uuid(),source_payload);
+   raise exception 'expected rejection';
+  exception when others then if sqlerrm<>'Paid order acknowledgment conflict' then raise; end if; end;
+  if exists(select 1 from pos_internal.showroom_pending_paid_orders(100) p where p.request_id=req)
+  then raise exception 'Acknowledged order returned as pending'; end if;
+  previous_remote:=remote_order;
   begin
    perform pos_internal.showroom_release_batch('pos',req,'cancelled');
    raise exception 'expected rejection';
@@ -159,6 +185,9 @@ begin
  or has_function_privilege('authenticated','pos_internal.showroom_stage_pos_order(uuid,text,uuid,uuid,uuid,jsonb)','execute')
  or has_table_privilege('authenticated','pos_internal.showroom_paid_order_outbox','select')
  or has_table_privilege('authenticated','pos_internal.showroom_pos_payment_bindings','insert')
+ or has_function_privilege('authenticated','pos_internal.showroom_ack_paid_order(uuid,uuid,uuid,jsonb)','execute')
+ or has_function_privilege('service_role','pos_internal.showroom_pending_paid_orders(integer)','execute')
+ or has_table_privilege('anon','pos_internal.showroom_paid_order_sync_ack','select')
  then raise exception 'Unexpected payment adapter grants'; end if;
 end $test$;
 -- Force the deferred checks before fixture rollback; a rollback alone would
