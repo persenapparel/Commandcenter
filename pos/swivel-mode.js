@@ -550,6 +550,14 @@
    if(!canUseRegister()||!bridge)throw Error('Unlock employee register first');
    return bridge.saveEstimate(request);
   },
+  estimateRecoveryStatus:()=>{
+   if(!canUseRegister()||!bridge)throw Error('Unlock employee register first');
+   return bridge.estimateRecoveryStatus();
+  },
+  acknowledgeEstimate:request=>{
+   if(!canUseRegister()||!bridge)throw Error('Unlock employee register first');
+   return bridge.acknowledgeEstimate(request);
+  },
   employee:()=>bridge?.state?.().employee||null,
   showEmployeeHome:()=>showEmployeeHome(),
   requestRegisterOpen:openShiftDialog,
