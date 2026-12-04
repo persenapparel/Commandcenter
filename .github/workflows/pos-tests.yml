@@ -126,6 +126,9 @@ jobs:
           # Parse/install review-only estimate schema in disposable runner database, never hosted.
           psql -v ON_ERROR_STOP=1 -f pos/sql/showroom-estimate-staging-draft.sql
           psql -v ON_ERROR_STOP=1 -f pos/tests/showroom-estimate-authorization-sql-test.sql
+          # Destination is a separate empty local database, never the POS database.
+          psql -v ON_ERROR_STOP=1 -c 'create database showroom_destination_test'
+          psql -v ON_ERROR_STOP=1 -d showroom_destination_test -f pos/tests/showroom-paid-destination-sql-test.sql
       - name: Run disposable preorder backend and shared incoming reservation race
         run: bash pos/tests/run-showroom-preorder-disposable.sh
       - name: Build separate credential-free customer-origin project (CI placeholders only)
