@@ -4,7 +4,7 @@ const src=fs.readFileSync('pos/swivel-mode.js','utf8');
 const build=fs.readFileSync('pos/build-pages.mjs','utf8');
 const markup=fs.readFileSync('pos/register.html','utf8');
 const extract=(a,b)=>{const start=src.indexOf(a),end=src.indexOf(b,start);assert.ok(start>=0&&end>start,a);return src.slice(start,end)};
-const compose=new Function('employeeHome','document','api','window','config','canUseRegister','loadEstimateEditor','showEmployeeHome','transition',
+const compose=new Function('employeeHome','document','api','window','config','canUseRegister','loadEstimateEditor','showEmployeeHome','transition','bridge',
  'let showroomView=null,showroomEpoch=0;'+extract(' function closeShowroom(){',' function hideEmployeeHome(){')+';return {openShowroom,closeShowroom,active:()=>showroomView?.kind}');
 function harness({released=false,locked=false,cart=false,checkout=false,homeFlag='true',transition=false,missing=false}={}){
  let pendingImport,unlocked=!locked;const calls=[],nodes=new Map();let mounted;
@@ -15,7 +15,7 @@ function harness({released=false,locked=false,cart=false,checkout=false,homeFlag
   PersenPOSSwivel:{saveEstimate(request){calls.push(['saveEstimate',request]);return Promise.resolve({document_type:'Estimate'})}}};
  const config={showroomEstimatesEnabled:released};
  const loadEstimateEditor=()=>new Promise(resolve=>{pendingImport=()=>resolve({mountEstimateEditor(host,opts){calls.push('estimate');mounted=opts;return {destroy(){calls.push('dispose-estimate')}}}})});
- const navigation=compose(home,document,api,window,config,()=>unlocked,loadEstimateEditor,()=>calls.push('home'),transition);
+ const navigation=compose(home,document,api,window,config,()=>unlocked,loadEstimateEditor,()=>calls.push('home'),transition,{state:()=>({estimatePending:false,estimateInterrupted:false})});
  return {...navigation,calls,element,home,document,mounted:()=>mounted,lock(){unlocked=false;navigation.closeShowroom()},resolveImport:()=>pendingImport?.()};
 }
 test('preorder mounts the actual view contract in preview-only mode and exits cleanly',async()=>{
