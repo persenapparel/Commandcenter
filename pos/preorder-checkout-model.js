@@ -36,15 +36,15 @@
  }
  function createController({isAuthorized,adapter,newId,now=Date.now}){
   if(typeof isAuthorized!=='function'||typeof newId!=='function')throw Error('Employee session adapter required.');
-  let pending=false,request=null,quote=null,state='draft';
+  let pending=false,request=null,quote=null,state='draft',recovery=null;
   const guard=()=>{if(isAuthorized()!==true)throw Error('Employee badge required.')};
   function prepare(lines,fulfillment,customer,ack){
    guard();if(pending||['uncertain','handed_off','inquiry_saved'].includes(state))throw Error('Resolve previous request first.');
    if(ack!==true)throw Error('Confirm delayed fulfillment.');
-   const p=preview(lines,fulfillment);request={request_id:newId(),items:p.items,fulfillment,customer:customerOf(customer,fulfillment),delayed_fulfillment_ack:true};quote=null;state='draft';return p;
+   const p=preview(lines,fulfillment),id=newId();if(typeof id!=='string'||!id||id.length>100)throw Error('Secure request identity unavailable.');request={request_id:id,items:p.items,fulfillment,customer:customerOf(customer,fulfillment),delayed_fulfillment_ack:true};quote=null;state='draft';return p;
   }
   function invalidate(){if(pending||['uncertain','handed_off','inquiry_saved'].includes(state))return false;request=null;quote=null;state='draft';return true}
-  function clear(){request=null;quote=null;if(pending)state='uncertain'}
+  function clear(){request=null;quote=null;/* Mutation recovery remains in memory until its promise settles. */}
   async function checkQuote(){
    guard();if(!request||pending||['uncertain','handed_off','inquiry_saved'].includes(state))throw Error('Checkout is not ready.');
    pending=true;quote=null;try{
@@ -59,7 +59,7 @@
    const paid=kind==='handoff';if(!paid&&kind!=='inquiry')throw Error('Unknown action.');
    if(paid&&(!paymentGate(quote,request,now())||typeof adapter?.handoff!=='function'))throw Error('Paid preorders are unavailable.');
    if(!paid&&typeof adapter?.inquiry!=='function')throw Error('Inquiry saving is not connected.');
-   pending=true;const id=request.request_id;
+   pending=true;const id=request.request_id;recovery=Object.freeze({request_id:id,operation:kind});
    try{
     const r=paid?await adapter.handoff({request_id:id,quote_id:quote.quote_id}):await adapter.inquiry(copy(request));
     if(paid){
@@ -69,11 +69,11 @@
      guard();if(r?.kind!=='christmas_preorder_inquiry'||r.request_id!==id||r.saved!==true||r.payment_status!=='not_paid'||r.fulfillment_status!=='not_reserved'||typeof r.inquiry_id!=='string'||!r.inquiry_id)throw Error('Inquiry not verified.');
      state='inquiry_saved';
     }
-    request=null;quote=null;return state;
+    request=null;quote=null;recovery=null;return state;
    }catch{state='uncertain';request=null;quote=null;throw Error('Result unverified. Owner must recover the request before another submission.')}
    finally{pending=false}
   }
-  return Object.freeze({prepare,invalidate,clear,checkQuote,submit,status:()=>({state,pending,canPay:!pending&&isAuthorized()===true&&typeof adapter?.handoff==='function'&&!!request&&paymentGate(quote,request,now()),canInquire:!pending&&isAuthorized()===true&&typeof adapter?.inquiry==='function'&&!!request&&!['uncertain','handed_off','inquiry_saved'].includes(state)})});
+  return Object.freeze({prepare,invalidate,clear,checkQuote,submit,recovery:()=>recovery,status:()=>({state,pending,canPay:!pending&&isAuthorized()===true&&typeof adapter?.handoff==='function'&&!!request&&paymentGate(quote,request,now()),canInquire:!pending&&isAuthorized()===true&&typeof adapter?.inquiry==='function'&&!!request&&!['uncertain','handed_off','inquiry_saved'].includes(state)})});
  }
  function publicSummary(lines,fulfillment){const p=preview(lines,fulfillment);return {...p,items:p.items.map(x=>({...x,unit_cents:PRICE,line_cents:x.qty*PRICE})),title:'Christmas preorder',payment_status:'not_paid',fulfillment_status:'awaiting_stock',notice:'Delayed fulfillment. No delivery date is guaranteed.'}}
  return Object.freeze({PRICE,SHIPPING,FREE_AT,families:Object.freeze(families),colors:Object.freeze(colors),sizes:Object.freeze(sizes),preview,customerOf,paymentGate,createController,publicSummary});
