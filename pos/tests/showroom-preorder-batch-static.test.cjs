@@ -15,6 +15,9 @@ function checkBatch(sql){
  check("only owner verification RPC granted",(sql.match(/grant execute on function public\./g)||[]).length===1&&sql.includes("grant execute on function public.pos_showroom_owner_verify_allocation"));
  check("no physical inventory or payment writes",!/\b(?:insert into|update|delete from)\s+public\.(?:stock_items|pos_checkouts|pos_sales|pos_payments|pos_print_jobs)\b/i.test(sql));
  check("four complete function bodies",(sql.match(/\$\$/g)||[]).length===8&&(sql.match(/set search_path=''/g)||[]).length===4);
+ check("paid state linked to unique existing sale",sql.includes("pos_sale_id uuid unique references public.pos_sales(id)")&&sql.includes("state='paid' and channel='pos'"));
+ check("paid requires method and evidence",sql.includes("paid_at is not null and paid_method is not null and pos_sale_id is not null"));
+ check("paid reservation release blocked",release.includes("v_batch.state='paid' then raise exception 'Paid preorder cannot be released'"));
  check("bounded hold duration",sql.includes("clock_timestamp()+interval '15 minutes'"));
  check("terminal retries rejected",batch.includes("v_old.state<>'held' or v_old.expires_at<=clock_timestamp()"));
  for(const fragment of ["p_reason not in ('expired','cancelled')","where channel=p_channel and request_id=p_request for update","if v_batch.state=p_reason then return true","v_batch.expires_at>v_now","released_at is null","order by allocation_id for update","reserved_quantity=reserved_quantity-v_line.qty","reserved_quantity>=v_line.qty","set released_at=v_now where id=v_line.id","set state=p_reason,released_at=v_now"])check("release: "+fragment,release.includes(fragment));
