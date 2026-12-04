@@ -1,6 +1,6 @@
 'use strict';
 // Run after integrate-showroom-checkout.cjs --apply in the reviewed integration worktree only.
-const B=require('../staging-handoff-bridge.cjs'),I=require('../showroom-inquiry-adapter.js'),M=require('../preorder-checkout-model.js');
+const B=require('../staging-handoff-bridge.cjs'),I=require('../preorder-inquiry-contract.js'),M=require('../preorder-checkout-model.js');
 async function suite(B,I,M){
  let n=0;const eq=(a,b)=>{if(a!==b)throw Error('Expected '+b+' got '+a);n++};
  const rejects=async fn=>{let bad=false;try{await fn()}catch{bad=true}eq(bad,true)};
