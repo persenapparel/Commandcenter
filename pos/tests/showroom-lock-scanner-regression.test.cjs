@@ -1,0 +1,38 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const {createStagingHandoffBridge}=require('../staging-handoff-bridge.cjs');
+test('estimate save survives neither an idle lock nor subsequent original-badge unlock',async()=>{
+ const REGISTER='00000000-0000-4000-8000-000000000001',SHIFT='00000000-0000-4000-8000-000000000002',SECRET='a'.repeat(64);
+ const req={request_id:'00000000-0000-4000-8000-000000000003',print:false,estimate:{customer_name:'Mock'},owner_badge:'mock-owner-badge',owner_pin:'mock-pin'};
+ let calls=[],resolve;
+ const client={rpc:async(name,args)=>{calls.push(name);if(name==='pos_staff_start_shift')return {data:{ok:true,shift_id:SHIFT,shift_secret:SECRET,first_name:'Test',role:'cashier',expires_at:'2099-01-01T00:00:00Z'}};if(name==='pos_staff_resume_shift')return {data:{ok:args.p_badge==='correct-badge',first_name:'Test',role:'cashier'}};throw Error('unexpected RPC')},invokeEstimate:()=>{calls.push('estimate');return new Promise(r=>resolve=r)}};
+ const b=createStagingHandoffBridge({client,getRegisterId:async()=>REGISTER,getStaffCheckoutRequest:async()=>{calls.push('retail preparation');throw Error('fixture')},lockAndVerifyCashier:async()=>false,openGuest:async()=>{},restoreCashier:async()=>{},unlockRegisterForNextSale:async()=>true,finishAuthoritativeSale:async()=>{},clearGuest:async()=>{},showHome:async()=>{}});
+ await b.startShift({badge:'correct-badge',pin:'123456'});
+ const pending=b.saveEstimate(req);assert.equal(b.state().estimatePending,true);
+ await assert.rejects(b.handToCustomer());assert.ok(!calls.includes('retail preparation'));
+ assert.equal(b.lockForIdle(),true);assert.equal(b.state().estimateInterrupted,true);
+ await b.unlockIdle('correct-badge');assert.equal(b.state().locked,false);
+ await assert.rejects(b.handToCustomer());assert.ok(!calls.includes('retail preparation'));
+ resolve({data:{document_type:'Estimate'}});await assert.rejects(pending);
+ assert.equal(b.state().estimatePending,false);assert.equal(b.state().estimateInterrupted,true);
+ await assert.rejects(b.saveEstimate(req));assert.equal(calls.filter(x=>x==='estimate').length,1);
+ await assert.rejects(b.handToCustomer());assert.ok(calls.includes('retail preparation'));
+});
+test('HID wedge accepts retail and inventory scans only in authenticated register modes',()=>{
+ const src=fs.readFileSync('pos/register.js','utf8');const begin=src.indexOf("let wedgeBuffer="),end=src.indexOf('function labelCsvCell',begin);
+ assert.ok(begin>=0&&end>begin);
+ let listener,now=0,authorized=true,closed=false,mode='sales',focus=null,scanMode='sales';const calls=[];
+ const window={addEventListener:(name,fn)=>listener=fn,PersenPOSSwivel:{canUseRegister:()=>authorized}};
+ const document={body:{classList:{contains:()=>closed},dataset:{employeeMode:mode}},get activeElement(){return focus}};
+ new Function('window','document','performance','scanSku','checkInventorySku','checkout','busy','pendingCash','getMode',src.slice(begin,end).replaceAll("scanMode==='inventory'","getMode()==='inventory'"))(window,document,{now:()=>now},sku=>calls.push(['sale',sku]),sku=>calls.push(['inventory',sku]),false,false,false,()=>scanMode);
+ const key=k=>{now+=20;listener({key:k,preventDefault(){}})};
+ const scan=()=>{for(const k of ['A','B','C','Enter'])key(k)};
+ scan();assert.deepEqual(calls,[['sale','ABC']]);
+ document.body.dataset.employeeMode='inventory';scanMode='inventory';scan();assert.deepEqual(calls.at(-1),['inventory','ABC']);
+ for(const off of ['showroom','home','']){document.body.dataset.employeeMode=off;scan()}assert.equal(calls.length,2);
+ document.body.dataset.employeeMode='sales';scanMode='sales';authorized=false;scan();assert.equal(calls.length,2);
+ authorized=true;closed=true;scan();assert.equal(calls.length,2);
+ closed=false;focus={matches:()=>true,isContentEditable:false};scan();assert.equal(calls.length,2);
+ focus=null;key('A');key('B');authorized=false;key('C');authorized=true;key('Enter');assert.equal(calls.length,2);
+ scan();assert.deepEqual(calls.at(-1),['sale','ABC']);assert.equal(calls.length,3);
+});
