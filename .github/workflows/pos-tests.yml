@@ -125,6 +125,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f pos/tests/staging-register-scoped-resume-sql-test.sql
           # Parse/install review-only estimate schema in disposable runner database, never hosted.
           psql -v ON_ERROR_STOP=1 -f pos/sql/showroom-estimate-staging-draft.sql
+          psql -v ON_ERROR_STOP=1 -f pos/tests/showroom-estimate-authorization-sql-test.sql
       - name: Run disposable preorder backend and shared incoming reservation race
         run: bash pos/tests/run-showroom-preorder-disposable.sh
       - name: Build separate credential-free customer-origin project (CI placeholders only)
