@@ -26,10 +26,10 @@ globalThis.fetch=async (url,opts)=>{
   const previous=approvals.get(body.p_request);
   if(previous&&previous!==body.p_details_sha256)return Response.json({approved:false});
   approvals.set(body.p_request,body.p_details_sha256);
-  return Response.json({approved:true,request_id:body.p_request,details_sha256:forgeProof?'f'.repeat(64):body.p_details_sha256,staff_id:staff,owner_id:owner,register_id:register,role:'cashier'});
+  return Response.json({approved:true,request_id:body.p_request,details_sha256:forgeProof?'f'.repeat(64):body.p_details_sha256,staff_id:staff,owner_id:owner,register_id:register,role:'cashier',document_kind:body.p_document_kind||'Estimate'});
  }
  if(u.origin===POS&&path==='/rest/v1/rpc/pos_estimate_mark_confirmed'){
-  assert.equal(opts.headers.Authorization,'Bearer mock-pos-service');assert.equal(body.p_staff,staff);assert.equal(body.p_register,register);assert.equal(body.p_details_sha256,approvals.get(body.p_request));assert.match(body.p_number,/^EST-POS-[A-F0-9]{48}$/);return Response.json(true);
+  assert.equal(opts.headers.Authorization,'Bearer mock-pos-service');assert.equal(body.p_staff,staff);assert.equal(body.p_register,register);assert.equal(body.p_details_sha256,approvals.get(body.p_request));assert.match(body.p_number,/^(EST|INV)-POS-[A-F0-9]{48}$/);return Response.json(true);
  }
  if(u.origin===POS&&path==='/rest/v1/rpc/pos_estimate_authorize'){
   authCount++;
@@ -40,7 +40,7 @@ globalThis.fetch=async (url,opts)=>{
  if(u.origin===CC&&path==='/rest/v1/business_invoices'){
   assert.equal(opts.headers.Authorization,'Bearer mock-cc-service');
   if(method==='POST'){
-   assert.equal(body.document_type,'Estimate');assert.equal(body.status,'Draft');
+   assert.ok(['Estimate','Invoice'].includes(body.document_type));assert.equal(body.status,'Draft');
    assert.equal(opts.headers.Prefer,'resolution=ignore-duplicates,return=representation');
    if(!docs.has(body.invoice_number))docs.set(body.invoice_number,{...body,id:invoiceId,created_at:'2026-12-04T17:00:00Z'});
    return Response.json([]);
@@ -92,6 +92,16 @@ test('estimate edge is default-denied, server-authorized, idempotent and print-o
  authCount=0;denyPrint=true;const blocked=await send({...sample,request_id:'00000000-0000-4000-8000-000000000007'});assert.equal(blocked.status,200);assert.equal((await blocked.json()).print_queued,false);assert.equal(docs.size,2);assert.equal(jobs.size,1);denyPrint=false;
  failPrint=true;const failed=await send({...sample,request_id:'00000000-0000-4000-8000-000000000008'});assert.equal(failed.status,200);assert.equal((await failed.json()).print_queued,false);assert.equal(docs.size,3);assert.equal(jobs.size,1);failPrint=false;
  const noPrint=await send({...sample,request_id:'00000000-0000-4000-8000-000000000009',print:false});assert.equal(noPrint.status,200);assert.equal((await noPrint.json()).print_queued,false);assert.equal(docs.size,4);assert.equal(jobs.size,1);
+ const draft={...sample,request_id:'00000000-0000-4000-8000-000000000011',document_kind:'Invoice',print:false};
+ assert.equal((await send(draft)).status,403);
+ env.POS_DRAFT_INVOICES_ENABLED='YES';
+ assert.equal((await send({...draft,print:true})).status,403);
+ assert.equal((await send({...draft,email:true})).status,403);
+ assert.equal((await send({...draft,owner_pin:undefined})).status,403);
+ assert.equal((await send({...draft,request_id:requestId})).status,403);
+ const inv=await send(draft);assert.equal(inv.status,200);const invData=await inv.json();assert.match(invData.invoice_number,/^INV-POS-[A-F0-9]{48}$/);assert.equal(invData.document_type,'Invoice');assert.equal(invData.tracking_url,null);assert.equal(docs.get(invData.invoice_number).status,'Draft');assert.equal(docs.get(invData.invoice_number).total,98.95);
+ assert.equal((await send({...draft,document_kind:'Estimate'})).status,403);
+ const duplicate=await send(draft);assert.equal(duplicate.status,200);assert.deepEqual(await duplicate.json(),invData);assert.equal(docs.size,5);assert.equal(jobs.size,1);
  assert.ok([...docs.values(),...jobs.values()].every(x=>!JSON.stringify(x).includes('mock-pin')&&!JSON.stringify(x).includes('mock-owner-badge')));
  assert.ok(calls.every(c=>['/rest/v1/rpc/pos_estimate_approve','/rest/v1/rpc/pos_estimate_authorize','/rest/v1/rpc/pos_estimate_mark_confirmed','/rest/v1/business_invoices','/rest/v1/pos_estimate_print_jobs'].includes(c.path)));
 });
