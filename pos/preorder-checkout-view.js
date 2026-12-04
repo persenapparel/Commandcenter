@@ -3,7 +3,7 @@
 (function(root){
  'use strict';
  const money=c=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(c/100);
- function mount({host,isAuthorized,adapter,onExit,onRecoveryRequired}){
+ function mount({host,isAuthorized,adapter,onExit,onRecoveryRequired,onInquirySaved}){
   const M=root.PersenPOSPreorderCheckout;
   if(!M||!host||!host.closest('main')||typeof isAuthorized!=='function'||isAuthorized()!==true)throw Error('Verified employee register required.');
   if(host.childElementCount)throw Error('Checkout host must be empty.');
@@ -70,7 +70,11 @@
    try{
     const result=await ctrl.submit(kind);
     if(result==='handed_off'){dispose();return}
-    if(!guard())return;terminal=true;lines=[];form.reset();msg('Inquiry saved · NOT PAID · no merchandise reserved. Customer may be contacted when availability is confirmed.');
+    if(!guard())return;terminal=true;lines=[];form.reset();
+    if(ctrl.recovery()){
+     msg('Inquiry saved · NOT PAID · no merchandise reserved. Acknowledge the saved inquiry in recovery before another transaction.');
+     if(typeof onInquirySaved==='function'&&!recoveryReported){recoveryReported=true;try{onInquirySaved(ctrl.recovery())}catch{recoveryReported=false;reportRecovery()}}else reportRecovery();
+    }else msg('Inquiry saved · NOT PAID · no merchandise reserved. Customer may be contacted when availability is confirmed.');
    }catch{
     terminal=true;uncertain=true;
     if(!destroyed){lines=[];form.reset();msg('Request result is unverified. Do not retry or accept payment. Owner recovery required.')}
