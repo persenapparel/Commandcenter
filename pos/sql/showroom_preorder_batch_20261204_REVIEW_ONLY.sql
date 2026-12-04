@@ -82,9 +82,14 @@ create table pos_internal.showroom_preorder_batches(
  total_cents integer not null check(total_cents=subtotal_cents+shipping_cents),
  created_at timestamptz not null default now(),
  expires_at timestamptz not null default (clock_timestamp()+interval '15 minutes'),
- state text not null default 'held' check(state in ('held','expired','cancelled')),
+ state text not null default 'held' check(state in ('held','expired','cancelled','paid')),
  released_at timestamptz,
- check((state='held' and released_at is null) or (state in ('expired','cancelled') and released_at is not null)),
+ paid_at timestamptz,
+ paid_method text check(paid_method in ('cash','venmo')),
+ pos_sale_id uuid unique references public.pos_sales(id),
+ check((state='held' and released_at is null and paid_at is null and paid_method is null and pos_sale_id is null)
+ or (state in ('expired','cancelled') and released_at is not null and paid_at is null and paid_method is null and pos_sale_id is null)
+ or (state='paid' and channel='pos' and released_at is null and paid_at is not null and paid_method is not null and pos_sale_id is not null)),
  primary key(channel,request_id)
 );
 alter table pos_internal.showroom_preorder_batches enable row level security;
@@ -162,8 +167,8 @@ end $$;
 revoke all on function pos_internal.showroom_require_full_payment(text,uuid,text,integer)
  from public,anon,authenticated,service_role;
 -- Private release path. No public actor can release another channel's hold.
--- No paid state exists yet. The future tender adapter must add a durable
--- finalized state and ensure release cannot race payment verification.
+-- Paid state is terminal; the private POS proof adapter owns that transition.
+-- Online paid finalization still needs an independently reviewed adapter.
 create function pos_internal.showroom_release_batch(
  p_channel text,p_request uuid,p_reason text
 ) returns boolean language plpgsql security invoker set search_path='' as $$
