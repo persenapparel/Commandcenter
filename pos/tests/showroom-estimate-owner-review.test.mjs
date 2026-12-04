@@ -24,8 +24,9 @@ test('owner reviews frozen estimate, fresh credentials on exact retry, lock clea
   const host=new Element('host');
   const saveEstimate=async request=>{calls.push(request);if(++attempt===1)throw Error('Mock uncertain save');return {document_type:'Estimate',invoice_number:'EST-MOCK',total_cents:request.estimate.total_cents,print_queued:true}};
   assert.throws(()=>mountEstimateEditor(host,{canUseRegister:()=>false,saveEstimate}));
-  let closed=0;
-  mountEstimateEditor(host,{canUseRegister:()=>unlocked,saveEstimate,onClose:()=>{closed++}});
+  let closed=0,acknowledged=0;
+  const recovery={loadRecovery:async()=>({state:'clear'}),acknowledgeEstimate:async r=>{assert.equal(r.invoice_number,'EST-MOCK');acknowledged++;return true}};
+  mountEstimateEditor(host,{canUseRegister:()=>unlocked,saveEstimate,...recovery,onClose:()=>{closed++}});await Promise.resolve();await Promise.resolve();
   const labels=()=>host.querySelectorAll('label'),field=name=>labels().find(n=>n.textContent===name).children[0];
   const button=name=>host.querySelectorAll('button').find(n=>n.textContent===name);
   const fill=()=>{field('Customer name').value='Test Customer';field('Phone').value='555-010-1234';field('Email').value='test@example.invalid';field('Product name').value='Mock Hoodie';field('Quantity').value='2';field('Unit price ($)').value='45.00';field('Shipping ($)').value='8.95'};
@@ -45,13 +46,14 @@ test('owner reviews frozen estimate, fresh credentials on exact retry, lock clea
   confirm.click();await Promise.resolve();await Promise.resolve();
   assert.equal(calls.length,1);assert.equal(calls[0].estimate.total_cents,10095);assert.equal(calls[0].print,true);
   assert.equal(field('Owner badge').value,'');assert.equal(field('Owner PIN').value,'');assert.equal(button('Edit before approval').disabled,true);
-  button('Close').click();assert.equal(closed,0);assert.equal(host.children.length,1);assert.ok(host.querySelectorAll('p').some(n=>n.textContent.includes('Save outcome is uncertain')));
+  button('Close').click();assert.equal(closed,0);assert.equal(host.children.length,1);assert.ok(host.querySelectorAll('p').some(n=>n.textContent.includes('Resolve or acknowledge')));
   confirm.click();assert.equal(calls.length,1);
   field('Owner badge').value='mock-owner-badge';field('Owner PIN').value='mock-pin';
   confirm.click();await Promise.resolve();await Promise.resolve();
   assert.equal(calls.length,2);assert.equal(calls[0].request_id,calls[1].request_id);assert.deepEqual(calls[0].estimate,calls[1].estimate);assert.equal(confirm.disabled,true);
-  button('Close').click();assert.equal(closed,1);assert.equal(host.children.length,0);
-  mountEstimateEditor(host,{canUseRegister:()=>unlocked,saveEstimate});fill();
+  button('Close').click();assert.equal(closed,0);
+  button('Acknowledge saved estimate').click();await Promise.resolve();await Promise.resolve();assert.equal(closed,1);assert.equal(acknowledged,1);assert.equal(host.children.length,0);
+  mountEstimateEditor(host,{canUseRegister:()=>unlocked,saveEstimate,...recovery});await Promise.resolve();await Promise.resolve();fill();
   const allInputs=host.querySelectorAll('input');unlocked=false;tick();
   assert.equal(host.children.length,0);assert.ok(allInputs.every(n=>n.value===''));
  }finally{Object.assign(globalThis,old)}
