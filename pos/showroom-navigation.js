@@ -3,7 +3,7 @@
  * A browser switch is not authorization: the private bridge must recheck it. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PersenPOSShowroomNavigation=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
- const release=Object.freeze({estimate:false,preorder:false,paidPreorder:false});
+ const release=Object.freeze({estimate:false,invoice:false,preorder:false,paidPreorder:false});
  function create({host,isAuthorized,isCartClear,getEstimateSave,getEstimateRecovery=()=>null,getEstimateAcknowledge=()=>null,getPreorderAdapter,onView=()=>{},onNotice=()=>{},onRecoveryRequired=()=>{},onEstimateRecoveryRequired=()=>{},features=release,
   loadEstimate=()=>import('./showroom-estimate-editor.mjs'),
   loadPreorder=async()=>{await import('./preorder-checkout-model.js');await import('./preorder-receipt.js');await import('./preorder-checkout-view.js');return globalThis.PersenPOSPreorderView}
@@ -12,14 +12,14 @@
   const canOpen=()=>isAuthorized()===true&&isCartClear()===true&&!recoveryBlocked;
   function available(kind){
    if(!canOpen())return false;
-   if(kind==='estimate')return features.estimate===true&&!estimateInterrupted&&typeof getEstimateSave()==='function'&&typeof getEstimateRecovery()==='function'&&typeof getEstimateAcknowledge()==='function';
+   if(kind==='estimate'||kind==='invoice')return features[kind]===true&&!estimateInterrupted&&typeof getEstimateSave()==='function'&&typeof getEstimateRecovery()==='function'&&typeof getEstimateAcknowledge()==='function';
    if(kind==='preorder')return features.preorder===true;
    return false;
   }
   function close({silent=false}={}){
    const entry=current;current=null;
    if(entry){
-    if(entry.kind==='estimate'&&(entry.pending||entry.uncertain||entry.awaitingAck)){
+    if((entry.kind==='estimate'||entry.kind==='invoice')&&(entry.pending||entry.uncertain||entry.awaitingAck)){
      estimateInterrupted=true;recoveryBlocked=true;
      // Only an opaque identity is reported; never retain the request or credentials here.
      try{onEstimateRecoveryRequired(entry.requestId)}catch{/* Lock and teardown must still complete. */}
@@ -45,11 +45,11 @@
    const authorized=()=>current===entry&&canOpen();
    const exit=()=>{if(current===entry)close()};
    try{
-    if(kind==='estimate'){
+    if(kind==='estimate'||kind==='invoice'){
      const module=await loadEstimate();
      if(!authorized()||!available(kind)){if(current===entry)close();return false}
      if(typeof module?.mountEstimateEditor!=='function')throw Error('Estimate module unavailable');
-     entry.view=module.mountEstimateEditor(host,{canUseRegister:authorized,onClose:exit,
+     entry.view=module.mountEstimateEditor(host,{canUseRegister:authorized,onClose:exit,allowDraftInvoice:kind==='invoice',documentKind:kind==='invoice'?'Invoice':'Estimate',
       loadRecovery:async()=>{
        if(!authorized()||!available(kind)||entry.pending||entry.awaitingAck||entry.saveAttempted)throw Error('Verified estimate recovery session required');
        entry.recoveryChecked=false;entry.pending=true;entry.uncertain=true;
@@ -83,6 +83,8 @@
       },
       saveEstimate:async request=>{
       if(!authorized()||entry.pending||entry.awaitingAck||!entry.recoveryChecked||!available(kind))throw Error('Verified estimate session required');
+      const expected=kind==='invoice'?'Invoice':'Estimate';
+      if((request?.document_kind||'Estimate')!==expected||(expected==='Invoice'&&(request.print||request.email)))throw Error('Document type not available in this view');
       const requestId=request?.request_id;
       if(typeof requestId!=='string'||!requestId||requestId.length>128)throw Error('Estimate request identity required');
       if(entry.uncertain&&entry.requestId!==requestId)throw Error('Reconcile the original estimate before starting another');
@@ -90,7 +92,7 @@
       try{
        const result=await save(request);
        if(!authorized()||getEstimateSave()!==save)throw Error('Estimate result unverified after lock; reconcile before retrying');
-       if(result?.document_type!=='Estimate'||typeof result.invoice_number!=='string'||!result.invoice_number||!Number.isSafeInteger(request?.estimate?.total_cents)||result.total_cents!==request.estimate.total_cents)throw Error('Estimate save not confirmed');
+       if(result?.document_type!==expected||typeof result.invoice_number!=='string'||!result.invoice_number||!Number.isSafeInteger(request?.estimate?.total_cents)||result.total_cents!==request.estimate.total_cents)throw Error('Estimate save not confirmed');
        entry.uncertain=false;entry.awaitingAck=true;entry.invoiceNumber=result.invoice_number;return result;
       }finally{entry.pending=false}
      }});
