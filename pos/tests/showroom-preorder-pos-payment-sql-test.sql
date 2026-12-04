@@ -15,7 +15,7 @@ declare
  req uuid; alloc uuid; checkout uuid; sale uuid;
  login jsonb; shift uuid; secret text; result jsonb; items jsonb;
  amount integer; tender_method text; guest_token text; details jsonb;
- source_payload jsonb; remote_order uuid; previous_remote uuid;
+ source_payload jsonb; remote_order uuid; previous_remote uuid; online_req uuid;
 begin
  perform set_config('request.jwt.claim.sub',owner::text,true);
  result:=public.pos_owner_enroll_staff_self(repeat('P',32),'123456','Payment CI Owner');
@@ -24,6 +24,16 @@ begin
  if login->>'ok' is distinct from 'true' then raise exception 'Owner fixture login failed'; end if;
  shift:=(login->>'shift_id')::uuid;secret:=login->>'shift_secret';
  alloc:=public.pos_showroom_owner_verify_allocation(shift,secret,reg,variant,'hoodie','PROOF TEST','TEST M',2,'CI ONLY');
+ -- Use the SAME batch ledger for online and POS; no physical stock writes.
+ online_req:=gen_random_uuid();
+ perform pos_internal.showroom_reserve_batch('online',online_req,
+  jsonb_build_array(jsonb_build_object('variant_id',variant,'qty',2)),'pickup');
+ begin
+  perform pos_internal.showroom_reserve_batch('pos',gen_random_uuid(),
+   jsonb_build_array(jsonb_build_object('variant_id',variant,'qty',1)),'pickup');
+  raise exception 'expected rejection';
+ exception when others then if sqlerrm<>'Incoming allocation exceeded' then raise; end if; end;
+ perform pos_internal.showroom_release_batch('online',online_req,'cancelled');
  foreach tender_method in array array['cash','venmo'] loop
   req:=gen_random_uuid();
   result:=pos_internal.showroom_reserve_batch('pos',req,jsonb_build_array(jsonb_build_object('variant_id',variant,'qty',1)),
@@ -174,6 +184,12 @@ begin
   result:=public.pos_staff_resume_shift(shift,secret,repeat('P',32),reg);
   if result->>'ok' is distinct from 'true' then raise exception 'Existing badge resume failed'; end if;
  end loop;
+ -- Both settled POS reservations remain consumed even after outbox delivery.
+ begin
+  perform pos_internal.showroom_reserve_batch('online',gen_random_uuid(),
+   jsonb_build_array(jsonb_build_object('variant_id',variant,'qty',1)),'pickup');
+  raise exception 'expected rejection';
+ exception when others then if sqlerrm<>'Incoming allocation exceeded' then raise; end if; end;
  if (select quantity from public.stock_items where id=physical)<>5
  or (select reserved_quantity from pos_internal.showroom_incoming_allocations where id=alloc)<>2
  or (select count(*) from pos_internal.showroom_paid_order_outbox)<>2
