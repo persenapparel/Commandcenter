@@ -22,7 +22,7 @@ function createStagingHandoffBridge({
  let cashier=null,adapter=null,coordinator=null,starting=false,locked=false,newCoordinator=null;
  let idleLocked=false,unlocking=false,paymentPending=false,nextSaleUnlocking=false;
  let adjustmentCall=null;
- let estimateCall=null,estimatePending=false;
+ let estimateCall=null,estimatePending=false,estimateRecoveryId=null,estimateEpoch=0;
  let preparing=false,preparedRequest=null;
  const call=async(name,args)=>{
   const result=await client.rpc(name,args);
@@ -105,7 +105,7 @@ function createStagingHandoffBridge({
  async function handToCustomer(){
   assertReady();if(locked)throw Error('Scan staff badge to unlock register');
   const current=coordinator.state();
-  if(preparing||current.pending||current.phase!=='cashier')throw Error('Checkout is not ready');
+  if(preparing||estimatePending||estimateRecoveryId||current.pending||current.phase!=='cashier')throw Error('Checkout is not ready; resolve any estimate first');
   // Reject local cart validation errors before any server request or lock.
   // Network/claim failures inside the coordinator still fail closed.
   preparing=true;
@@ -184,7 +184,7 @@ function createStagingHandoffBridge({
   if(!cashier||locked||paymentPending||current?.pending||
      !['cashier','payment'].includes(current?.phase))return false;
   // Keep the cart, payment state and original shift in memory.
-  locked=true;idleLocked=true;
+  locked=true;idleLocked=true;estimateEpoch++;
   return true;
  }
  async function unlockIdle(badge){
@@ -214,10 +214,11 @@ function createStagingHandoffBridge({
   }finally{unlocking=false}
  }
  function state(){return Object.freeze({employee:cashier,locked,idleLocked,
+  estimatePending,estimateRecoveryRequired:!!estimateRecoveryId,estimateRecoveryRequestId:estimateRecoveryId,
   checkout:coordinator?coordinator.state():null})}
  async function manualAdjustment(args){
   assertReady();
-  if(locked || cashier.role!=='owner' || coordinator.state().phase!=='cashier' || coordinator.state().pending)throw Error('Unlock an owner shift first.');
+  if(locked || preparing || estimatePending || estimateRecoveryId || cashier.role!=='owner' || coordinator.state().phase!=='cashier' || coordinator.state().pending)throw Error('Unlock an owner shift first.');
   return adjustmentCall(args);
  }
  async function saveEstimate(request){
@@ -225,17 +226,22 @@ function createStagingHandoffBridge({
   const current=coordinator.state();
   if(!estimateCall||locked||preparing||estimatePending||current.phase!=='cashier'||current.pending)
    throw Error('Unlock the employee estimate register first.');
-  if(!request||typeof request.request_id!=='string'||typeof request.print!=='boolean'||!request.estimate||
+  if(!request||!UUID.test(request.request_id||'')||typeof request.print!=='boolean'||!request.estimate||
      typeof request.owner_badge!=='string'||request.owner_badge.trim().length<8||request.owner_badge.length>256||
      typeof request.owner_pin!=='string'||request.owner_pin.length<6||request.owner_pin.length>128)
    throw Error('Invalid estimate request');
-  estimatePending=true;
+  if(estimateRecoveryId&&estimateRecoveryId!==request.request_id)throw Error('Resolve the original estimate before creating another');
+  const epoch=estimateEpoch;
+  estimatePending=true;estimateRecoveryId=request.request_id;
   try{
    const result=await estimateCall(request);
-   if(!result||result.error||!result.data||result.data.document_type!=='Estimate')
+   if(!result||result.error||!result.data||result.data.document_type!=='Estimate'||
+      typeof result.data.invoice_number!=='string'||!result.data.invoice_number||!Number.isSafeInteger(result.data.total_cents)||
+      (Number.isSafeInteger(request.estimate.total_cents)&&result.data.total_cents!==request.estimate.total_cents))
     throw Error('Estimate save not confirmed');
    assertReady();
-   if(locked||coordinator.state().phase!=='cashier')throw Error('Register locked; check Command Center before retrying');
+   if(locked||epoch!==estimateEpoch||coordinator.state().phase!=='cashier')throw Error('Register locked during estimate; reconcile the original request');
+   estimateRecoveryId=null;
    return result.data;
   }finally{estimatePending=false}
  }
