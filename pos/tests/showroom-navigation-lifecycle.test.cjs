@@ -4,7 +4,8 @@ const M=require('../showroom-navigation.js');
 function harness(extra={}){
  let authorized=true,clear=true,estimateArgs,preorderArgs,disposed=0,notices=[],recovery=[];
  const host={hidden:true,replaceChildren(){this.cleared=true}};
- const options={host,isAuthorized:()=>authorized,isCartClear:()=>clear,getEstimateSave:()=>async()=>({ok:true}),getPreorderAdapter:()=>null,onNotice:n=>notices.push(n),onRecoveryRequired:id=>recovery.push(id),features:{estimate:true,preorder:true,paidPreorder:true},loadEstimate:async()=>({mountEstimateEditor(h,a){estimateArgs=a;return {destroy(){disposed++}}}}),loadPreorder:async()=>({mount(a){preorderArgs=a;return {dispose(){disposed++}}}}),...extra};
+ const recover=async()=>({state:'clear'}),ack=async()=>true;
+ const options={host,isAuthorized:()=>authorized,isCartClear:()=>clear,getEstimateSave:()=>async()=>({ok:true}),getEstimateRecovery:()=>recover,getEstimateAcknowledge:()=>ack,getPreorderAdapter:()=>null,onNotice:n=>notices.push(n),onRecoveryRequired:id=>recovery.push(id),features:{estimate:true,preorder:true,paidPreorder:true},loadEstimate:async()=>({mountEstimateEditor(h,a){estimateArgs=a;return {destroy(){disposed++}}}}),loadPreorder:async()=>({mount(a){preorderArgs=a;return {dispose(){disposed++}}}}),...extra};
  const nav=M.create(options);
  return {nav,host,notices,recovery,lock:()=>{authorized=false;nav.close()},cart:()=>{clear=false},estimate:()=>estimateArgs,preorder:()=>preorderArgs,disposed:()=>disposed};
 }
@@ -14,7 +15,7 @@ test('release defaults are off and a retail cart blocks showroom',async()=>{
 });
 test('actual estimate contract clears on lock and rejects late save result',async()=>{
  let resolve;const save=()=>new Promise(r=>{resolve=r});const h=harness({getEstimateSave:()=>save});
- assert.equal(await h.nav.open('estimate'),true);const p=h.estimate().saveEstimate({request_id:'fixture'});h.lock();resolve({ok:true});
+ assert.equal(await h.nav.open('estimate'),true);await h.estimate().loadRecovery();const p=h.estimate().saveEstimate({request_id:'fixture'});h.lock();resolve({ok:true});
  await assert.rejects(p,/unverified after lock/);assert.equal(h.disposed(),1);assert.equal(h.host.hidden,true);assert.equal(h.nav.estimateInterrupted(),true);
 });
 test('late module load cannot remount after lock',async()=>{
