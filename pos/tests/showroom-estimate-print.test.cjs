@@ -5,6 +5,7 @@ const sample={"document_type":"Estimate","invoice_number":"EST-POS-AAAAAAAAAAAAA
 (async()=>{
  const s=estimateText(sample),bytes=escposEstimate(sample);
  assert.match(s,/ESTIMATE - NOT PAID/);assert.match(s,/\$98\.95/);assert.match(s,/2 x \$45\.00 = \$90\.00/);assert.match(s,/Front logo/);
+ assert.ok(s.includes('https://persenapparel.com/track-estimate'));assert.ok(bytes.includes(Buffer.from('https://persenapparel.com/track-estimate','ascii')));assert.ok(bytes.includes(Buffer.from([0x1d,0x28,0x6b,3,0,49,81,48])));
  assert.ok(s.split('\n').every(l=>l.length<=42));assert.ok(!/[\x1b\x1d]/.test(s));assert.ok(!bytes.includes(Buffer.from([0x1b,0x70])));assert.ok(!bytes.includes(Buffer.from([0x1d,0x28,0x45])));
  assert.throws(()=>estimateText({...sample,total_cents:1}));assert.throws(()=>estimateText({...sample,document_type:'Invoice'}));assert.throws(()=>estimateText({...sample,customer_name:'x\x1bp'}));assert.throws(()=>estimateText({...sample,items:[{...sample.items[0],line_cents:1}]}));
  const calls=[],writes=[];let claim={id:'00000000-0000-4000-8000-000000000001',payload:sample};
