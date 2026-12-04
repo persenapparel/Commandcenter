@@ -30,7 +30,7 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,onClose=()
  const saveButton=button('Review estimate',()=>review(false)),printButton=button('Review estimate & print',()=>review(true));
  const editButton=button('Edit before approval',()=>{if(!allowed()||busy||attempted||saved)return;badge.value='';pin.value='';pending=null;approval.hidden=confirmButton.hidden=editButton.hidden=true;saveButton.disabled=printButton.disabled=false;freeze(false);status.textContent='';preview()});
  const confirmButton=button('Owner: approve & save',()=>void submit());confirmButton.hidden=editButton.hidden=true;
- const close=button('Close',()=>{if(busy)return;destroy();onClose()});
+ const close=button('Close',()=>{if(busy)return;if(attempted&&!saved){status.textContent='Save outcome is uncertain. Retry this exact estimate with fresh owner approval or lock the register and request owner reconciliation. Closing cannot discard an unresolved save.';return}destroy();onClose()});
  actions.append(saveButton,printButton,editButton,confirmButton,close);
  function freeze(on){for(const control of form.querySelectorAll('input,button'))control.disabled=on;}
  function review(print){
