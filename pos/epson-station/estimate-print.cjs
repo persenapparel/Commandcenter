@@ -16,7 +16,7 @@ function estimateText(e){
   lines.push(...wrap(qty+' x '+money(unit)+' = '+money(line)),'');
  }
  if(subtotal!==e.subtotal_cents||int(subtotal+int(e.shipping_cents,0,100000000),0,100000000)!==e.total_cents)throw Error('Incorrect estimate total');
- lines.push('------------------------------------------','Subtotal: '+money(subtotal),'Shipping: '+money(e.shipping_cents),'TOTAL ESTIMATE: '+money(e.total_cents),'','ESTIMATE - NOT PAID','No payment has been collected.','Contact us to approve your estimate.','','');
+ lines.push('------------------------------------------','Subtotal: '+money(subtotal),'Shipping: '+money(e.shipping_cents),'TOTAL ESTIMATE: '+money(e.total_cents),'','ESTIMATE - NOT PAID','No payment has been collected.','Track your estimate with email verification:',...wrap('https://persenapparel.com/track-estimate'),'Scan QR or enter estimate number.','','');
  return lines.join('\n');
 }
 function createEstimateProcessor({rpc,raw,encode,logger=()=>{}}){
@@ -38,7 +38,17 @@ function createEstimateProcessor({rpc,raw,encode,logger=()=>{}}){
 }
 function escposEstimate(payload){
  const text=estimateText(payload);
- // Whitelisted commands only: initialize, sanitized printable ASCII, feed/cut.
- return Buffer.concat([Buffer.from([0x1b,0x40]),Buffer.from(text,'ascii'),Buffer.from([0x0a,0x0a,0x1d,0x56,0])]);
+ // Fixed URL only, never customer details or a verification token. Native Epson QR commands:
+ const data=Buffer.from('https://persenapparel.com/track-estimate','ascii');
+ const length=data.length+3;
+ const qr=Buffer.concat([
+  Buffer.from([0x1d,0x28,0x6b,4,0,49,65,50,0]), // Model 2
+  Buffer.from([0x1d,0x28,0x6b,3,0,49,67,5]), // module width
+  Buffer.from([0x1d,0x28,0x6b,3,0,49,69,49]), // error correction M
+  Buffer.from([0x1d,0x28,0x6b,length&255,length>>8,49,80,48]),data,
+  Buffer.from([0x1d,0x28,0x6b,3,0,49,81,48])
+ ]);
+ // No drawer pulse or sale-specific printer commands.
+ return Buffer.concat([Buffer.from([0x1b,0x40]),Buffer.from(text,'ascii'),Buffer.from([0x0a,0x1b,0x61,1]),qr,Buffer.from([0x0a,0x1b,0x61,0,0x0a,0x0a,0x1d,0x56,0])]);
 }
 module.exports={estimateText,escposEstimate,createEstimateProcessor};
