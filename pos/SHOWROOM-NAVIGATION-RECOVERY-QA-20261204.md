@@ -17,3 +17,13 @@ Reproduce after the UI module is included: node --test pos/tests/showroom-naviga
 
 ## Next verification
 Native Node test execution on actual integrated branch; full offline CI, disposable PostgreSQL, guest origin isolation and physical printer check. Previous independent targeted missing/forged approval denial retest passed against estimate Edge b930541d28ccea5d9d2e1ece2f4059406fe5c159 (see immediate checkpoint). Not a proof of full server approval or production security. No further owner business decisions required.
+
+## Follow-up: both integration candidates exercised in memory
+New shared-register test commit d628b479d9779485eebce506c866015d027430c6 (test blob b8cd1782d1f33638845e831c1d46bf5c96bf9808) adds lock/reunlock while an estimate response remains outstanding. Actual fetched UI swivel blob c085cb286511dd80b35e30a23b255613fab17d12 and estimate bridge blob 5c65325099b62575317b2ecd55f68a316fda2e70, with estimate saveEstimate export restored to UI copy, were transformed separately in memory using each developer's actual integration script. Both transforms accepted their anchors. Ran both committed QA test functions against each transformed bridge with mocked RPC, Node require/assert; no native Node/browser/database execution and no application file writes.
+| Candidate | Estimate/retail mutual exclusion, idle lock | Late estimate response after lock + correct badge unlock |
+| --- | --- | --- |
+| Backend prepare-showroom-navigation.cjs blob 5a8283d110ddaa99c0ff18e69dd015354e415088 | PASS | FAIL |
+| Checkout integrate-showroom-checkout.cjs blob 262b2067c3285a1664a3b7b3114502623af856b9 | PASS | PASS |
+
+The backend integration candidate has corrected its earlier missing estimatePending guard in handToCustomer. Its remaining issue is that saveEstimate checks only current locked state, not whether a lock occurred during the request. A valid unlock before the old response arrives allows that response to be returned. Retain checkout candidate's monotonically changing lock epoch check in the selected integration, along with the default-off release switches and durable uncertainty handling. This does not imply the remote operation was canceled; reconcile its original request identity. The UI candidate's uncertain-close test remains failing against unchanged navigation blob a7ce52117950c53a2c1479a21baa1e823cfe0882.
+Do not apply both scripts or enable features based on these isolated passes. Parent still draft at 940fd1c37c3a1f714db170c76142afecd48ea8ac as inspected. No hosted data, payments, physical stock, printer, or other developer branches changed.
