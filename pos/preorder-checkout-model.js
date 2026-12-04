@@ -41,7 +41,9 @@
   function prepare(lines,fulfillment,customer,ack){
    guard();if(pending||['uncertain','handed_off','inquiry_saved'].includes(state))throw Error('Resolve previous request first.');
    if(ack!==true)throw Error('Confirm delayed fulfillment.');
-   const p=preview(lines,fulfillment),id=newId();if(typeof id!=='string'||!id||id.length>100)throw Error('Secure request identity unavailable.');request={request_id:id,items:p.items,fulfillment,customer:customerOf(customer,inquiryOnly?'pickup':fulfillment),delayed_fulfillment_ack:true,payment_policy:'full_upfront'};quote=null;state='draft';return p;
+   const p=preview(lines,fulfillment);
+   if(inquiryOnly){const hoodie=p.items.filter(x=>x.family==='hoodie').reduce((n,x)=>n+x.qty,0),crew=p.items.filter(x=>x.family==='crewneck').reduce((n,x)=>n+x.qty,0);if(hoodie>38||crew>50)throw Error('Inquiry exceeds shipment planning limits; availability is not confirmed.');const c=customerOf(customer,'pickup');if(c.phone&&(c.phone.length>32||!/^[+0-9 ().-]+$/.test(c.phone)||c.phone.replace(/\D/g,'').length>15))throw Error('Enter a valid phone number.');}
+   const id=newId();if(typeof id!=='string'||!id||id.length>100)throw Error('Secure request identity unavailable.');request={request_id:id,items:p.items,fulfillment,customer:customerOf(customer,inquiryOnly?'pickup':fulfillment),delayed_fulfillment_ack:true,payment_policy:'full_upfront'};quote=null;state='draft';return p;
   }
   function invalidate(){if(pending||['uncertain','handed_off','inquiry_saved'].includes(state))return false;request=null;quote=null;state='draft';return true}
   function clear(){request=null;quote=null;/* Mutation recovery remains in memory until its promise settles. */}
