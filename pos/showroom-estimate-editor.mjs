@@ -1,0 +1,41 @@
+// Standalone estimate editor. The register owner must mount it only inside its authenticated cashier view.
+import {normalizeEstimate,parseMoney} from './showroom-estimate-model.mjs';
+export function mountEstimateEditor(host,{canUseRegister,saveEstimate,onClose=()=>{}}){
+ if(!(host instanceof HTMLElement)||typeof canUseRegister!=='function'||typeof saveEstimate!=='function'||!canUseRegister())throw Error('Unlocked employee register required');
+ const root=document.createElement('section');root.className='showroom-estimate';host.replaceChildren(root);
+ const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node};
+ const button=(label,fn)=>{const b=el('button',label);b.type='button';b.addEventListener('click',fn);return b};
+ const field=(parent,label,type='text',value='',max=300)=>{const l=el('label',label),i=el('input');i.type=type;i.value=value;i.maxLength=max;if(type==='text'&&label.includes('$'))i.inputMode='decimal';l.append(i);parent.append(l);return i};
+ let closed=false,busy=false,pending=null,saved=null;
+ const head=el('div');head.className='estimate-head';head.append(el('h2','Custom estimate'),el('strong','ESTIMATE — NOT PAID'));root.append(head);
+ const form=el('form');form.addEventListener('submit',e=>e.preventDefault());root.append(form);
+ const contact=el('div');contact.className='estimate-grid';form.append(contact);
+ const name=field(contact,'Customer name','text','',150),phone=field(contact,'Phone','tel','',40),email=field(contact,'Email','email','',250);
+ const rows=el('div');form.append(rows);let items=[];
+ const status=el('p');status.setAttribute('role','status');const total=el('strong','Total: —');
+ function allowed(){if(closed||!canUseRegister()){destroy();return false}return true}
+ function read(){return normalizeEstimate({customer_name:name.value,customer_phone:phone.value,customer_email:email.value,shipping_cents:parseMoney(shipping.value),items:items.map(i=>({name:i.name.value,description:i.description.value,size:i.size.value,design:i.design.value,qty:Number(i.qty.value),unit_cents:parseMoney(i.unit.value)}))})}
+ function preview(){if(!allowed()||busy||pending||saved)return;try{const subtotal=items.reduce((n,i)=>{const q=Number(i.qty.value);if(!Number.isSafeInteger(q)||q<1||q>999)throw Error('quantity');return n+q*parseMoney(i.unit.value)},0);const cents=subtotal+parseMoney(shipping.value);total.textContent=cents<=100000000?'Total: $'+(cents/100).toFixed(2):'Total exceeds limit'}catch{total.textContent='Total: —'}}
+ function add(){if(!allowed()||busy||pending||saved||items.length>=40)return;const row=el('fieldset');row.className='estimate-grid';row.append(el('legend','Product / size'));
+  const i={name:field(row,'Product name','text','',160),description:field(row,'Description'),size:field(row,'Size','text','',80),design:field(row,'Design notes'),qty:field(row,'Quantity','number','1'),unit:field(row,'Unit price ($)','text','0.00')};i.qty.min='1';i.qty.max='999';i.qty.step='1';
+  row.append(button('Remove item',()=>{if(!allowed()||busy||pending||saved||items.length<=1)return;items=items.filter(x=>x!==i);row.remove();preview()}));items.push(i);rows.append(row);preview()}
+ const addButton=button('+ Add item / size',add);form.append(addButton);
+ const shipping=field(form,'Shipping ($)','text','0.00');form.append(total,status);
+ const actions=el('div');actions.className='estimate-actions';root.append(actions);
+ const saveButton=button('Save estimate',()=>void submit(false)),printButton=button('Save & queue print',()=>void submit(true)),close=button('Close',()=>{if(busy)return;destroy();onClose()});
+ actions.append(saveButton,printButton,close);
+ function freeze(on){for(const control of form.querySelectorAll('input,button'))control.disabled=on;}
+ async function submit(print){if(!allowed()||busy||saved)return;
+  try{if(!pending){pending={request_id:crypto.randomUUID(),estimate:read(),print};freeze(true)}else if(print!==pending.print){status.textContent='Retry the original save action to avoid duplicates.';return}
+   busy=true;saveButton.disabled=printButton.disabled=close.disabled=true;status.textContent='Saving estimate…';
+   const answer=await saveEstimate(pending);
+   if(!allowed())return;
+   if(!answer||answer.document_type!=='Estimate'||typeof answer.invoice_number!=='string'||!answer.invoice_number||answer.total_cents!==pending.estimate.total_cents)throw Error('Save not confirmed');
+   saved=answer;status.textContent='Saved '+answer.invoice_number+(pending.print?(answer.print_queued?' · Print queued (not physically verified)':' · Print not queued; use Command Center / authorized retry'):'')+' · NOT PAID';
+  }catch{if(!closed){status.textContent=pending?'Save not confirmed. Retry the same action; do not create a second estimate.':'Check the customer details and item amounts.'}}
+  finally{busy=false;if(!closed){saveButton.disabled=printButton.disabled=!!saved;close.disabled=false;}}
+ }
+ function destroy(){if(closed)return;closed=true;clearInterval(timer);root.replaceChildren();root.remove();items=[];pending=null;saved=null;}
+ form.addEventListener('input',preview);const timer=setInterval(()=>{if(!canUseRegister())destroy()},100);add();
+ return Object.freeze({destroy});
+}
