@@ -1,0 +1,25 @@
+# Paid destination integration — Work handoff, December 4, 2026
+
+**Review only. Paid preorders remain NO-GO.** Isolated branch based on feature/showroom-paid-integration-guard-20261204; parent PR #291 remains draft. No merges, deployment, production data, stock or payment operations.
+
+## Implemented
+- pos/sql/showroom_paid_destination_20261204_REVIEW_ONLY.sql: actual durable incoming-backed destination order record in the Command Center holiday_shop schema. Unique (source installation, request), (source installation, sale) and (source installation, checkout). Explicit source-owner/register to verified Command Center admin mapping required. Full payment, canonical reservation and nonstock receipt-line checks. Exact immutable payload replay; changed replay rejected. Owner-scoped private read feed. Does not use legacy holiday_order, holiday_manage, or stock_items; does not double-count POS sales in existing metrics. No source mappings or quantities seeded. No client, anon, authenticated or service_role grant.
+- pos/showroom-paid-delivery-worker.cjs: private PostgreSQL client adapter reads existing authoritative paid source outbox, imports destination record, reads exact committed destination payload, then acknowledges source. Dedicated autocommit pools required. Retry after interrupted import/readback/ack reuses exact destination identity. Only aggregate error-stage counters, no customer data or raw error logging. This is callable worker code, not a deployed job.
+- pos/tests/showroom-paid-delivery-worker.test.cjs: 18 assertions passed in isolated V8 against fetched exact committed code and mocks, including lost committed import response, readback mismatch, ack failure/loss, partial/deposit rejection.
+- pos/tests/showroom-paid-destination-sql-test.sql: disposable schema fixture for role denial, unknown scope, invalid amounts/stock lines, exact replay, changed replay, duplicate sale/checkout, owner scope, physical stock unchanged. Authored but NOT executed (no PostgreSQL/psql/Docker available). Do not use against hosted databases.
+
+Commits:
+- 283b68c87394d54b5cab01161999d7b522d75c88 — destination schema and private functions.
+- 0250f66c2cedf13b88198104dc5f3a79d3192781 — worker.
+- 8775a69f8d663330aa28e0ca4d69cf066721d35f — mocked tests.
+- 44d644181cf676456fe3f27547230485afc5062d — disposable SQL tests.
+
+## Integration / blockers
+1. Apply destination SQL ONLY to disposable Command Center DB (not POS); verify actual holiday_shop and admin_users schemas, RLS, roles, source/destination identity mapping, PII controls, exact SQL concurrency and failure/retry. Explicitly provision least-privilege worker roles and a secure scheduled worker with independent autocommit connections; no browser credentials, general service-role RPC, or caller-supplied paid status. No connection or scheduling is installed. Source installation ID must be pinned by trusted configuration. Do not retry a different source identity after a lost response. Add operational alerting/backoff for repeatedly failing oldest rows to prevent queue starvation.
+2. Integrate private owner_incoming_preorders feed into Command Center seasonal tracker through verified owner-only server adapter. Existing UI on main has online and POS arrays but no incoming-backed destination tab; its source is not present on this POS branch. Keep new order kind separate from legacy management actions and existing POS sale revenue. No legacy cancel/refund/restock route; reviewed incoming fulfillment/refund lifecycle still needed. No customer account association invented.
+3. Dedicated authenticated POS checkout creator, actual guest Edge capability projection/submit, settlement wrapper routing and lock/finish/cancel guards remain incomplete. Existing guest Edge endpoint currently strips preorder kind and only calls legacy RPCs. Keep paid_enabled=false. No payment collection until approved and verified incoming allocation and secure end-to-end path exist.
+4. Shared reservation primitive already supports online/pos holds but website currently uses legacy physical-stock path. One authoritative incoming ledger and verified variant mapping/online full-payment evidence adapter remain required; do not enable paid website preorders or treat 38/50 planning caps as available stock. Reconcile shipping threshold discrepancy (existing online strictly >10000, draft POS >=10000) and tax policy. No physical stock changes.
+5. Receipt adapter and existing POS cash/Venmo receipt foundations exist in sibling branches. Actual preorder print/email job wiring, server-issued receipt identity, delivery idempotency and staging hardware tests are not completed. Never issue a paid receipt before verified settlement and destination persistence.
+6. Run existing guard branch disposable POS suite; run node pos/tests/showroom-paid-delivery-worker.test.cjs and the destination fixture only in fresh LOCAL showroom_destination_test database. Run integrated browser/guest/idle-lock, original retail and receipt tests. No SQL, browser, real network delivery or hardware verification performed here.
+
+No merge or deployment authorization from this branch.
