@@ -20,9 +20,9 @@ async function approvalDigest(snapshot:unknown){
  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical(snapshot)));
  return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
 }
-async function estimateNumber(staff:string,register:string,id:string){
+async function estimateNumber(staff:string,register:string,id:string,kind:string){
  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("persen-pos-estimate-v1:"+staff+":"+register+":"+id));
- return "EST-POS-"+Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,48).toUpperCase();
+ return (kind==="Invoice"?"INV-POS-":"EST-POS-")+Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,48).toUpperCase();
 }
 Deno.serve(async req=>{
  const origin=req.headers.get("origin")||"";
@@ -49,27 +49,31 @@ Deno.serve(async req=>{
  if(body.action==="status"||body.action==="acknowledge"){
   try{
    if(body.action==="status")return reply(200,await staffRPC("pos_estimate_recovery_status",proof));
-   if(!UUID.test(body.request_id||"")||!/^EST-POS-[A-F0-9]{48}$/.test(body.invoice_number||""))return reply(400,{error:"Invalid recovery request"});
+   if(!UUID.test(body.request_id||"")||!/^(EST|INV)-POS-[A-F0-9]{48}$/.test(body.invoice_number||""))return reply(400,{error:"Invalid recovery request"});
    if(await staffRPC("pos_estimate_acknowledge",{...proof,p_request:body.request_id,p_number:body.invoice_number})!==true)return reply(409,{error:"Estimate recovery not confirmed"});
    return reply(200,{acknowledged:true});
   }catch{return reply(503,{error:"Estimate recovery unavailable"});}
  }
  if((body.action!==undefined&&body.action!=="save")||!UUID.test(body.request_id||"")||typeof body.print!=="boolean"||(body.email!==undefined&&typeof body.email!=="boolean"))return reply(400,{error:"Invalid request"});
  const emailRequested=body.email===true;
+ const kind=body.document_kind===undefined?'Estimate':body.document_kind;
+ if(kind!=='Estimate'&&kind!=='Invoice')return reply(400,{error:'Invalid document type'});
+ // Direct invoices remain draft-only and separately disabled until integration.
+ if(kind==='Invoice'&&(env('POS_DRAFT_INVOICES_ENABLED')!=='YES'||body.print||emailRequested))return reply(403,{error:'Unsigned invoices cannot be sent or printed for customers'});
  let normalized,record;
- try{normalized=normalizeEstimate(body.estimate);record=commandCenterEstimate(normalized)}catch{return reply(400,{error:"Invalid estimate details"})}
+ try{normalized=normalizeEstimate(body.estimate);record={...commandCenterEstimate(normalized),document_type:kind}}catch{return reply(400,{error:"Invalid estimate details"})}
  if(typeof body.owner_badge!=="string"||body.owner_badge.trim().length<8||body.owner_badge.length>256||
     typeof body.owner_pin!=="string"||body.owner_pin.length<6||body.owner_pin.length>128)
   return reply(403,{error:"Owner badge and PIN required for this estimate"});
  // The trusted server, not the employee browser, hashes the exact normalized
  // estimate, request, shift, register and print choice before verifying both factors.
- const details=await approvalDigest({version:1,request_id:body.request_id,shift_id:body.shift_id,register_id:body.register_id,estimate:normalized,print:body.print,email:emailRequested});
+ const details=await approvalDigest({version:1,...(kind==='Invoice'?{document_kind:kind}:{}),request_id:body.request_id,shift_id:body.shift_id,register_id:body.register_id,estimate:normalized,print:body.print,email:emailRequested});
  let staff;
- try{staff=await request(POS+"/rest/v1/rpc/pos_estimate_approve",{method:"POST",headers:apiHeaders(posKey,auth.slice(7)),body:JSON.stringify({p_shift:body.shift_id,p_secret:body.shift_secret,p_register:body.register_id,p_request:body.request_id,p_details_sha256:details,p_owner_badge:body.owner_badge,p_owner_pin:body.owner_pin})});
- if(staff?.approved!==true||staff.request_id!==body.request_id||staff.details_sha256!==details||!UUID.test(staff.staff_id||"")||!UUID.test(staff.owner_id||"")||staff.register_id!==body.register_id||!["owner","cashier"].includes(staff.role))throw Error("denied");
+ try{staff=await request(POS+"/rest/v1/rpc/pos_estimate_approve",{method:"POST",headers:apiHeaders(posKey,auth.slice(7)),body:JSON.stringify({p_shift:body.shift_id,p_secret:body.shift_secret,p_register:body.register_id,p_request:body.request_id,p_details_sha256:details,p_owner_badge:body.owner_badge,p_owner_pin:body.owner_pin,...(kind==='Invoice'?{p_document_kind:kind}:{})})});
+ if(staff?.approved!==true||(kind==='Invoice'&&staff.document_kind!==kind)||staff.request_id!==body.request_id||staff.details_sha256!==details||!UUID.test(staff.staff_id||"")||!UUID.test(staff.owner_id||"")||staff.register_id!==body.register_id||!["owner","cashier"].includes(staff.role))throw Error("denied");
  }catch{return reply(403,{error:"Employee or owner estimate approval denied"})}
  finally{delete body.owner_badge;delete body.owner_pin;}
- const number=await estimateNumber(staff.staff_id,staff.register_id,body.request_id);
+ const number=await estimateNumber(staff.staff_id,staff.register_id,body.request_id,kind);
  // Deterministic server-generated unique invoice_number makes retry safe even
  // when the original response is lost. Never update a pre-existing record.
  const base=cc+"/rest/v1/business_invoices", h=apiHeaders(ccKey);
@@ -120,5 +124,5 @@ Deno.serve(async req=>{
    emailSubmitted=Array.isArray(rows)&&rows.length===1&&rows[0].state==="submitted";
   }catch{/* The estimate is saved. Do not claim email delivery or retry blindly. */}
  }
- return reply(200,{document_type:"Estimate",invoice_number:number,total_cents:normalized.total_cents,print_queued:printQueued,email_submitted:emailSubmitted,tracking_url:"https://persenapparel.com/track-estimate"});
+ return reply(200,{document_type:kind,invoice_number:number,total_cents:normalized.total_cents,print_queued:printQueued,email_submitted:emailSubmitted,tracking_url:kind==="Estimate"?"https://persenapparel.com/track-estimate":null});
 });
