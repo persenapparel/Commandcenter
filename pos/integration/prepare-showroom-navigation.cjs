@@ -77,12 +77,27 @@ function prepare(files){
  once(build,"['register.js','secure-handoff-browser.js','swivel-mode.js']","['register.js','secure-handoff-browser.js','swivel-mode.js','showroom-navigation.js','showroom-inquiry-adapter.js','preorder-checkout-model.js','preorder-checkout-view.js','preorder-receipt.js']");
  once(html,'<link rel="stylesheet" href="christmas-cashier.css">','<link rel="stylesheet" href="christmas-cashier.css"><link rel="stylesheet" href="showroom-estimate.css">');
  once(html,'<script defer src="swivel-mode.js"></script>','<script defer src="showroom-navigation.js"></script><script defer src="showroom-inquiry-adapter.js"></script><script defer src="preorder-checkout-model.js"></script><script defer src="preorder-checkout-view.js"></script><script defer src="preorder-receipt.js"></script><script defer src="swivel-mode.js"></script>');
+ // Preserve the register developer's existing navigation regression. Its
+ // original placeholder assertion must now distinguish guarded CI-only tiles
+ // from the still-inert returns/exchange placeholders.
+ const navTest='pos/tests/combined-employee-home.test.cjs';
+ once(navTest,"'renderIdleLock','transition',","'renderIdleLock','transition','showroom','showroomCartBlocked','config','window',");
+ once(navTest,"()=>{},x=>calls.push('overlay:'+x),transition);","()=>{},x=>calls.push('overlay:'+x),transition,null,false,{},{});");
+ once(navTest,"for(const id of ['preorder','estimate','returns','exchange']){","for(const id of ['returns','exchange']){");
+ once(navTest,"test('layout scopes hidden and landscape rules to employee home;",`test('showroom placeholders remain guarded when CI flags are absent',()=>{
+ const h=harness();
+ for(const id of ['preorder','estimate']){
+  assert.equal(h.click(id),false);
+  assert.deepEqual(h.calls,[]);
+ }
+});
+test('layout scopes hidden and landscape rules to employee home;`);
  return out;
 }
 module.exports={prepare};
 if(require.main===module){
  const fs=require('node:fs'),path=require('node:path'),root=path.resolve(__dirname,'../..');
- const names=['pos/swivel-mode.js','pos/staging-handoff-bridge.cjs','pos/register.js','pos/build-pages.mjs','pos/register.html'];
+ const names=['pos/swivel-mode.js','pos/staging-handoff-bridge.cjs','pos/register.js','pos/build-pages.mjs','pos/register.html','pos/tests/combined-employee-home.test.cjs'];
  if(!['--check','--apply'].includes(process.argv[2])||process.argv.length!==3)throw Error('Use --check or --apply on disposable combined working tree.');
  const files=Object.fromEntries(names.map(n=>[n,fs.readFileSync(path.join(root,n),'utf8')]));
  for(const n of ['pos/showroom-navigation.js','pos/showroom-inquiry-adapter.js','pos/preorder-checkout-model.js','pos/preorder-checkout-view.js','pos/preorder-receipt.js','pos/showroom-estimate-editor.mjs','pos/showroom-estimate-model.mjs','pos/showroom-estimate.css'])if(!fs.existsSync(path.join(root,n)))throw Error('Missing combined module: '+n);
