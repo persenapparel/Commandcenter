@@ -56,19 +56,30 @@ begin
   exception when others then if sqlerrm<>'Verified sale unavailable' then raise; end if; end;
   if tender_method='cash' then
    begin
-    perform public.pos_staff_complete_cash(shift,secret,checkout,amount-1,'{}','{}',null);
+    perform pos_internal.showroom_settle_pos_cash(shift,secret,checkout,amount-1,'{}','{}',null);
     raise exception 'expected rejection';
-   exception when others then if sqlerrm<>'Invalid or insufficient cash amount' then raise; end if; end;
-   sale:=public.pos_staff_complete_cash(shift,secret,checkout,amount,'{}','{}',null);
+   exception when others then if sqlerrm<>'Full payment required; deposits not accepted' then raise; end if; end;
+   sale:=pos_internal.showroom_settle_pos_cash(shift,secret,checkout,amount,'{}','{}',null);
+   if pos_internal.showroom_settle_pos_cash(shift,secret,checkout,amount,'{}','{}',null) is distinct from sale
+   then raise exception 'Cash retry created a new sale'; end if;
   else
-   result:=public.pos_owner_confirm_external_payment(checkout,repeat('P',32),'123456',true,true);
-   if result->>'approved' is distinct from 'true' then raise exception 'Owner Venmo fixture not approved'; end if;
-   sale:=(result->>'saleId')::uuid;
+   -- Roll back simulated direct sale and removed proof in the subtransaction.
    begin
+    result:=public.pos_owner_confirm_external_payment(checkout,repeat('P',32),'123456',true,true);
+    if result->>'approved' is distinct from 'true' then raise exception 'Owner Venmo fixture not approved'; end if;
     delete from public.pos_external_payment_approvals a where a.checkout_id=checkout;
     perform pos_internal.showroom_finalize_pos_payment(checkout);
     raise exception 'expected rejection';
    exception when others then if sqlerrm<>'Cash or owner-verified Venmo required' then raise; end if; end;
+   result:=pos_internal.showroom_settle_pos_venmo(checkout,repeat('P',32),'000000',true,true);
+   if result->>'approved' is distinct from 'false' then raise exception 'Incorrect owner PIN accepted'; end if;
+   result:=pos_internal.showroom_settle_pos_venmo(checkout,repeat('P',32),'123456',true,true);
+   if result->>'approved' is distinct from 'true' then raise exception 'Owner Venmo fixture not approved'; end if;
+   sale:=(result->>'saleId')::uuid;
+   begin
+    perform pos_internal.showroom_settle_pos_venmo(checkout,repeat('P',32),'123456',true,true);
+    raise exception 'expected rejection';
+   exception when others then if sqlerrm<>'Preorder checkout unavailable' then raise; end if; end;
   end if;
   if pos_internal.showroom_finalize_pos_payment(checkout) is distinct from sale
    or pos_internal.showroom_finalize_pos_payment(checkout) is distinct from sale
@@ -79,7 +90,7 @@ begin
   begin
    perform pos_internal.showroom_release_batch('pos',req,'cancelled');
    raise exception 'expected rejection';
-  exception when others then if sqlerrm<>'Preorder hold already released' then raise; end if; end;
+  exception when others then if sqlerrm<>'Paid preorder cannot be released' then raise; end if; end;
   if public.pos_staff_finish_order(shift,secret,checkout) is distinct from true then raise exception 'Existing Finish Order failed'; end if;
   perform public.pos_handoff_revoke(checkout,shift,secret);
   result:=public.pos_staff_resume_shift(shift,secret,repeat('P',32),reg);
@@ -90,6 +101,8 @@ begin
  then raise exception 'Physical or incoming quantity incorrect'; end if;
  if has_function_privilege('authenticated','pos_internal.showroom_finalize_pos_payment(uuid)','execute')
  or has_function_privilege('authenticated','pos_internal.showroom_bind_pos_checkout(uuid,text,uuid,uuid)','execute')
+ or has_function_privilege('authenticated','pos_internal.showroom_settle_pos_cash(uuid,text,uuid,integer,jsonb,jsonb,integer)','execute')
+ or has_function_privilege('authenticated','pos_internal.showroom_settle_pos_venmo(uuid,text,text,boolean,boolean)','execute')
  or has_table_privilege('authenticated','pos_internal.showroom_pos_payment_bindings','insert')
  then raise exception 'Unexpected payment adapter grants'; end if;
 end $test$;
