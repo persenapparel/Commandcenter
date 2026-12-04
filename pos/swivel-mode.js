@@ -44,6 +44,10 @@
  // storage or mutable build toggle grants access to unverified endpoints.
  const showroomBlocked=()=>showroom?.recoveryBlocked()===true||bridge?.state?.().estimateRecoveryRequired===true||bridge?.state?.().estimatePending===true;
  const closeShowroom=()=>showroom?.close({silent:true});
+ function refreshShowroomTiles(){
+  if(!employeeHome)return;
+  for(const kind of ['estimate','invoice','preorder'])employeeHome.querySelector('#employee-home-'+kind).disabled=showroom?.available(kind)!==true;
+ }
  const cashierSurfaces=Array.from(document.querySelectorAll('body > main, body > header'));
  function coverCashier(covered){
   for(const surface of cashierSurfaces)surface.inert=covered;
@@ -101,7 +105,7 @@
     getEstimateSave:()=>methodsAvailable()?save:null,getEstimateRecovery:()=>methodsAvailable()?recover:null,getEstimateAcknowledge:()=>methodsAvailable()?ack:null,
     getPreorderAdapter:()=>null, // Existing checkout view is preview-only until paid/inquiry server routing is verified.
     features:navigation.release,
-    onView:kind=>{home.querySelector('#employee-home-menu').hidden=!!kind;home.querySelector('#employee-home-showroom-toolbar').hidden=!kind;},
+    onView:kind=>{home.querySelector('#employee-home-menu').hidden=!!kind;home.querySelector('#employee-home-showroom-toolbar').hidden=!kind;refreshShowroomTiles();},
     onNotice:msg=>{status.textContent=msg;},
     onEstimateRecoveryRequired:()=>{status.textContent='Document recovery required. Ask the owner to reconcile before another transaction.';},
     onRecoveryRequired:()=>{status.textContent='Preorder recovery required. Ask the owner to reconcile before another transaction.';}
@@ -217,12 +221,12 @@
   }
   // All employee-home handlers share the verified-shift guard. Disabled
   // showroom actions are additionally checked by the canonical navigation.
-  function homeAction(action,{ownerOnly=false,allowRecovery=false}={}){
+  function homeAction(action,{ownerOnly=false,allowRecovery=false,allowActive=false}={}){
    return ()=>{
     if(home.hidden||document.body.dataset.employeeHome!=='true'||transition||!canUseRegister()){
      status.textContent='Verified employee shift required.';return false;
     }
-    if(!allowRecovery&&(typeof showroomBlocked==='function'&&showroomBlocked()||typeof showroom!=='undefined'&&showroom?.active())){status.textContent='Close or reconcile the showroom transaction first.';return false;}
+    if((!allowRecovery&&showroomBlocked())||(!allowActive&&showroom?.active())){status.textContent='Close or reconcile the showroom transaction first.';return false;}
     if(ownerOnly&&bridge?.state?.().employee?.role!=='owner'){
      status.textContent='Owner approval is required.';return false;
     }
@@ -251,14 +255,14 @@
   bind('employee-home-inventory',()=>{
    api.openEmployeeMode('inventory');hideEmployeeHome();message('Inventory Check is ready. Scan a product barcode; nothing will be added to a sale.');
   });
-  bind('employee-home-estimate',()=>{if(typeof showroom!=='undefined')void showroom?.open('estimate')});
-  bind('employee-home-invoice',()=>{if(typeof showroom!=='undefined')void showroom?.open('invoice')});
-  bind('employee-home-preorder',()=>{if(typeof showroom!=='undefined')void showroom?.open('preorder')});
+  bind('employee-home-estimate',()=>{void showroom?.open('estimate')});
+  bind('employee-home-invoice',()=>{void showroom?.open('invoice')});
+  bind('employee-home-preorder',()=>{void showroom?.open('preorder')});
   bind('employee-home-settings',()=>settings(true),{allowRecovery:true});
   bind('employee-home-settings-back',()=>settings(false),{allowRecovery:true});
-  bind('employee-home-lock',lockHome,{allowRecovery:true});
-  bind('employee-home-settings-lock',lockHome,{allowRecovery:true});
-  bind('employee-home-showroom-lock',lockHome,{allowRecovery:true});
+  bind('employee-home-lock',lockHome,{allowRecovery:true,allowActive:true});
+  bind('employee-home-settings-lock',lockHome,{allowRecovery:true,allowActive:true});
+  bind('employee-home-showroom-lock',lockHome,{allowRecovery:true,allowActive:true});
   bind('employee-home-badge-setup',()=>api.openEmployeeBadgeSetup(),{ownerOnly:true});
   bind('employee-home-recover',()=>api.openUnpaidRecoveryDialog(),{ownerOnly:true});
   employeeHome=home;employeeHomeClock=home.querySelector('#employee-home-clock');
@@ -296,7 +300,7 @@
    :'Ready for your next action.';
   document.body.dataset.employeeHome='true';
   document.body.dataset.staffRole=employee.role||'cashier';
-  for(const kind of ['estimate','invoice','preorder'])home.querySelector('#employee-home-'+kind).disabled=showroom?.available(kind)!==true;
+  refreshShowroomTiles();
   updateEmployeeHomeClock();lastActivity=Date.now();
   return true;
  }
@@ -562,7 +566,7 @@
    shiftDialog.close();
    lastActivity=Date.now();
    message('Hello, '+employee.firstName+'! Choose your next register action.');
-   transition=false;
+   transition=false;refreshShowroomTiles();
   }catch(error){
    shiftBadge.value='';shiftPin.value='';
    // Never display or log badge/PIN values or raw server errors.
@@ -627,7 +631,7 @@
   }catch(_){
    returnBadge.value='';
    returnMessage.textContent='Badge was not authorized for this checkout.';
-  }finally{transition=false}
+  }finally{transition=false;refreshShowroomTiles()}
  });
  keepCustomer.onclick=()=>{returnForm.hidden=true;returnMessage.textContent='';};
  if(resume)resume.hidden=true;
