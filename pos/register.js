@@ -445,6 +445,7 @@ function activeStaffRole(){
  return window.PersenPOSSwivel?.employee?.()?.role||'';
 }
 function openEmployeeMode(mode){
+ if(window.PersenPOSSwivel?.showroomBlocksRetail?.())throw Error('Close or reconcile the showroom transaction first');
  if(!window.PersenPOSSwivel?.canUseRegister?.())
   throw Error('Employee shift is not active');
  if(checkout||pendingCash)throw Error('Finish or cancel the current checkout first');
@@ -508,6 +509,7 @@ const secureHandoffClient=Object.freeze({
 window.PersenPOSRegister=Object.freeze({
  ready:()=>!!db&&!!user&&!!register,
  getRegisterId:()=>register?.id||null,
+ isShowroomCartClear:()=>!!db&&!!user&&!!register&&!busy&&!checkout&&!pendingCash&&cart.length===0,
  secureHandoffClient,
  getStaffCheckoutRequest:secureHandoffRequest,
  lockHandoffCheckout:lockSecureHandoffCheckout,
