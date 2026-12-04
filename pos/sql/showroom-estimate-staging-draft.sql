@@ -54,10 +54,17 @@ create table if not exists public.pos_estimate_owner_approvals (
  owner_staff_id uuid not null references public.pos_staff_credentials(id),
  details_sha256 text not null check(details_sha256 ~ '^[0-9a-f]{64}$'),
  approved_at timestamptz not null default now(),
+ confirmed_number text,
+ confirmed_at timestamptz,
+ acknowledged_at timestamptz,
+ check ((confirmed_number is null)=(confirmed_at is null)),
+ check (acknowledged_at is null or confirmed_at is not null),
  primary key(staff_id,register_id,request_id)
 );
 alter table public.pos_estimate_owner_approvals enable row level security;
 revoke all on public.pos_estimate_owner_approvals from public,anon,authenticated;
+-- One unacknowledged estimate per register, including across browser reloads.
+create unique index if not exists pos_estimate_one_unresolved_per_register on public.pos_estimate_owner_approvals(register_id) where acknowledged_at is null;
 
 create or replace function public.pos_estimate_approve(
  p_shift uuid,p_secret text,p_register uuid,p_request uuid,p_details_sha256 text,
@@ -91,6 +98,11 @@ begin
    where auth_user_id=v_owner;
   return jsonb_build_object('approved',false);
  end if;
+ -- The authorization RPC holds the register row lock. No new request may
+ -- displace an approved but unacknowledged request, even in a new shift.
+ if exists(select 1 from public.pos_estimate_owner_approvals x where x.register_id=p_register and x.acknowledged_at is null and (x.staff_id<>v_staff or x.request_id<>p_request)) then
+  return jsonb_build_object('approved',false,'recovery_required',true);
+ end if;
  -- Serialize by the immutable request key. A different snapshot, owner, or
  -- shift cannot repurpose an already approved request, even with a valid PIN.
  insert into public.pos_estimate_owner_approvals(staff_id,register_id,request_id,shift_id,owner_id,owner_staff_id,details_sha256)
@@ -108,6 +120,51 @@ begin
 end $$;
 revoke all on function public.pos_estimate_approve(uuid,text,uuid,uuid,text,text,text) from public,anon,authenticated;
 grant execute on function public.pos_estimate_approve(uuid,text,uuid,uuid,text,text,text) to authenticated;
+
+-- Recovery data never includes contact details, owner credentials or a shift secret.
+-- The deterministic reference is safe to use for an owner Command Center lookup.
+create or replace function public.pos_estimate_recovery_status(p_shift uuid,p_secret text,p_register uuid)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare a jsonb; x public.pos_estimate_owner_approvals%rowtype; n text;
+begin
+ a:=public.pos_estimate_authorize(p_shift,p_secret,p_register);
+ select * into x from public.pos_estimate_owner_approvals where register_id=p_register and acknowledged_at is null for update;
+ if not found then return jsonb_build_object('state','clear'); end if;
+ if x.staff_id<>(a->>'staff_id')::uuid and a->>'role'<>'owner' then
+  return jsonb_build_object('state','owner_required');
+ end if;
+ n:='EST-POS-'||upper(substr(encode(extensions.digest('persen-pos-estimate-v1:'||x.staff_id::text||':'||x.register_id::text||':'||x.request_id::text,'sha256'),'hex'),1,48));
+ return jsonb_build_object('state',case when x.confirmed_at is null then 'uncertain' else 'confirmed' end,
+   'request_id',x.request_id,'invoice_number',n,'same_shift',x.shift_id=p_shift);
+end $$;
+-- Only the trusted Edge service may mark an estimate confirmed, and only after
+-- comparing the persisted Command Center document to its normalized snapshot.
+create or replace function public.pos_estimate_mark_confirmed(p_staff uuid,p_register uuid,p_request uuid,p_details_sha256 text,p_number text)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare n text;
+begin
+ n:='EST-POS-'||upper(substr(encode(extensions.digest('persen-pos-estimate-v1:'||p_staff::text||':'||p_register::text||':'||p_request::text,'sha256'),'hex'),1,48));
+ if p_number is distinct from n then return false; end if;
+ update public.pos_estimate_owner_approvals set confirmed_number=n,confirmed_at=coalesce(confirmed_at,now())
+ where staff_id=p_staff and register_id=p_register and request_id=p_request and details_sha256=p_details_sha256
+ and (confirmed_number is null or confirmed_number=n);
+ return found;
+end $$;
+-- Explicit acknowledgement can only clear confirmed documents; an absent
+-- Command Center record is not proof that a remote write cannot still commit.
+create or replace function public.pos_estimate_acknowledge(p_shift uuid,p_secret text,p_register uuid,p_request uuid,p_number text)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare a jsonb;
+begin
+ a:=public.pos_estimate_authorize(p_shift,p_secret,p_register);
+ update public.pos_estimate_owner_approvals set acknowledged_at=coalesce(acknowledged_at,now())
+ where register_id=p_register and request_id=p_request and confirmed_number=p_number and confirmed_at is not null
+ and (staff_id=(a->>'staff_id')::uuid or a->>'role'='owner');
+ return found;
+end $$;
+revoke all on function public.pos_estimate_recovery_status(uuid,text,uuid),public.pos_estimate_acknowledge(uuid,text,uuid,uuid,text),public.pos_estimate_mark_confirmed(uuid,uuid,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.pos_estimate_recovery_status(uuid,text,uuid),public.pos_estimate_acknowledge(uuid,text,uuid,uuid,text) to authenticated;
+grant execute on function public.pos_estimate_mark_confirmed(uuid,uuid,uuid,text,text) to service_role;
 
 -- No sale foreign key, no POS receipt or cash drawer trigger. Only the trusted
 -- bridge can insert a server-verified estimate snapshot.
