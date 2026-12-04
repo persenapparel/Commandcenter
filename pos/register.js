@@ -498,6 +498,11 @@ const secureHandoffClient=Object.freeze({
  rpc:(name,args)=>{
   if(!secureHandoffRpcNames.has(name)||!db)throw Error('Secure handoff RPC unavailable');
   return db.rpc(name,args);
+ },
+ invokeEstimate:args=>{
+  if(!db||!user||!register||checkout||pendingCash||!window.PersenPOSSwivel?.canUseRegister?.())throw Error('Employee estimate transport unavailable');
+  if(args?.register_id!==register.id)throw Error('Estimate register changed');
+  return db.functions.invoke('pos-showroom-estimate',{body:args});
  }
 });
 window.PersenPOSRegister=Object.freeze({

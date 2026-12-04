@@ -48,9 +48,11 @@ await mkdir(join(dest,'assets'),{recursive:true});
 await copyFile(join('assets','persen-logo.png'),join(dest,'assets','persen-logo.png'));
 await copyFile(join('pos','christmas-tree.svg'),join(dest,'christmas-tree.svg'));
 await copyFile(join('pos','christmas-garland.svg'),join(dest,'christmas-garland.svg'));
-for(const f of ['pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js']){
+for(const f of ['pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js','showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','showroom-navigation.js','preorder-checkout-model.js','preorder-receipt.js','preorder-checkout-view.js','preorder-inquiry-contract.js','preorder-recovery-panel.js','showroom-inquiry-recovery.js','showroom-inquiry-recovery-panel.js','showroom-inquiry-adapter.js']){
  await copyFile(join('pos',f),join(dest,f));
 }
+// Estimate validation is shared between browser and Edge Function; fail build on drift.
+if(await readFile(join('pos','showroom-estimate-model.mjs'),'utf8')!==await readFile(join('supabase','functions','_shared','showroom-estimate-model.mjs'),'utf8'))throw Error('Estimate model copies differ');
 for(const f of ['backend.js','seasonal.js','inventory-hub.js','inventory-hub.css'])await copyFile(f,join(dest,f));
 await writeFile(join(dest,'config.js'),`window.PERSEN_CONFIG = ${JSON.stringify({supabaseUrl:url,supabasePublishableKey:key,storefrontUrl:'https://persenapparel.com'})};\n`);
 await writeFile(join(dest,'handoff-config.js'),

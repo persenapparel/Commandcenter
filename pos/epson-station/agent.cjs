@@ -292,8 +292,9 @@ async function main(){
  if(!key)throw Error('Set PERSEN_POS_PUBLISHABLE_KEY to the staging public key');
  const drawerArmed=process.env.PERSEN_DRAWER_ARMED==='YES';
  const receiptsArmed=process.env.PERSEN_RECEIPTS_ARMED==='YES';
- if(!drawerArmed&&!receiptsArmed)
-  throw Error('Epson station is disarmed. Enable receipt printing and/or the cash drawer only after the relevant physical checks.');
+ const estimatesArmed=process.env.PERSEN_ESTIMATES_ARMED==='YES';
+ if(!drawerArmed&&!receiptsArmed&&!estimatesArmed)
+  throw Error('Epson station is disarmed. Enable receipt printing, estimate printing and/or the cash drawer only after the relevant physical checks.');
  const rl=readline.createInterface({input:process.stdin,output:process.stdout});
  const email=(await rl.question('Staging owner email: ')).trim();
  rl.close();
@@ -304,6 +305,8 @@ async function main(){
   raw:data=>sendRawWindows(data,{printer}),
   logger:message=>console.error('[station]',message)
  });
+ const estimateProcessor=estimatesArmed?require('./estimate-print.cjs').createEstimateProcessor({rpc:api.rpc,raw:data=>sendRawWindows(data,{printer}),encode:require('./estimate-print.cjs').escposEstimate,logger:message=>console.error('[estimate station]',message)}):null;
+ console.log('Estimate printing:',estimatesArmed?'ARMED':'DISARMED');
  console.log('Persen POS Epson station started (staging only). Printer:',printer);
  console.log('Receipts:',receiptsArmed?'ARMED':'DISARMED','· Cash drawer:',drawerArmed?'ARMED':'DISARMED');
  console.log('Disable any printer-driver option to auto-open the drawer on printing.');
@@ -316,6 +319,8 @@ async function main(){
    const b=receiptsArmed?await processor.receipt():null;
    if(a)console.log('Drawer job',a.id,a.spooled?'sent to Windows':'unconfirmed; check physically');
    if(b)console.log('Receipt job',b.id,b.spooled?'sent to Windows':'unconfirmed; check physically');
+   const c=estimateProcessor?await estimateProcessor():null;
+   if(c)console.log('Estimate job',c.id,c.spooled?'sent to Windows':'unconfirmed; check physically');
    failures=0;
   }catch(err){
    failures++;
