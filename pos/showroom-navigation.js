@@ -10,18 +10,17 @@
  }){
   let current=null,estimateInterrupted=false,recoveryBlocked=false;
   const canOpen=()=>isAuthorized()===true&&isCartClear()===true&&!recoveryBlocked;
-  function adapterReady(a){return a?.ready===true&&typeof a.quote==='function'&&typeof a.inquiry==='function'&&typeof a.requireRecovery==='function'}
   function available(kind){
    if(!canOpen())return false;
    if(kind==='estimate')return features.estimate===true&&!estimateInterrupted&&typeof getEstimateSave()==='function';
-   if(kind==='preorder')return features.preorder===true&&adapterReady(getPreorderAdapter());
+   if(kind==='preorder')return features.preorder===true;
    return false;
   }
   function close({silent=false}={}){
    const entry=current;current=null;
    if(entry){
     if(entry.kind==='estimate'&&entry.pending){estimateInterrupted=true;if(!silent)onNotice('Estimate result unverified. Owner must reconcile it in Command Center before another estimate.')}
-    entry.view?.destroy?.();entry.view?.dispose?.();
+    try{if(typeof entry.view?.destroy==='function')entry.view.destroy();else entry.view?.dispose?.()}catch{/* Disposal failure must not prevent lock or removal. */}
    }
    host.replaceChildren();host.hidden=true;
    if(entry)onView(null);
@@ -48,7 +47,7 @@
      entry.view=module.mountEstimateEditor(host,{canUseRegister:authorized,onClose:exit,saveEstimate:async request=>{
       if(!authorized()||entry.pending||!available(kind))throw Error('Verified estimate session required');
       const save=getEstimateSave();entry.pending=true;
-      try{return await save(request)}finally{entry.pending=false}
+      try{const result=await save(request);if(!authorized())throw Error('Estimate result unverified after lock; reconcile before retrying');return result}finally{entry.pending=false}
      }});
     }else{
      const view=await loadPreorder();
@@ -59,8 +58,12 @@
       if(!authorized()||!available(kind)||getPreorderAdapter()!==a)throw Error('Verified preorder session required');
       return a[method](request);
      };
-     const adapter={quote:guarded('quote'),inquiry:guarded('inquiry')};
-     if(features.paidPreorder===true&&typeof a.handoff==='function')adapter.handoff=guarded('handoff');
+     // Actual inquiry adapter exposes inquiryOnly + inquiry, without quote.
+     // Never forward handoff from any adapter until paid settlement is reviewed.
+     const adapter={};
+     if(a?.inquiryOnly===true&&typeof a.inquiry==='function'&&typeof a.requireRecovery==='function'){
+      adapter.inquiryOnly=true;adapter.inquiry=guarded('inquiry');
+     }
      entry.view=view.mount({host,isAuthorized:authorized,adapter,onExit:exit,onRecoveryRequired:identity=>requireRecovery(a,identity)});
     }
     if(!entry.view||!authorized()){if(current===entry)close();return false}
