@@ -81,6 +81,10 @@ create table pos_internal.showroom_preorder_batches(
  shipping_cents integer not null check(shipping_cents in (0,895)),
  total_cents integer not null check(total_cents=subtotal_cents+shipping_cents),
  created_at timestamptz not null default now(),
+ expires_at timestamptz not null default (clock_timestamp()+interval '15 minutes'),
+ state text not null default 'held' check(state in ('held','expired','cancelled')),
+ released_at timestamptz,
+ check((state='held' and released_at is null) or (state in ('expired','cancelled') and released_at is not null)),
  primary key(channel,request_id)
 );
 alter table pos_internal.showroom_preorder_batches enable row level security;
@@ -88,8 +92,8 @@ revoke all on pos_internal.showroom_preorder_batches from public,anon,authentica
 
 -- Call only from a future reviewed trusted transaction for both channels.
 -- Locks variants in deterministic order. A shortage rolls back ALL lines.
--- No separate caller-provided price or discount. Reservations are permanent
--- until a reviewed cancel/expiry lifecycle exists; not suitable for production.
+-- No separate caller-provided price or discount. A private bounded hold is
+-- not a paid order. A trusted scheduler must release expired holds before launch.
 create function pos_internal.showroom_reserve_batch(
  p_channel text,p_request uuid,p_lines jsonb,p_fulfillment text
 ) returns jsonb language plpgsql security invoker set search_path='' as $$
@@ -126,6 +130,8 @@ begin
  where channel=p_channel and request_id=p_request for update;
  if v_old.items is distinct from v_items or v_old.fulfillment is distinct from p_fulfillment
  then raise exception 'Preorder request conflict'; end if;
+ if v_old.state<>'held' or v_old.expires_at<=clock_timestamp()
+ then raise exception 'Preorder hold no longer active'; end if;
  for v_line in select a.id,(j->>'qty')::integer qty,(j->>'variant_id')::uuid variant_id
  from jsonb_array_elements(v_items) j left join pos_internal.showroom_incoming_allocations a
  on a.canonical_variant_id=(j->>'variant_id')::uuid order by a.id nulls last loop
@@ -133,7 +139,7 @@ begin
   perform pos_internal.showroom_reserve_incoming(v_line.id,p_channel,p_request,v_line.qty);
  end loop;
  return jsonb_build_object('subtotal_cents',v_subtotal,'shipping_cents',v_shipping,
- 'total_cents',v_subtotal+v_shipping,'paid',false);
+ 'total_cents',v_subtotal+v_shipping,'state','held','expires_at',v_old.expires_at,'paid',false);
 end $$;
 revoke all on function pos_internal.showroom_reserve_batch(text,uuid,jsonb,text)
  from public,anon,authenticated,service_role;
@@ -147,13 +153,47 @@ create function pos_internal.showroom_require_full_payment(
 declare v_total integer;
 begin
  select total_cents into v_total from pos_internal.showroom_preorder_batches
- where channel=p_channel and request_id=p_request for update;
+ where channel=p_channel and request_id=p_request and state='held' and expires_at>clock_timestamp() for update;
  if not found or p_method is null or p_method not in ('cash','venmo')
  or p_verified_cents is distinct from v_total
  then raise exception 'Full verified payment required; deposits not accepted'; end if;
  return v_total;
 end $$;
 revoke all on function pos_internal.showroom_require_full_payment(text,uuid,text,integer)
+ from public,anon,authenticated,service_role;
+-- Private release path. No public actor can release another channel's hold.
+-- No paid state exists yet. The future tender adapter must add a durable
+-- finalized state and ensure release cannot race payment verification.
+create function pos_internal.showroom_release_batch(
+ p_channel text,p_request uuid,p_reason text
+) returns boolean language plpgsql security invoker set search_path='' as $$
+declare v_batch pos_internal.showroom_preorder_batches%rowtype; v_line record;
+ v_now timestamptz:=clock_timestamp();
+begin
+ if p_channel is null or p_channel not in ('online','pos') or p_request is null
+ or p_reason is null or p_reason not in ('expired','cancelled') then raise exception 'Invalid release'; end if;
+ select * into v_batch from pos_internal.showroom_preorder_batches
+ where channel=p_channel and request_id=p_request for update;
+ if not found then raise exception 'Preorder hold unavailable'; end if;
+ if v_batch.state<>'held' then
+  if v_batch.state=p_reason then return true; end if;
+  raise exception 'Preorder hold already released';
+ end if;
+ if p_reason='expired' and v_batch.expires_at>v_now then raise exception 'Preorder hold not expired'; end if;
+ for v_line in select id,allocation_id,qty from pos_internal.showroom_incoming_reservations
+ where channel=p_channel and request_id=p_request and released_at is null
+ order by allocation_id for update loop
+  update pos_internal.showroom_incoming_allocations
+  set reserved_quantity=reserved_quantity-v_line.qty
+  where id=v_line.allocation_id and reserved_quantity>=v_line.qty;
+  if not found then raise exception 'Reservation ledger inconsistent'; end if;
+  update pos_internal.showroom_incoming_reservations set released_at=v_now where id=v_line.id;
+ end loop;
+ update pos_internal.showroom_preorder_batches set state=p_reason,released_at=v_now
+ where channel=p_channel and request_id=p_request;
+ return true;
+end $$;
+revoke all on function pos_internal.showroom_release_batch(text,uuid,text)
  from public,anon,authenticated,service_role;
 notify pgrst,'reload schema';
 commit;
