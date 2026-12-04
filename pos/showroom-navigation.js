@@ -52,7 +52,7 @@
      entry.view=module.mountEstimateEditor(host,{canUseRegister:authorized,onClose:exit,
       loadRecovery:async()=>{
        if(!authorized()||!available(kind)||entry.pending||entry.awaitingAck||entry.saveAttempted)throw Error('Verified estimate recovery session required');
-       entry.recoveryChecked=false;entry.pending=true;
+       entry.recoveryChecked=false;entry.pending=true;entry.uncertain=true;
        const load=getEstimateRecovery();
        try{
        const result=await load();
@@ -60,7 +60,8 @@
        if(!['clear','owner_required','uncertain','confirmed'].includes(result?.state))throw Error('Estimate recovery not verified');
        if(result.state!=='clear'){
         entry.uncertain=true;entry.requestId=typeof result.request_id==='string'?result.request_id:null;
-        if(result.state==='confirmed'&&entry.requestId&&typeof result.invoice_number==='string'&&result.invoice_number){
+        if(result.state==='confirmed'){
+         if(!entry.requestId||entry.requestId.length>128||typeof result.invoice_number!=='string'||!result.invoice_number.trim())throw Error('Malformed recovered estimate identity');
          entry.awaitingAck=true;entry.invoiceNumber=result.invoice_number;
         }
        }else{entry.uncertain=false;entry.requestId=null;entry.invoiceNumber=null;entry.recoveryChecked=true;}
