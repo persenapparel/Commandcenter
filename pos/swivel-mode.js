@@ -196,7 +196,7 @@
   // All employee-home handlers share the verified-shift guard. Returns and exchanges remain disabled.
   function homeAction(action,{ownerOnly=false}={}){
    return ()=>{
-    if(home.hidden||document.body.dataset.employeeHome!=='true'||transition||!canUseRegister()||showroomView){
+    if(home.hidden||document.body.dataset.employeeHome!=='true'||transition||!canUseRegister()||showroomView||bridge?.state?.().estimatePending){
      status.textContent='Verified employee shift required.';return false;
     }
     if(ownerOnly&&bridge?.state?.().employee?.role!=='owner'){
@@ -249,10 +249,10 @@
  }
  async function openShowroom(kind){
   const home=employeeHome;
-  if(!home||home.hidden||document.body.dataset.employeeHome!=='true'||!canUseRegister()||transition||showroomView)return false;
+  if(!home||home.hidden||document.body.dataset.employeeHome!=='true'||!canUseRegister()||transition||showroomView||bridge?.state?.().estimatePending)return false;
   const status=home.querySelector('#employee-home-status'),isEstimate=kind==='estimate';
   if(kind!=='preorder'&&!isEstimate)return false;
-  if(isEstimate&&config.showroomEstimatesEnabled!==true){status.textContent='Estimates are not released for this register.';return false}
+  if(isEstimate&&(config.showroomEstimatesEnabled!==true||bridge?.state?.().estimateInterrupted)){status.textContent='Estimates are not released for this register.';return false}
   try{api.closeEmployeeSalesViewForHome()}catch(error){status.textContent=error.message;return false}
   const epoch=++showroomEpoch;
   const panel=home.querySelector('#employee-home-showroom'),target=panel.querySelector('#employee-home-showroom-host');
@@ -300,7 +300,7 @@
   if(!home)return false;
   closeShowroom();
   home.querySelector('#employee-home-preorder').disabled=!!prepared?.unfinishedCart||typeof window.PersenPOSPreorderView?.mount!=='function';
-  home.querySelector('#employee-home-estimate').disabled=!!prepared?.unfinishedCart||config.showroomEstimatesEnabled!==true;
+  home.querySelector('#employee-home-estimate').disabled=!!prepared?.unfinishedCart||config.showroomEstimatesEnabled!==true||bridge?.state?.().estimateInterrupted===true;
   home.querySelector('#employee-home-settings-panel').hidden=true;
   home.querySelector('#employee-home-menu').hidden=false;
   home.hidden=false;
@@ -312,7 +312,7 @@
    : 'Verified cashier shift · select an action';
   home.querySelector('#employee-home-status').textContent=prepared?.unfinishedCart
    ?'An unfinished cart is preserved. Open Sales and review or clear it before starting a new order.'
-   :'Ready for your next action.';
+   :bridge?.state?.().estimateInterrupted?'An estimate was interrupted. Owner must reconcile it in Command Center before another estimate.':'Ready for your next action.';
   document.body.dataset.employeeHome='true';
   document.body.dataset.staffRole=employee.role||'cashier';
   updateEmployeeHomeClock();lastActivity=Date.now();

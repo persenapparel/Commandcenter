@@ -1419,10 +1419,16 @@ by('scan-form').addEventListener('submit',e=>{
    focus is outside text fields; staff PIN/password typing stays untouched. */
 let wedgeBuffer='',wedgeStart=0,wedgeLast=0;
 window.addEventListener('keydown',e=>{
- if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
- if(document.body.classList.contains('pos-register-closed')||checkout||busy||pendingCash)return;
+ const reset=()=>{wedgeBuffer='';wedgeStart=0;wedgeLast=0};
+ // Do not carry a partial product scan across an employee-home/lock boundary
+ // or intercept badge/PIN and showroom input. Preserve normal scan timing.
+ if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||
+    document.body.classList.contains('pos-register-closed')||
+    !window.PersenPOSSwivel?.canUseRegister?.()||
+    !['sales','inventory'].includes(document.body.dataset.employeeMode)||
+    checkout||busy||pendingCash){reset();return}
  const focused=document.activeElement;
- if(focused&&(focused.matches('input,textarea,select')||focused.isContentEditable))return;
+ if(focused&&(focused.matches('input,textarea,select')||focused.isContentEditable)){reset();return}
  const now=performance.now();
  if(e.key==='Enter'){
   if(wedgeBuffer.length>=3&&now-wedgeStart<=2300&&now-wedgeLast<=300){
