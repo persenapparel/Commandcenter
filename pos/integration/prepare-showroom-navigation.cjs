@@ -17,6 +17,8 @@ function prepare(files){
     p_shift_id:auth.shift_id,p_shift_secret:auth.shift_secret,p_register:registerId,p_event:null
    });
    // Estimate transport alone receives the original shift proof, never the DOM or guest.`);
+ once(bridge,"if(preparing||current.pending||current.phase!=='cashier')throw Error('Checkout is not ready');","if(preparing||estimatePending||current.pending||current.phase!=='cashier')throw Error('Checkout is not ready');");
+ once(bridge,'checkout:coordinator?coordinator.state():null})}','checkout:coordinator?coordinator.state():null,showroomPending:estimatePending})}');
  once(bridge,' async function saveEstimate(request){',` async function preorderStatus(){
   assertReady();const current=coordinator.state();
   if(!preorderStatusCall||locked||preparing||estimatePending||current.phase!=='cashier'||current.pending)
@@ -52,7 +54,7 @@ function prepare(files){
   });
   showroomLock.addEventListener('click',()=>{if(showroom?.active()&&canUseRegister()&&!transition)try{lockHome()}catch(error){status.textContent=error.message}});
   // All employee-home handlers share the verified-shift guard.`);
- once(swivel,"    if(home.hidden||document.body.dataset.employeeHome!=='true'||transition||!canUseRegister()){","    if(home.hidden||document.body.dataset.employeeHome!=='true'||transition||showroom?.active()||!canUseRegister()){");
+ once(swivel,"    if(home.hidden||document.body.dataset.employeeHome!=='true'||transition||!canUseRegister()){","    if(home.hidden||document.body.dataset.employeeHome!=='true'||transition||showroom?.active()||bridge?.state?.().showroomPending||!canUseRegister()){");
  once(swivel,"  bind('employee-home-settings',()=>settings(true));",`  bind('employee-home-preorder',()=>{if(config.showroomPreviewEnabled!==true||!showroom||showroomCartBlocked||api.employeeHomeBlocker()||!window.PersenPOSPreorderView||!window.PersenPOSShowroomInquiryAdapter)throw Error('Preorder preview unavailable');void showroom.open('preorder');});
   bind('employee-home-estimate',()=>{if(config.showroomEstimateEnabled!==true||!showroom||showroomCartBlocked||api.employeeHomeBlocker()||typeof bridge?.saveEstimate!=='function')throw Error('Estimate unavailable');void showroom.open('estimate');});
   bind('employee-home-settings',()=>settings(true));`);
@@ -64,8 +66,8 @@ function prepare(files){
   const preorderTile=home.querySelector('#employee-home-preorder'),estimateTile=home.querySelector('#employee-home-estimate');
   preorderTile.disabled=!(config.showroomPreviewEnabled===true&&showroom&&!showroomCartBlocked&&!api.employeeHomeBlocker()&&window.PersenPOSPreorderView&&window.PersenPOSShowroomInquiryAdapter);
   estimateTile.disabled=!(config.showroomEstimateEnabled===true&&showroom&&!showroomCartBlocked&&!api.employeeHomeBlocker()&&typeof bridge?.saveEstimate==='function');
-  if(!preorderTile.disabled)preorderTile.querySelector('small').textContent='Preview only · no payment or reservation';
-  if(!estimateTile.disabled)estimateTile.querySelector('small').textContent='Owner badge and PIN required for each estimate';`);
+  preorderTile.querySelector('small').textContent=preorderTile.disabled?'Not available · resolve existing cart or integration gate':'Preview only · no payment or reservation';
+  estimateTile.querySelector('small').textContent=estimateTile.disabled?'Not available · resolve existing cart or integration gate':'Owner badge and PIN required for each estimate';`);
  // On lock the new panel disappears while retail cart state is preserved.
  // Existing idle duration, post-sale lock, scanner and guest flow untouched.
  once(build,"'showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css']","'showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','showroom-navigation.js','showroom-inquiry-adapter.js','preorder-checkout-model.js','preorder-checkout-view.js','preorder-receipt.js']");
