@@ -31,7 +31,7 @@
  function paymentGate(q,request,now=Date.now()){
   try{
    const p=preview(request.items,request.fulfillment);
-   return q?.kind==='christmas_preorder_quote'&&q.request_id===request.request_id&&q.authorized===true&&q.incoming_verified===true&&q.payment_enabled===true&&typeof q.quote_id==='string'&&!!q.quote_id&&Date.parse(q.expires_at)>now&&q.fulfillment===p.fulfillment&&q.subtotal_cents===p.subtotal_cents&&q.shipping_cents===p.shipping_cents&&q.total_cents===p.total_cents&&q.tax_cents===0&&Array.isArray(q.items)&&q.items.length===p.items.length&&JSON.stringify(linesOf(q.items))===JSON.stringify(p.items)&&q.items.every(x=>typeof x.variant_id==='string'&&!!x.variant_id&&x.unit_cents===PRICE&&x.incoming_verified===true)&&Array.isArray(q.methods)&&q.methods.length>0&&q.methods.every(x=>['cash','venmo'].includes(x));
+   return q?.kind==='christmas_preorder_quote'&&q.request_id===request.request_id&&q.authorized===true&&q.incoming_verified===true&&q.payment_enabled===true&&q.payment_policy==='full_upfront'&&q.amount_due_cents===p.total_cents&&typeof q.quote_id==='string'&&!!q.quote_id&&Date.parse(q.expires_at)>now&&q.fulfillment===p.fulfillment&&q.subtotal_cents===p.subtotal_cents&&q.shipping_cents===p.shipping_cents&&q.total_cents===p.total_cents&&q.tax_cents===0&&Array.isArray(q.items)&&q.items.length===p.items.length&&JSON.stringify(linesOf(q.items))===JSON.stringify(p.items)&&q.items.every(x=>typeof x.variant_id==='string'&&!!x.variant_id&&x.unit_cents===PRICE&&x.incoming_verified===true)&&Array.isArray(q.methods)&&q.methods.length>0&&q.methods.every(x=>['cash','venmo'].includes(x));
   }catch{return false}
  }
  function createController({isAuthorized,adapter,newId,now=Date.now}){
@@ -41,7 +41,7 @@
   function prepare(lines,fulfillment,customer,ack){
    guard();if(pending||['uncertain','handed_off','inquiry_saved'].includes(state))throw Error('Resolve previous request first.');
    if(ack!==true)throw Error('Confirm delayed fulfillment.');
-   const p=preview(lines,fulfillment),id=newId();if(typeof id!=='string'||!id||id.length>100)throw Error('Secure request identity unavailable.');request={request_id:id,items:p.items,fulfillment,customer:customerOf(customer,fulfillment),delayed_fulfillment_ack:true};quote=null;state='draft';return p;
+   const p=preview(lines,fulfillment),id=newId();if(typeof id!=='string'||!id||id.length>100)throw Error('Secure request identity unavailable.');request={request_id:id,items:p.items,fulfillment,customer:customerOf(customer,fulfillment),delayed_fulfillment_ack:true,payment_policy:'full_upfront'};quote=null;state='draft';return p;
   }
   function invalidate(){if(pending||['uncertain','handed_off','inquiry_saved'].includes(state))return false;request=null;quote=null;state='draft';return true}
   function clear(){request=null;quote=null;/* Mutation recovery remains in memory until its promise settles. */}
@@ -61,9 +61,9 @@
    if(!paid&&typeof adapter?.inquiry!=='function')throw Error('Inquiry saving is not connected.');
    pending=true;const id=request.request_id;recovery=Object.freeze({request_id:id,operation:kind});
    try{
-    const r=paid?await adapter.handoff({request_id:id,quote_id:quote.quote_id}):await adapter.inquiry(copy(request));
+    const r=paid?await adapter.handoff({request_id:id,quote_id:quote.quote_id,payment_policy:'full_upfront'}):await adapter.inquiry(copy(request));
     if(paid){
-     if(r?.kind!=='christmas_preorder_handoff'||r.request_id!==id||r.isolated!==true||r.cashier_locked!==true||typeof r.checkout_id!=='string'||!r.checkout_id)throw Error('Handoff not verified.');
+     if(r?.kind!=='christmas_preorder_handoff'||r.request_id!==id||r.isolated!==true||r.cashier_locked!==true||r.payment_policy!=='full_upfront'||typeof r.checkout_id!=='string'||!r.checkout_id)throw Error('Handoff not verified.');
      state='handed_off';
     }else{
      guard();if(r?.kind!=='christmas_preorder_inquiry'||r.request_id!==id||r.saved!==true||r.payment_status!=='not_paid'||r.fulfillment_status!=='not_reserved'||typeof r.inquiry_id!=='string'||!r.inquiry_id)throw Error('Inquiry not verified.');
@@ -75,6 +75,6 @@
   }
   return Object.freeze({prepare,invalidate,clear,checkQuote,submit,recovery:()=>recovery,status:()=>({state,pending,canPay:!pending&&isAuthorized()===true&&typeof adapter?.handoff==='function'&&!!request&&paymentGate(quote,request,now()),canInquire:!pending&&isAuthorized()===true&&typeof adapter?.inquiry==='function'&&!!request&&!['uncertain','handed_off','inquiry_saved'].includes(state)})});
  }
- function publicSummary(lines,fulfillment){const p=preview(lines,fulfillment);return {...p,items:p.items.map(x=>({...x,unit_cents:PRICE,line_cents:x.qty*PRICE})),title:'Christmas preorder',payment_status:'not_paid',fulfillment_status:'awaiting_stock',notice:'Delayed fulfillment. No delivery date is guaranteed.'}}
+ function publicSummary(lines,fulfillment){const p=preview(lines,fulfillment);return {...p,items:p.items.map(x=>({...x,unit_cents:PRICE,line_cents:x.qty*PRICE})),title:'Christmas preorder',payment_policy:'full_upfront',amount_due_cents:p.total_cents,payment_status:'not_paid',fulfillment_status:'awaiting_stock',notice:'Delayed fulfillment. No delivery date is guaranteed.'}}
  return Object.freeze({PRICE,SHIPPING,FREE_AT,families:Object.freeze(families),colors:Object.freeze(colors),sizes:Object.freeze(sizes),preview,customerOf,paymentGate,createController,publicSummary});
 });
