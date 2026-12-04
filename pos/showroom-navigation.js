@@ -3,7 +3,7 @@
  * A browser switch is not authorization: the private bridge must recheck it. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PersenPOSShowroomNavigation=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
- const release=Object.freeze({estimate:false,preorder:false,paidPreorder:false});
+ const release=Object.freeze({estimate:false,invoice:false,preorder:false,paidPreorder:false});
  function create({host,isAuthorized,isCartClear,getEstimateSave,getEstimateRecovery=()=>null,getEstimateAcknowledge=()=>null,getPreorderAdapter,onView=()=>{},onNotice=()=>{},onRecoveryRequired=()=>{},onEstimateRecoveryRequired=()=>{},features=release,
   loadEstimate=()=>import('./showroom-estimate-editor.mjs'),
   loadPreorder=async()=>{await import('./preorder-checkout-model.js');await import('./preorder-receipt.js');await import('./preorder-checkout-view.js');return globalThis.PersenPOSPreorderView}
@@ -12,14 +12,14 @@
   const canOpen=()=>isAuthorized()===true&&isCartClear()===true&&!recoveryBlocked;
   function available(kind){
    if(!canOpen())return false;
-   if(kind==='estimate')return features.estimate===true&&!estimateInterrupted&&typeof getEstimateSave()==='function';
+   if(kind==='estimate'||kind==='invoice')return features[kind]===true&&!estimateInterrupted&&typeof getEstimateSave()==='function'&&typeof getEstimateRecovery()==='function'&&typeof getEstimateAcknowledge()==='function';
    if(kind==='preorder')return features.preorder===true;
    return false;
   }
   function close({silent=false}={}){
    const entry=current;current=null;
    if(entry){
-    if(entry.kind==='estimate'&&(entry.pending||entry.uncertain||entry.confirmed)){
+    if((entry.kind==='estimate'||entry.kind==='invoice')&&(entry.pending||entry.uncertain||entry.confirmed)){
      estimateInterrupted=true;recoveryBlocked=true;
      // Only an opaque identity is reported; never retain the request or credentials here.
      try{onEstimateRecoveryRequired(entry.requestId)}catch{/* Lock and teardown must still complete. */}
@@ -45,23 +45,23 @@
    const authorized=()=>current===entry&&canOpen();
    const exit=()=>{if(current===entry)close()};
    try{
-    if(kind==='estimate'){
+    if(kind==='estimate'||kind==='invoice'){
      const module=await loadEstimate();
      if(!authorized()||!available(kind)){if(current===entry)close();return false}
      if(typeof module?.mountEstimateEditor!=='function')throw Error('Estimate module unavailable');
-     entry.view=module.mountEstimateEditor(host,{canUseRegister:authorized,onClose:exit,
+     entry.view=module.mountEstimateEditor(host,{canUseRegister:authorized,onClose:exit,allowDraftInvoice:kind==='invoice',documentKind:kind==='invoice'?'Invoice':'Estimate',
       loadRecovery:async()=>{
        if(!authorized()||entry.pending||entry.confirmed)throw Error('Verified estimate recovery session required');
        const load=getEstimateRecovery();
        if(typeof load!=='function')throw Error('Estimate recovery adapter unavailable');
-       entry.pending=true;entry.recoveryReady=false;
+       entry.pending=true;entry.recoveryReady=false;entry.uncertain=true;
        try{
         const result=await load();
-        if(!authorized())throw Error('Estimate recovery unverified after lock');
+        if(!authorized()||getEstimateRecovery()!==load)throw Error('Estimate recovery unverified after lock');
         if(!result||!['clear','owner_required','uncertain','confirmed'].includes(result.state))throw Error('Estimate recovery unavailable');
         if(result.state==='clear'){
-         if(entry.uncertain)throw Error('Original estimate remains unresolved');
-         entry.recoveryReady=true;
+         if(entry.requestId||entry.confirmed)throw Error('Original estimate remains unresolved');
+         entry.uncertain=false;entry.recoveryReady=true;
         }else{
          entry.uncertain=true;
          if(result.state!=='owner_required'){
@@ -81,20 +81,22 @@
        entry.pending=true;
        try{
         const result=await ack(request);
-        if(!authorized()||result!==true)throw Error('Estimate acknowledgement not confirmed');
+        if(!authorized()||getEstimateAcknowledge()!==ack||result!==true)throw Error('Estimate acknowledgement not confirmed');
         entry.uncertain=false;entry.confirmed=null;entry.requestId=null;entry.recoveryReady=false;return true;
        }finally{entry.pending=false}
       },
       saveEstimate:async request=>{
       if(!authorized()||entry.pending||entry.confirmed||!entry.recoveryReady||!available(kind))throw Error('Verified estimate session required');
+      const expected=kind==='invoice'?'Invoice':'Estimate';
+      if((request?.document_kind||'Estimate')!==expected||(expected==='Invoice'&&(request.print||request.email)))throw Error('Document type not available in this view');
       const requestId=request?.request_id;
       if(typeof requestId!=='string'||!requestId||requestId.length>128)throw Error('Estimate request identity required');
       if(entry.uncertain&&entry.requestId!==requestId)throw Error('Reconcile the original estimate before starting another');
       const save=getEstimateSave();entry.requestId=requestId;entry.pending=true;entry.uncertain=true;
       try{
        const result=await save(request);
-       if(!authorized())throw Error('Estimate result unverified after lock; reconcile before retrying');
-       if(result?.document_type!=='Estimate'||typeof result.invoice_number!=='string'||!result.invoice_number||!Number.isSafeInteger(request?.estimate?.total_cents)||result.total_cents!==request.estimate.total_cents)throw Error('Estimate save not confirmed');
+       if(!authorized()||getEstimateSave()!==save)throw Error('Estimate result unverified after lock; reconcile before retrying');
+       if(result?.document_type!==expected||typeof result.invoice_number!=='string'||!result.invoice_number||!Number.isSafeInteger(request?.estimate?.total_cents)||result.total_cents!==request.estimate.total_cents)throw Error('Estimate save not confirmed');
        entry.confirmed=result.invoice_number;return result;
       }finally{entry.pending=false}
      }});
