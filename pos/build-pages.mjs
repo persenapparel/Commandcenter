@@ -48,13 +48,15 @@ await mkdir(join(dest,'assets'),{recursive:true});
 await copyFile(join('assets','persen-logo.png'),join(dest,'assets','persen-logo.png'));
 await copyFile(join('pos','christmas-tree.svg'),join(dest,'christmas-tree.svg'));
 await copyFile(join('pos','christmas-garland.svg'),join(dest,'christmas-garland.svg'));
-for(const f of ['pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js']){
+for(const f of ['pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js','showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','preorder-checkout-model.js','preorder-checkout-view.js','preorder-receipt.js']){
  await copyFile(join('pos',f),join(dest,f));
 }
+// Estimate validation is shared between browser and Edge Function; fail build on drift.
+if(await readFile(join('pos','showroom-estimate-model.mjs'),'utf8')!==await readFile(join('supabase','functions','_shared','showroom-estimate-model.mjs'),'utf8'))throw Error('Estimate model copies differ');
 for(const f of ['backend.js','seasonal.js','inventory-hub.js','inventory-hub.css'])await copyFile(f,join(dest,f));
 await writeFile(join(dest,'config.js'),`window.PERSEN_CONFIG = ${JSON.stringify({supabaseUrl:url,supabasePublishableKey:key,storefrontUrl:'https://persenapparel.com'})};\n`);
 await writeFile(join(dest,'handoff-config.js'),
- `window.PersenPOSHandoffConfig=Object.freeze(${JSON.stringify({guestEntryUrl:guestEntry})});\n`);
+ `window.PersenPOSHandoffConfig=Object.freeze(${JSON.stringify({guestEntryUrl:guestEntry,showroomEstimatesEnabled:process.env.POS_SHOWROOM_ESTIMATES_REVIEW==='YES'})});\n`);
 function bundleModule(source,resolver=''){
  return `(function(){const module={exports:{}};const exports=module.exports;${resolver}\n${source}\nreturn module.exports;})()`;
 }
@@ -125,6 +127,16 @@ await writeFile(join(dest,'_headers'),[
  '/secure-handoff-browser.js',
  '  Cache-Control: no-store',
  '/swivel-mode.js',
+ '  Cache-Control: no-store',
+ '/showroom-estimate-editor.mjs',
+ '  Cache-Control: no-store',
+ '/showroom-estimate-model.mjs',
+ '  Cache-Control: no-store',
+ '/showroom-estimate.css',
+ '  Cache-Control: no-store',
+ '/preorder-checkout-view.js',
+ '  Cache-Control: no-store',
+ '/preorder-checkout-model.js',
  '  Cache-Control: no-store',
  ''].join('\n'));
 await writeFile(join(dest,'deployment.json'),JSON.stringify({environment:'staging',commit:/^[a-f0-9]{40}$/i.test(commit||'')?commit:null,guestEntryUrl:guestEntry,guestOrigin:new URL(guestEntry).origin})+'\n');

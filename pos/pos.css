@@ -868,3 +868,44 @@ body[data-cashier-stage="handoff"] #external-approval-panel{display:none!importa
 :root[data-pos-season="christmas"] .quick-product:focus-visible,:root[data-pos-season="christmas"] button:focus-visible{outline:3px solid #a77929;outline-offset:3px}
 :root[data-pos-season="christmas"] .employee-home-badge-setup{background:#e9f4eb;border-color:#8bb49b;color:#174b3c}
 @media(prefers-reduced-motion:reduce){:root[data-pos-season="christmas"] *, :root[data-pos-season="christmas"] *:before,:root[data-pos-season="christmas"] *:after{animation:none!important;transition:none!important}}
+
+
+/* Combined retail/showroom employee home — navigation only.
+   Keep the existing seasonal colors and never style customer/guest surfaces. */
+#employee-home{max-width:1040px;margin:16px auto;padding:20px 24px}
+#employee-home [hidden],#employee-home[hidden]{display:none!important}
+#employee-home .employee-home-brand{gap:12px}
+#employee-home .employee-home-idle{margin:9px 0}
+#employee-home .employee-home-intro{max-width:unset;margin:0 0 14px}
+#employee-home .employee-home-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#employee-home .employee-home-actions button{min-width:0;min-height:112px;padding:12px 14px;text-align:left;justify-content:center;touch-action:manipulation}
+#employee-home .employee-home-actions button>span{font-size:21px}
+#employee-home .employee-home-actions strong{font-size:17px;line-height:1.2}
+#employee-home .employee-home-actions small{font-size:12px;line-height:1.4}
+#employee-home .employee-home-actions button:disabled{opacity:.67;cursor:not-allowed;box-shadow:none;transform:none;background:#f1f4f6;border-color:#cdd4db;color:#384957}
+#employee-home .employee-home-actions button:disabled small{color:#455565}
+#employee-home .employee-home-actions button:disabled::after{display:none}
+#employee-home .employee-home-footer{display:flex;justify-content:flex-end;margin-top:12px}
+#employee-home .employee-home-footer button,#employee-home .employee-home-settings-actions button{min-height:48px;touch-action:manipulation}
+#employee-home .employee-home-settings-panel{text-align:left;max-width:720px;margin:0 auto;padding:18px;border:1px solid #c9ddf7;border-radius:14px;background:#fff;color:#103867}
+#employee-home .employee-home-settings-panel h3{margin-top:0}
+#employee-home .employee-home-settings-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#employee-home .employee-home-settings-actions button{margin:0;width:100%;white-space:normal}
+#employee-home .employee-home-status{margin-top:10px}
+:root[data-pos-season="christmas"] #employee-home .employee-home-brand{grid-template-columns:58px minmax(0,1fr) 100px;padding:4px 0 10px}
+:root[data-pos-season="christmas"] #employee-home .employee-home-brand::after{width:100px;height:78px}
+:root[data-pos-season="christmas"] #employee-home .employee-home-brand img{width:58px;height:58px}
+:root[data-pos-season="christmas"] #employee-home .employee-home-settings-panel{background:#fffefa;border-color:#c5dccb;color:#174b3c}
+@media (min-width:850px) and (orientation:landscape){
+ #employee-home{margin:8px auto;padding:16px 22px}
+ #employee-home .employee-home-actions{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+ #employee-home .employee-home-actions button{min-height:118px}
+}
+@media (max-width:700px){
+ #employee-home{padding:18px 14px}
+ #employee-home .employee-home-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:420px){
+ #employee-home .employee-home-actions,#employee-home .employee-home-settings-actions{grid-template-columns:1fr}
+ :root[data-pos-season="christmas"] #employee-home .employee-home-brand{grid-template-columns:52px minmax(0,1fr)}
+}

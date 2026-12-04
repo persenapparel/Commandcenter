@@ -67,6 +67,10 @@ jobs:
         run: node pos/scan-confirmation-regression.cjs
       - name: Verify paired live cart, tiles and scanner integrations
         run: node pos/live-cart-structure-test.cjs
+      - name: Install pinned browser test dependencies
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
       - name: Run connected barcode and receipt-safety tests (offline)
         run: node --test pos/tests/*.test.cjs
       - name: Fail if a browser PIN is embedded in the staging home
@@ -150,8 +154,6 @@ jobs:
           test -f pos-dist/pos-digital-receipt.js
       - name: Test real browser layouts on phones iPads and laptops
         run: |
-          npm install --no-save --no-audit --no-fund playwright@1.56.1
-          npx playwright install --with-deps chromium
           node pos/responsive-viewport-smoke.cjs
       - name: Audit cashier, laptop, customer and printer button wiring
         run: node pos/button-control-audit.cjs

@@ -8,9 +8,9 @@
  function shippingFor(subtotal,fulfillment){limit(subtotal);if(!['shipping','pickup'].includes(fulfillment))throw Error('Invalid fulfillment');return fulfillment==='shipping'&&subtotal>0&&subtotal<FREE_AT?SHIPPING:0;}
  function preorderPreview(lines,allocations,fulfillment){
   if(!Array.isArray(lines)||!lines.length||lines.length>100||!Array.isArray(allocations))throw Error('Missing preorder items or allocation data');
-  const variants=new Map(),requested=new Map();
+  const variants=new Map(),requested=new Map(),seen=new Set();
   for(const v of allocations){
-   const id=clean(v.id,100,'variant ID');if(variants.has(id))throw Error('Duplicate allocation');
+   const id=clean(v.id,100,'variant ID');if(seen.has(id))throw Error('Duplicate allocation');seen.add(id);
    if(v.verified!==true||!['hoodie','crewneck'].includes(v.family))continue;
    clean(v.color,50,'color');clean(v.size,25,'size');
    const remaining=whole(v.remaining,0,999,'remaining allocation');

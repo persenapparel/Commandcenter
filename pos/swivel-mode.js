@@ -57,7 +57,30 @@
   const home=document.createElement('section');
   home.id='employee-home';home.className='employee-home panel';home.hidden=true;
   home.setAttribute('aria-label','Employee home');
-  home.innerHTML='<div class="employee-home-brand"><img src="assets/persen-logo.png" alt="Persen Apparel logo" onerror="this.hidden=true"><div><span class="eyebrow">PERSEN APPAREL · EMPLOYEE HOME</span><h2 id="employee-home-greeting">Welcome to Persen Apparel</h2><p id="employee-home-role" class="employee-home-role"></p></div></div><div class="employee-home-idle"><span aria-hidden="true">❄</span><time id="employee-home-clock"></time><span aria-hidden="true">✦</span></div><p class="employee-home-intro">Choose what you need to do. The register stays locked until you select Sales or Inventory Check.</p><div class="employee-home-actions"><button id="employee-home-sales" type="button"><span aria-hidden="true">🛍️</span><strong>Sales</strong><small>Start a customer order</small></button><button id="employee-home-returns" type="button"><span aria-hidden="true">↩</span><strong>Returns / Refunds</strong><small>Look up an original sale</small></button><button id="employee-home-exchange" type="button"><span aria-hidden="true">↺</span><strong>Exchange</strong><small>Swap an equal-value item</small></button><button id="employee-home-inventory" type="button"><span aria-hidden="true">⌁</span><strong>Inventory Check</strong><small>Scan without adding to a sale</small></button></div><button id="employee-home-badge-setup" class="employee-home-badge-setup" type="button">Manage two employee badge slots (owner only)</button><button id="employee-home-recover" class="employee-home-recover" type="button" hidden>Recover unfinished staging test checkout (owner only)</button><p id="employee-home-status" class="employee-home-status" role="status" aria-live="polite"></p>';
+  home.innerHTML=`<div class="employee-home-brand"><img src="assets/persen-logo.png" alt="Persen Apparel logo" onerror="this.hidden=true"><div><span class="eyebrow">PERSEN APPAREL · EMPLOYEE REGISTER</span><h2 id="employee-home-greeting">Welcome to Persen Apparel</h2><p id="employee-home-role" class="employee-home-role"></p></div></div>
+   <div class="employee-home-idle"><span aria-hidden="true">❄</span><time id="employee-home-clock"></time><span aria-hidden="true">✦</span></div>
+   <p class="employee-home-intro">One register for retail and showroom. Choose your next action.</p>
+   <div id="employee-home-menu">
+    <div class="employee-home-actions" aria-label="Register actions">
+     <button id="employee-home-sales" type="button"><span aria-hidden="true">🛍️</span><strong>Normal Retail Sale</strong><small>Sell available, in-stock products</small></button>
+     <button id="employee-home-preorder" type="button" disabled><span aria-hidden="true">🎁</span><strong>Christmas Preorders</strong><small>Not available · awaiting verified checkout</small></button>
+     <button id="employee-home-estimate" type="button" disabled><span aria-hidden="true">▤</span><strong>Custom Estimates</strong><small>Not available · awaiting estimate integration</small></button>
+     <button id="employee-home-inventory" type="button"><span aria-hidden="true">⌁</span><strong>Inventory Check</strong><small>Scan without adding to a sale</small></button>
+     <button id="employee-home-settings" type="button"><span aria-hidden="true">⚙</span><strong>Register Settings</strong><small>Shift details and register controls</small></button>
+     <button id="employee-home-returns" type="button" disabled><span aria-hidden="true">↩</span><strong>Returns / Refunds</strong><small>Currently unavailable</small></button>
+     <button id="employee-home-exchange" type="button" disabled><span aria-hidden="true">↺</span><strong>Exchange</strong><small>Currently unavailable</small></button>
+    </div>
+    <div class="employee-home-footer"><button id="employee-home-lock" type="button">🔒 Lock Register</button></div>
+   </div>
+   <section id="employee-home-settings-panel" class="employee-home-settings-panel" hidden aria-label="Register settings">
+    <h3>Register Settings</h3><p id="employee-home-shift-details"></p><p>Automatic lock: 30 seconds. The original staff badge is required to unlock during a verified shift.</p>
+    <div class="employee-home-settings-actions"><button id="employee-home-settings-back" type="button">← Employee Home</button>
+     <button id="employee-home-settings-lock" type="button">🔒 Lock Register</button>
+     <button id="employee-home-badge-setup" class="employee-home-badge-setup" type="button" hidden>Manage employee badges (owner only)</button>
+     <button id="employee-home-recover" class="employee-home-recover" type="button" hidden>Recover unfinished staging test checkout (owner only)</button>
+    </div>
+   </section>
+   <p id="employee-home-status" class="employee-home-status" role="status" aria-live="polite"></p>`;
   if(typeof launch.insertAdjacentElement==='function')launch.insertAdjacentElement('afterend',home);
   else workspace.append(home);
   const status=home.querySelector('#employee-home-status');
@@ -169,27 +192,59 @@
     }catch{feedback.textContent='Could not confirm the record. Retry with the same details before issuing any money.';submit.disabled=false}
    };
   }
-  home.querySelector('#employee-home-sales').addEventListener('click',()=>{
-   try{api.openEmployeeMode('sales');hideEmployeeHome();message('Sales register ready. Scan products to start a sale.')}catch(error){status.textContent=error.message}
+  // All employee-home handlers share the verified-shift guard. Unintegrated
+  // preorder/estimate and adjustment buttons intentionally have no handler.
+  // Integration must wire them here, through homeAction, only after server
+  // authorization and availability are independently verified.
+  function homeAction(action,{ownerOnly=false}={}){
+   return ()=>{
+    if(home.hidden||document.body.dataset.employeeHome!=='true'||transition||!canUseRegister()){
+     status.textContent='Verified employee shift required.';return false;
+    }
+    if(ownerOnly&&bridge?.state?.().employee?.role!=='owner'){
+     status.textContent='Owner approval is required.';return false;
+    }
+    try{action();return true}catch(error){status.textContent=error.message||'Action unavailable.';return false}
+   };
+  }
+  function bind(id,action,options){
+   home.querySelector('#'+id).addEventListener('click',homeAction(action,options));
+  }
+  function settings(open){
+   home.querySelector('#employee-home-menu').hidden=open;
+   home.querySelector('#employee-home-settings-panel').hidden=!open;
+   if(open){
+    const employee=bridge.state().employee;
+    home.querySelector('#employee-home-shift-details').textContent=employee.role==='owner'?'Verified owner shift':'Verified cashier shift';
+   }
+  }
+  function lockHome(){
+   if(!bridge.lockForIdle())throw Error('The register cannot lock during a checkout transition.');
+   settings(false);
+   renderIdleLock('manual');
+  }
+  bind('employee-home-sales',()=>{
+   api.openEmployeeMode('sales');hideEmployeeHome();message('Sales register ready. Scan products to start a sale.');
   });
-  const staffSetup=home.querySelector('#employee-home-badge-setup');
-  staffSetup.addEventListener('click',()=>{window.PersenPOSRegister.openEmployeeBadgeSetup?.()});
-  home.querySelector('#employee-home-recover').addEventListener('click',()=>{window.PersenPOSRegister.openUnpaidRecoveryDialog?.()});
-  home.querySelector('#employee-home-inventory').addEventListener('click',()=>{
-   try{api.openEmployeeMode('inventory');hideEmployeeHome();message('Inventory Check is ready. Scan a product barcode; nothing will be added to a sale.')}catch(error){status.textContent=error.message}
+  bind('employee-home-inventory',()=>{
+   api.openEmployeeMode('inventory');hideEmployeeHome();message('Inventory Check is ready. Scan a product barcode; nothing will be added to a sale.');
   });
-  home.querySelector('#employee-home-returns').addEventListener('click',()=>unavailable('Returns'));
-  home.querySelector('#employee-home-exchange').addEventListener('click',()=>unavailable('Refunds'));
+  bind('employee-home-settings',()=>settings(true));
+  bind('employee-home-settings-back',()=>settings(false));
+  bind('employee-home-lock',lockHome);
+  bind('employee-home-settings-lock',lockHome);
+  bind('employee-home-badge-setup',()=>api.openEmployeeBadgeSetup(),{ownerOnly:true});
+  bind('employee-home-recover',()=>api.openUnpaidRecoveryDialog(),{ownerOnly:true});
   employeeHome=home;employeeHomeClock=home.querySelector('#employee-home-clock');
   updateEmployeeHomeClock();
   return home;
  }
  function hideEmployeeHome(){
-  if(employeeHome)employeeHome.hidden=true;
+  if(employeeHome){employeeHome.hidden=true;employeeHome.querySelector('#employee-home-settings-panel').hidden=true;employeeHome.querySelector('#employee-home-menu').hidden=false;}
   delete document.body.dataset.employeeHome;
  }
  function showEmployeeHome(employee=bridge?.state?.().employee){
-  if(!employee||bridge?.state?.().locked||state()?.phase!=='cashier')return false;
+  if(!employee||bridge?.state?.().locked||state()?.phase!=='cashier'||!canUseRegister())return false;
   // Clear the compact Sales layout only after a verified shift, without
   // clearing the cart or bypassing the authorization boundary.
   let prepared;
@@ -199,13 +254,15 @@
   }
   const home=ensureEmployeeHome();
   if(!home)return false;
+  home.querySelector('#employee-home-settings-panel').hidden=true;
+  home.querySelector('#employee-home-menu').hidden=false;
   home.hidden=false;
   home.querySelector('#employee-home-greeting').textContent='Hello, '+employee.firstName+'!';
   home.querySelector('#employee-home-badge-setup').hidden=employee.role!=='owner';
   home.querySelector('#employee-home-recover').hidden=employee.role!=='owner';
   home.querySelector('#employee-home-role').textContent=employee.role==='owner'
-   ? 'Owner access · select an action to continue'
-   : 'Cashier access · sales and read-only inventory are ready';
+   ? 'Verified owner shift · select an action'
+   : 'Verified cashier shift · select an action';
   home.querySelector('#employee-home-status').textContent=prepared?.unfinishedCart
    ?'An unfinished cart is preserved. Open Sales and review or clear it before starting a new order.'
    :'Ready for your next action.';
@@ -265,6 +322,7 @@
   // Close top-layer cashier dialogs before covering the page; a modal
   // dialog otherwise remains above even the highest z-index overlay.
   for(const dialog of document.querySelectorAll('main dialog[open]'))dialog.close();
+  if(employeeHome){employeeHome.querySelector('#employee-home-settings-panel').hidden=true;employeeHome.querySelector('#employee-home-menu').hidden=false;}
   coverCashier(true);
   overlay.hidden=false;
   lock.hidden=true;
@@ -469,7 +527,7 @@
    if(!showEmployeeHome(employee))throw Error('Employee home is unavailable');
    shiftDialog.close();
    lastActivity=Date.now();
-   message('Hello, '+employee.firstName+'! Choose Sales, Returns / Refunds, Exchange, or Inventory Check.');
+   message('Hello, '+employee.firstName+'! Choose your next register action.');
    transition=false;
   }catch(error){
    shiftBadge.value='';shiftPin.value='';
@@ -546,6 +604,10 @@
  window.PersenPOSSwivel=Object.freeze({
   mode:()=> 'swivel',
   canUseRegister,
+  saveEstimate:request=>{
+   if(!canUseRegister()||!bridge)throw Error('Unlock employee register first');
+   return bridge.saveEstimate(request);
+  },
   employee:()=>bridge?.state?.().employee||null,
   showEmployeeHome:()=>showEmployeeHome(),
   requestRegisterOpen:openShiftDialog,
