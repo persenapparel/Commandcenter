@@ -1,8 +1,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-function harness(){
- let now=0,tick,phase='cashier',locked=false,idleLocked=false;
+function harness({mountShowroom=false}={}){
+ let now=0,tick,phase='cashier',locked=false,idleLocked=false,navOptions,navActive=false,closedViews=0;
  const TestDate=class extends Date{constructor(...args){super(...(args.length?args:[now]))}static now(){return now}};
  const elements=new Map(),events={};
  function element(id){
@@ -24,7 +24,8 @@ function harness(){
   async unlockIdle(badge){if(badge!=='correct')throw Error('denied');locked=false;idleLocked=false;return {firstName:'Alex'}}
  };
  const window={addEventListener(type,fn){events[type]=fn},
-  PersenPOSRegister:{employeeHomeBlocker:()=>null,prepareEmployeeHomeAfterShift:()=>({unfinishedCart:false}),ready:()=>true,notice(){},openEmployeeMode(){return true}},
+  PersenPOSShowroomNavigation:mountShowroom?{release:Object.freeze({estimate:false,invoice:false,preorder:false,paidPreorder:false}),create(options){navOptions=options;return {available:()=>false,active:()=>navActive,recoveryBlocked:()=>false,open:async()=>false,close(){if(navActive){closedViews++;navActive=false;options.onView(null)}options.host.replaceChildren();options.host.hidden=true}}}}:undefined,
+  PersenPOSRegister:{isShowroomCartClear:()=>true,employeeHomeBlocker:()=>null,prepareEmployeeHomeAfterShift:()=>({unfinishedCart:false}),ready:()=>true,notice(){},openEmployeeMode(){return true}},
   PersenPOSHandoffConfig:{guestEntryUrl:'https://commandcenter-4yg.pages.dev/pos-guest/'},
   PersenPOSSecureHandoff:{createStagingHandoffBridge:()=>bridge,createIsolatedGuestFrame:()=>({})}};
  vm.runInNewContext(fs.readFileSync('pos/swivel-mode.js','utf8'),{
@@ -32,7 +33,7 @@ function harness(){
   Date:TestDate,setInterval(fn,ms){if(ms===1000)tick=fn;else assert.equal(ms,30000)}
  });
  const submit=()=>element('swivel-return-form').listeners.submit({preventDefault(){}});
- return {element,main,header,dialog,document,bridge,submit,
+ return {element,main,header,dialog,document,bridge,submit,nav:()=>navOptions,closedViews:()=>closedViews,simulatePrivateView:()=>{navActive=true;navOptions.onView('estimate');navOptions.host.hidden=false},
   async start(){element('swivel-badge').value='badge';element('swivel-pin').value='1234';await element('swivel-shift-form').listeners.submit({preventDefault(){}});phase='cashier'},
   time:value=>{now=value},tick:()=>tick(),phase:value=>{phase=value},
   event(type){let prevented=false,stopped=false;events[type]({preventDefault(){prevented=true},stopImmediatePropagation(){stopped=true}});return {prevented,stopped}}
@@ -62,4 +63,14 @@ test('backgrounding locks cashier immediately and never interrupts customer entr
  assert.equal(h.bridge.state().locked,false);
  h.document.hidden=true;h.event('visibilitychange');assert.equal(h.bridge.state().locked,false);
  h.phase('payment');h.event('visibilitychange');assert.equal(h.bridge.state().locked,true);
+});
+
+test('actual cashier mounts navigation with all release gates off and synchronously clears private view on idle lock',async()=>{
+ const h=harness({mountShowroom:true});await h.start();const n=h.nav();assert.ok(n);
+ assert.deepEqual(n.features,{estimate:false,invoice:false,preorder:false,paidPreorder:false});
+ assert.equal(n.isAuthorized(),true);assert.equal(n.isCartClear(),true);assert.equal(n.getPreorderAdapter(),null);
+ assert.equal(h.element('employee-home-invoice').disabled,true);assert.equal(h.element('employee-home-estimate').disabled,true);assert.equal(h.element('employee-home-preorder').disabled,true);
+ h.simulatePrivateView();h.time(29999);h.tick();assert.equal(h.closedViews(),0);
+ h.time(30000);h.tick();assert.equal(h.closedViews(),1);assert.equal(n.host.hidden,true);assert.equal(h.main.inert,true);assert.equal(n.isAuthorized(),false);
+ h.element('swivel-return-badge').value='correct';await h.submit();assert.equal(n.host.hidden,true);assert.equal(h.closedViews(),1);
 });
