@@ -4,7 +4,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PersenPOSShowroomNavigation=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const release=Object.freeze({estimate:false,preorder:false,paidPreorder:false});
- function create({host,isAuthorized,isCartClear,getEstimateSave,getPreorderAdapter,onView=()=>{},onNotice=()=>{},onRecoveryRequired=()=>{},onEstimateRecoveryRequired=()=>{},features=release,
+ function create({host,isAuthorized,isCartClear,getEstimateSave,getEstimateRecovery=()=>null,getEstimateAcknowledge=()=>null,getPreorderAdapter,onView=()=>{},onNotice=()=>{},onRecoveryRequired=()=>{},onEstimateRecoveryRequired=()=>{},features=release,
   loadEstimate=()=>import('./showroom-estimate-editor.mjs'),
   loadPreorder=async()=>{await import('./preorder-checkout-model.js');await import('./preorder-receipt.js');await import('./preorder-checkout-view.js');return globalThis.PersenPOSPreorderView}
  }){
@@ -12,14 +12,14 @@
   const canOpen=()=>isAuthorized()===true&&isCartClear()===true&&!recoveryBlocked;
   function available(kind){
    if(!canOpen())return false;
-   if(kind==='estimate')return features.estimate===true&&!estimateInterrupted&&typeof getEstimateSave()==='function';
+   if(kind==='estimate')return features.estimate===true&&!estimateInterrupted&&typeof getEstimateSave()==='function'&&typeof getEstimateRecovery()==='function'&&typeof getEstimateAcknowledge()==='function';
    if(kind==='preorder')return features.preorder===true;
    return false;
   }
   function close({silent=false}={}){
    const entry=current;current=null;
    if(entry){
-    if(entry.kind==='estimate'&&(entry.pending||entry.uncertain)){
+    if(entry.kind==='estimate'&&(entry.pending||entry.uncertain||entry.awaitingAck)){
      estimateInterrupted=true;recoveryBlocked=true;
      // Only an opaque identity is reported; never retain the request or credentials here.
      try{onEstimateRecoveryRequired(entry.requestId)}catch{/* Lock and teardown must still complete. */}
@@ -41,7 +41,7 @@
   }
   async function open(kind){
    if(current||!available(kind)){onNotice('This action is unavailable. Verify the shift, clear the retail cart, and check integration readiness.');return false}
-   const entry={kind,view:null,pending:false,uncertain:false,requestId:null};current=entry;host.hidden=false;onView(kind);
+   const entry={kind,view:null,pending:false,uncertain:false,awaitingAck:false,requestId:null,invoiceNumber:null,recoveryChecked:false};current=entry;host.hidden=false;onView(kind);
    const authorized=()=>current===entry&&canOpen();
    const exit=()=>{if(current===entry)close()};
    try{
@@ -49,17 +49,41 @@
      const module=await loadEstimate();
      if(!authorized()||!available(kind)){if(current===entry)close();return false}
      if(typeof module?.mountEstimateEditor!=='function')throw Error('Estimate module unavailable');
-     entry.view=module.mountEstimateEditor(host,{canUseRegister:authorized,onClose:exit,saveEstimate:async request=>{
-      if(!authorized()||entry.pending||!available(kind))throw Error('Verified estimate session required');
+     entry.view=module.mountEstimateEditor(host,{canUseRegister:authorized,onClose:exit,
+      loadRecovery:async()=>{
+       if(!authorized()||!available(kind)||entry.pending||entry.awaitingAck||entry.uncertain)throw Error('Verified estimate recovery session required');
+       entry.recoveryChecked=false;
+       const load=getEstimateRecovery();const result=await load();
+       if(!authorized()||getEstimateRecovery()!==load)throw Error('Stale estimate recovery response');
+       if(!['clear','owner_required','uncertain','confirmed'].includes(result?.state))throw Error('Estimate recovery not verified');
+       if(result.state!=='clear'){
+        entry.uncertain=true;entry.requestId=typeof result.request_id==='string'?result.request_id:null;
+        if(result.state==='confirmed'&&entry.requestId&&typeof result.invoice_number==='string'&&result.invoice_number){
+         entry.awaitingAck=true;entry.invoiceNumber=result.invoice_number;
+        }
+       }else entry.recoveryChecked=true;
+       return result;
+      },
+      acknowledgeEstimate:async request=>{
+       if(!authorized()||!available(kind)||entry.pending||!entry.awaitingAck||request?.request_id!==entry.requestId||request?.invoice_number!==entry.invoiceNumber)throw Error('Verified estimate acknowledgement required');
+       const ack=getEstimateAcknowledge();entry.pending=true;
+       try{
+        const result=await ack(request);
+        if(!authorized()||getEstimateAcknowledge()!==ack||result!==true)throw Error('Estimate acknowledgement not confirmed');
+        entry.awaitingAck=false;entry.uncertain=false;entry.requestId=null;entry.invoiceNumber=null;entry.recoveryChecked=false;return true;
+       }finally{entry.pending=false}
+      },
+      saveEstimate:async request=>{
+      if(!authorized()||entry.pending||entry.awaitingAck||!entry.recoveryChecked||!available(kind))throw Error('Verified estimate session required');
       const requestId=request?.request_id;
       if(typeof requestId!=='string'||!requestId||requestId.length>128)throw Error('Estimate request identity required');
       if(entry.uncertain&&entry.requestId!==requestId)throw Error('Reconcile the original estimate before starting another');
       const save=getEstimateSave();entry.requestId=requestId;entry.pending=true;entry.uncertain=true;
       try{
        const result=await save(request);
-       if(!authorized())throw Error('Estimate result unverified after lock; reconcile before retrying');
+       if(!authorized()||getEstimateSave()!==save)throw Error('Estimate result unverified after lock; reconcile before retrying');
        if(result?.document_type!=='Estimate'||typeof result.invoice_number!=='string'||!result.invoice_number||!Number.isSafeInteger(request?.estimate?.total_cents)||result.total_cents!==request.estimate.total_cents)throw Error('Estimate save not confirmed');
-       entry.uncertain=false;entry.requestId=null;return result;
+       entry.uncertain=false;entry.awaitingAck=true;entry.invoiceNumber=result.invoice_number;return result;
       }finally{entry.pending=false}
      }});
     }else{
