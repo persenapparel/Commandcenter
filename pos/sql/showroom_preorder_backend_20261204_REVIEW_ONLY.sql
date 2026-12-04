@@ -27,6 +27,7 @@ create table pos_internal.showroom_incoming_allocations (
  color text not null check(length(btrim(color)) between 1 and 50),
  size text not null check(length(btrim(size)) between 1 and 25),
  verified_quantity integer not null check(verified_quantity>0),
+ reserved_quantity integer not null default 0 check(reserved_quantity>=0 and reserved_quantity<=verified_quantity),
  verified_by uuid not null references auth.users(id),
  verified_at timestamptz not null,
  evidence_ref text not null check(length(btrim(evidence_ref)) between 1 and 200),
@@ -55,12 +56,12 @@ revoke all on pos_internal.showroom_incoming_reservations from public,anon,authe
 create function pos_internal.showroom_reserve_incoming(
  p_allocation uuid,p_channel text,p_request uuid,p_qty integer
 ) returns uuid language plpgsql security invoker set search_path='' as $$
-declare v_capacity integer; v_used bigint; v_existing pos_internal.showroom_incoming_reservations%rowtype; v_id uuid;
+declare v_existing pos_internal.showroom_incoming_reservations%rowtype; v_id uuid;
 begin
  if p_allocation is null or p_request is null or p_channel is null
  or p_channel not in ('online','pos') or p_qty is null or p_qty not between 1 and 88
  then raise exception 'Invalid reservation'; end if;
- select verified_quantity into v_capacity from pos_internal.showroom_incoming_allocations
+ perform 1 from pos_internal.showroom_incoming_allocations
  where id=p_allocation for update;
  if not found then raise exception 'No verified incoming allocation'; end if;
  select * into v_existing from pos_internal.showroom_incoming_reservations
@@ -69,9 +70,12 @@ begin
   if v_existing.qty<>p_qty then raise exception 'Reservation request conflict'; end if;
   return v_existing.id;
  end if;
- select coalesce(sum(qty),0) into v_used from pos_internal.showroom_incoming_reservations
- where allocation_id=p_allocation;
- if v_used+p_qty>v_capacity then raise exception 'Incoming allocation exceeded'; end if;
+ -- Update the shared row, rather than relying on a sum from a potentially
+ -- stale transaction snapshot. Competing writers serialize or must retry.
+ update pos_internal.showroom_incoming_allocations
+ set reserved_quantity=reserved_quantity+p_qty
+ where id=p_allocation and reserved_quantity<=verified_quantity-p_qty;
+ if not found then raise exception 'Incoming allocation exceeded'; end if;
  insert into pos_internal.showroom_incoming_reservations(allocation_id,channel,request_id,qty)
  values(p_allocation,p_channel,p_request,p_qty) returning id into v_id;
  return v_id;
@@ -152,7 +156,7 @@ begin
  if jsonb_array_length(p_items) not between 1 and 88 then raise exception 'Invalid inquiry items'; end if;
  p_name:=btrim(coalesce(p_name,''));p_email:=lower(btrim(coalesce(p_email,'')));p_phone:=btrim(coalesce(p_phone,''));
  if length(p_name) not between 1 and 120 or p_name ~ '[[:cntrl:]]'
- or length(p_email)>254 or length(p_phone)>32
+ or length(p_email)>254 or length(p_phone)>32 or p_email ~ '[[:cntrl:]]'
  or (p_email<>'' and p_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$')
  or (p_phone<>'' and (p_phone !~ '^[+0-9 ().-]+$' or length(regexp_replace(p_phone,'[^0-9]','','g')) not between 7 and 15))
  or (p_email='' and p_phone='')
@@ -196,5 +200,27 @@ end $$;
 revoke all on function public.pos_showroom_submit_inquiry(uuid,text,uuid,uuid,jsonb,text,text,text,text,uuid)
  from public,anon,authenticated,service_role;
 grant execute on function public.pos_showroom_submit_inquiry(uuid,text,uuid,uuid,jsonb,text,text,text,text,uuid) to authenticated;
+-- Owner-only, register-scoped inbox for later Command Center bridge.
+-- Returns at most 50 rows per request; no client access to the table.
+create function public.pos_showroom_owner_inquiries(
+ p_shift_id uuid,p_shift_secret text,p_register uuid,p_before timestamptz default null
+) returns jsonb language plpgsql security definer set search_path='' as $
+declare v_staff uuid; v_owner uuid; v_result jsonb;
+begin
+ select s.staff_id,s.owner_id into strict v_staff,v_owner
+ from pos_internal.showroom_staff_scope(p_shift_id,p_shift_secret,p_register,null) s;
+ if auth.uid() is distinct from v_owner or not coalesce(public.is_persen_admin(),false)
+ or not exists(select 1 from public.pos_staff_credentials c where c.id=v_staff and c.staff_role='owner')
+ then raise exception 'Owner authorization required'; end if;
+ select coalesce(jsonb_agg(to_jsonb(q) order by q.created_at desc,q.id desc),'[]'::jsonb)
+ into v_result from (select i.id,i.created_at,i.payload from pos_internal.showroom_preorder_inquiries i
+ where i.owner_id=v_owner and i.register_id=p_register
+ and (p_before is null or i.created_at<p_before)
+ order by i.created_at desc,i.id desc limit 50) q;
+ return v_result;
+end $;
+revoke all on function public.pos_showroom_owner_inquiries(uuid,text,uuid,timestamptz)
+ from public,anon,authenticated,service_role;
+grant execute on function public.pos_showroom_owner_inquiries(uuid,text,uuid,timestamptz) to authenticated;
 notify pgrst,'reload schema';
 commit;
