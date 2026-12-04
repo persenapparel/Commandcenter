@@ -4,7 +4,7 @@
  */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PersenPOSShowroomNavigation=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
- function create({host,menu,canUseRegister,hasBlocker,mountPreorder,loadEstimate,makeInquiryAdapter,saveEstimate,onExit,onRecoveryRequired,report=()=>{}}){
+ function create({host,menu,surface=host,canUseRegister,hasBlocker,mountPreorder,loadEstimate,makeInquiryAdapter,saveEstimate,onExit,onRecoveryRequired,report=()=>{}}){
   if(!host||!menu||typeof canUseRegister!=='function'||typeof hasBlocker!=='function'||typeof onExit!=='function')throw Error('Employee navigation dependencies missing.');
   let generation=0,mode=null,instance=null;
   const authorized=()=>canUseRegister()===true&&!hasBlocker();
@@ -12,14 +12,15 @@
   function clear(){
    generation++;const current=instance;instance=null;mode=null;
    try{if(typeof current?.dispose==='function')current.dispose();else if(typeof current?.destroy==='function')current.destroy();}
-   finally{host.replaceChildren();host.hidden=true;menu.hidden=false;}
+   catch(_){/* Failure to dispose must never prevent the cashier lock. */}
+   finally{host.replaceChildren();host.hidden=true;surface.hidden=true;menu.hidden=false;}
   }
   function exit(token){if(token!==generation)return false;clear();if(authorized())onExit();return true}
   async function open(kind){
    if(!authorized()||active()||!['preorder','estimate'].includes(kind))return false;
    if(kind==='preorder'&&(typeof mountPreorder!=='function'||typeof makeInquiryAdapter!=='function'))return false;
    if(kind==='estimate'&&(typeof loadEstimate!=='function'||typeof saveEstimate!=='function'))return false;
-   const token=++generation;mode=kind;menu.hidden=true;host.hidden=false;
+   const token=++generation;mode=kind;menu.hidden=true;surface.hidden=false;host.hidden=false;
    const current=()=>token===generation&&mode===kind&&authorized()&&!host.hidden;
    try{
     if(kind==='estimate'){
