@@ -6,7 +6,7 @@ function integrate(sources){
   const s=out[path];if(typeof s!=='string'||s.split(old).length!==2)throw Error('Integration anchor missing or ambiguous: '+path+' / '+old.slice(0,100));
   out[path]=s.replace(old,next);changes.push(path);
  }
- const reg='pos/register.js',bridge='pos/staging-handoff-bridge.cjs',swivel='pos/swivel-mode.js',build='pos/build-pages.mjs',html='pos/register.html';
+ const reg='pos/register.js',bridge='pos/staging-handoff-bridge.cjs',swivel='pos/swivel-mode.js',build='pos/build-pages.mjs',html='pos/register.html',navTest='pos/tests/combined-employee-home.test.cjs';
  // This must run AFTER the navigation and estimate changes coexist.
  for(const [path,marker] of [[reg,'invokeEstimate:args=>'],[bridge,'async function saveEstimate(request)'],[swivel,"id=\"employee-home-preorder\""],[swivel,'saveEstimate:request=>'],[build,"'showroom-estimate-editor.mjs'"]])if(!out[path]?.includes(marker))throw Error('Missing merged prerequisite: '+path+' / '+marker);
  replace(reg," 'pos_staff_start_shift','pos_staff_resume_shift','pos_staff_begin_checkout','pos_handoff_claim',"," 'pos_showroom_preorder_status','pos_showroom_submit_inquiry',\n 'pos_staff_start_shift','pos_staff_resume_shift','pos_staff_begin_checkout','pos_handoff_claim',");
@@ -84,7 +84,15 @@ function integrate(sources){
  replace(build,"'showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css'","'showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','preorder-checkout-model.js','preorder-checkout-view.js','preorder-receipt.js','showroom-inquiry-adapter.js'");
  replace(build,"['register.js','secure-handoff-browser.js','swivel-mode.js']","['register.js','secure-handoff-browser.js','swivel-mode.js','preorder-checkout-model.js','preorder-checkout-view.js','preorder-receipt.js','showroom-inquiry-adapter.js']");
  replace(html,'<script defer src="swivel-mode.js"></script>','<link rel="stylesheet" href="showroom-estimate.css"><script defer src="preorder-checkout-model.js"></script><script defer src="preorder-checkout-view.js"></script><script defer src="preorder-receipt.js"></script><script defer src="showroom-inquiry-adapter.js"></script><script defer src="swivel-mode.js"></script>');
+ // Update the navigation owner's extracted-handler test to assert the intentional change,
+ // not a false regression from expecting showroom buttons to remain disabled forever.
+ replace(navTest,"'renderIdleLock','transition',","'renderIdleLock','transition','showroomView','showroomOpening','openShowroom',");
+ replace(navTest,"x=>calls.push('overlay:'+x),transition);","x=>calls.push('overlay:'+x),transition,null,false,kind=>calls.push(kind));");
+ replace(navTest,"'sales','inventory','settings','settings-back','lock','settings-lock','badge-setup','recover'","'sales','inventory','preorder','estimate','settings','settings-back','lock','settings-lock','badge-setup','recover'");
+ replace(navTest,"test('unfinished modules are natively disabled with no executable action',()=>{","test('showroom buttons use guarded handlers and adjustments remain disabled',()=>{");
+ replace(navTest,"for(const id of ['preorder','estimate','returns','exchange']){","for(const id of ['returns','exchange']){");
+ replace(navTest,"  assert.equal(h.handlers['#employee-home-'+id],undefined);\n }","  assert.equal(h.handlers['#employee-home-'+id],undefined);\n }\n for(const id of ['preorder','estimate']){assert.equal(h.click(id),true);assert.equal(h.calls.at(-1),id)}");
  return Object.fromEntries([...new Set(changes)].map(path=>[path,out[path]]));
 }
 module.exports={integrate};
-if(require.main===module){const fs=require('node:fs'),paths=['pos/register.js','pos/staging-handoff-bridge.cjs','pos/swivel-mode.js','pos/build-pages.mjs','pos/register.html'];const input=Object.fromEntries(paths.map(p=>[p,fs.readFileSync(p,'utf8')]));const output=integrate(input);if(process.argv.includes('--apply')){for(const [p,s] of Object.entries(output))fs.writeFileSync(p,s);console.log('Integrated showroom files; review diff and run tests before any release.')}else console.log('All integration anchors verified; use --apply on integration worktree only.');}
+if(require.main===module){const fs=require('node:fs'),paths=['pos/register.js','pos/staging-handoff-bridge.cjs','pos/swivel-mode.js','pos/build-pages.mjs','pos/register.html','pos/tests/combined-employee-home.test.cjs'];const input=Object.fromEntries(paths.map(p=>[p,fs.readFileSync(p,'utf8')]));const output=integrate(input);if(process.argv.includes('--apply')){for(const [p,s] of Object.entries(output))fs.writeFileSync(p,s);console.log('Integrated showroom files; review diff and run tests before any release.')}else console.log('All integration anchors verified; use --apply on integration worktree only.');}
