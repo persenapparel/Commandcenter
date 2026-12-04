@@ -75,8 +75,10 @@ revoke all on function pos_internal.showroom_guard_checkout_row() from public,an
 create function pos_internal.showroom_guard_sale_row()
 returns trigger language plpgsql security definer set search_path='' as $$
 begin
- if tg_op='UPDATE' and old.checkout_id is distinct from new.checkout_id then
-  perform pos_internal.showroom_assert_checkout_integrity(old.checkout_id,null);
+ if tg_op='UPDATE' then
+  if old.checkout_id is distinct from new.checkout_id then
+   perform pos_internal.showroom_assert_checkout_integrity(old.checkout_id,null);
+  end if;
  end if;
  perform pos_internal.showroom_assert_checkout_integrity(new.checkout_id,new.id);
  return null;
