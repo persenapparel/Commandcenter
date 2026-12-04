@@ -3,6 +3,92 @@
 -- payment schema. No trigger, public endpoint, or production deployment.
 begin;
 
+-- Private order staging; never an inquiry or paid order by itself. Customer
+-- fields are normalized once, frozen to the exact POS request and not exposed.
+create table pos_internal.showroom_pos_order_details(
+ request_id uuid primary key,
+ channel text not null default 'pos' check(channel='pos'),
+ owner_id uuid not null references auth.users(id),
+ register_id uuid not null references public.pos_registers(id),
+ staff_id uuid not null references public.pos_staff_credentials(id),
+ shift_id uuid not null references public.pos_staff_shifts(id),
+ event_id uuid references public.pos_events(id),
+ payload jsonb not null,
+ created_at timestamptz not null default now(),
+ foreign key(channel,request_id) references pos_internal.showroom_preorder_batches(channel,request_id)
+);
+alter table pos_internal.showroom_pos_order_details enable row level security;
+revoke all on pos_internal.showroom_pos_order_details from public,anon,authenticated,service_role;
+
+-- Transactional integration outbox. Not a Command Center order until an
+-- authorized cross-project consumer validates and records this exact sale.
+create table pos_internal.showroom_paid_order_outbox(
+ request_id uuid primary key references pos_internal.showroom_pos_order_details(request_id),
+ sale_id uuid not null unique references public.pos_sales(id),
+ payload jsonb not null,
+ created_at timestamptz not null default now()
+);
+alter table pos_internal.showroom_paid_order_outbox enable row level security;
+revoke all on pos_internal.showroom_paid_order_outbox from public,anon,authenticated,service_role;
+
+create function pos_internal.showroom_stage_pos_order(
+ p_shift_id uuid,p_shift_secret text,p_register uuid,p_request uuid,p_event uuid,p_details jsonb
+) returns boolean language plpgsql security invoker set search_path='' as $$
+declare v_staff uuid; v_owner uuid; v_batch pos_internal.showroom_preorder_batches%rowtype;
+ v_old pos_internal.showroom_pos_order_details%rowtype; v_payload jsonb; v_address jsonb;
+ v_name text; v_email text; v_phone text; v_street text; v_city text; v_state text; v_zip text; v_country text;
+begin
+ select s.staff_id,s.owner_id into strict v_staff,v_owner
+ from pos_internal.showroom_staff_scope(p_shift_id,p_shift_secret,p_register,p_event) s;
+ select * into v_batch from pos_internal.showroom_preorder_batches
+ where channel='pos' and request_id=p_request for update;
+ if not found or v_batch.state<>'held' or v_batch.expires_at<=clock_timestamp()
+ then raise exception 'Preorder hold unavailable'; end if;
+ if jsonb_typeof(p_details) is distinct from 'object' or pg_column_size(p_details)>4000
+ then raise exception 'Invalid order details'; end if;
+ if exists(select 1 from jsonb_each(p_details) d where
+ d.key not in ('name','email','phone','street','city','state','zip','country')
+ or jsonb_typeof(d.value) not in ('string','null'))
+ then raise exception 'Invalid order details'; end if;
+ v_name:=btrim(coalesce(p_details->>'name',''));v_email:=lower(btrim(coalesce(p_details->>'email','')));
+ v_phone:=btrim(coalesce(p_details->>'phone',''));
+ if length(v_name) not between 2 and 120 or v_name ~ '[[:cntrl:]]'
+ or length(v_email) not between 3 and 254 or v_email ~ '[[:cntrl:]]'
+ or v_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'
+ or length(v_phone)>32 or v_phone !~ '^[+0-9 ().-]+$'
+ or length(regexp_replace(v_phone,'[^0-9]','','g')) not between 10 and 15
+ then raise exception 'Valid customer name, email and phone required'; end if;
+ v_phone:=regexp_replace(v_phone,'[^0-9]','','g');
+ v_street:=btrim(coalesce(p_details->>'street',''));v_city:=btrim(coalesce(p_details->>'city',''));
+ v_state:=upper(btrim(coalesce(p_details->>'state','')));v_zip:=btrim(coalesce(p_details->>'zip',''));
+ v_country:=upper(btrim(coalesce(p_details->>'country','')));
+ if v_batch.fulfillment='shipping' then
+  if length(v_street) not between 5 and 200 or length(v_city) not between 2 and 100
+  or v_street ~ '[[:cntrl:]]' or v_city ~ '[[:cntrl:]]'
+  or v_state not in ('AL','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC')
+  or v_zip !~ '^[0-9]{5}(-[0-9]{4})?$' or v_country<>'US'
+  then raise exception 'Valid US shipping address required'; end if;
+  v_address:=jsonb_build_object('street',v_street,'city',v_city,'state',v_state,'zip',v_zip,'country',v_country);
+ else
+  if v_street<>'' or v_city<>'' or v_state<>'' or v_zip<>'' or v_country<>''
+  then raise exception 'Pickup does not require a shipping address'; end if;
+  v_address:=null;
+ end if;
+ v_payload:=jsonb_build_object('name',v_name,'email',v_email,'phone',v_phone,
+ 'fulfillment',v_batch.fulfillment,'address',v_address);
+ insert into pos_internal.showroom_pos_order_details(request_id,owner_id,register_id,staff_id,shift_id,event_id,payload)
+ values(p_request,v_owner,p_register,v_staff,p_shift_id,p_event,v_payload)
+ on conflict(request_id) do nothing;
+ select * into strict v_old from pos_internal.showroom_pos_order_details where request_id=p_request;
+ if v_old.owner_id is distinct from v_owner or v_old.register_id is distinct from p_register
+ or v_old.staff_id is distinct from v_staff or v_old.shift_id is distinct from p_shift_id
+ or v_old.event_id is distinct from p_event or v_old.payload is distinct from v_payload
+ then raise exception 'Preorder order details conflict'; end if;
+ return true;
+end $$;
+revoke all on function pos_internal.showroom_stage_pos_order(uuid,text,uuid,uuid,uuid,jsonb)
+ from public,anon,authenticated,service_role;
+
 create table pos_internal.showroom_pos_payment_bindings(
  checkout_id uuid primary key references public.pos_checkouts(id),
  channel text not null default 'pos' check(channel='pos'),
@@ -66,6 +152,10 @@ begin
  if not found or v_c.status<>'awaiting_customer'
  or exists(select 1 from public.pos_sales where checkout_id=p_checkout)
  then raise exception 'Preorder checkout unavailable'; end if;
+ if not exists(select 1 from pos_internal.showroom_pos_order_details d
+ where d.request_id=p_request and d.owner_id=v_owner and d.register_id=v_register
+ and d.staff_id=v_staff and d.shift_id=p_shift_id and d.event_id is not distinct from v_event)
+ then raise exception 'Preorder order details unavailable'; end if;
  v_items:=pos_internal.showroom_pos_checkout_items(p_request);
  select * into strict v_batch from pos_internal.showroom_preorder_batches
  where channel='pos' and request_id=p_request;
@@ -95,6 +185,7 @@ create function pos_internal.showroom_finalize_pos_payment(p_checkout uuid)
 declare v_binding pos_internal.showroom_pos_payment_bindings%rowtype;
  v_c public.pos_checkouts%rowtype; v_sale public.pos_sales%rowtype;
  v_batch pos_internal.showroom_preorder_batches%rowtype;
+ v_order pos_internal.showroom_pos_order_details%rowtype;
 begin
  select * into v_binding from pos_internal.showroom_pos_payment_bindings where checkout_id=p_checkout;
  if not found then raise exception 'Preorder payment binding unavailable'; end if;
@@ -103,6 +194,12 @@ begin
  if not found or v_c.status<>'completed' then raise exception 'Verified sale unavailable'; end if;
  select * into strict v_batch from pos_internal.showroom_preorder_batches
  where channel='pos' and request_id=v_binding.request_id for update;
+ select * into strict v_order from pos_internal.showroom_pos_order_details
+ where request_id=v_binding.request_id and owner_id=v_binding.owner_id and register_id=v_binding.register_id
+ and staff_id=v_binding.staff_id and shift_id=v_binding.shift_id and event_id is not distinct from v_c.event_id;
+ if lower(btrim(coalesce(v_c.email,''))) is distinct from v_order.payload->>'email'
+ or regexp_replace(coalesce(v_c.phone,''),'[^0-9]','','g') is distinct from v_order.payload->>'phone'
+ then raise exception 'Preorder contact details changed'; end if;
  select * into v_sale from public.pos_sales where checkout_id=p_checkout and owner_id=v_binding.owner_id for update;
  if not found or v_sale.created_at<v_binding.bound_at or v_sale.event_id is distinct from v_c.event_id
  or v_c.items is distinct from v_binding.items or v_sale.snapshot->'items' is distinct from v_binding.items
@@ -114,6 +211,9 @@ begin
  if v_batch.state='paid' then
   if v_batch.pos_sale_id is distinct from v_sale.id or v_batch.paid_method is distinct from v_sale.payment_method
   then raise exception 'Preorder payment replay conflict'; end if;
+  if not exists(select 1 from pos_internal.showroom_paid_order_outbox o
+  where o.request_id=v_binding.request_id and o.sale_id=v_sale.id)
+  then raise exception 'Paid preorder outbox evidence missing'; end if;
   return v_sale.id;
  end if;
  if v_batch.state<>'held' or v_batch.expires_at<=clock_timestamp()
@@ -136,6 +236,13 @@ begin
  set state='paid',paid_at=clock_timestamp(),paid_method=v_sale.payment_method,pos_sale_id=v_sale.id
  where channel='pos' and request_id=v_binding.request_id and state='held';
  if not found then raise exception 'Preorder payment state changed'; end if;
+ insert into pos_internal.showroom_paid_order_outbox(request_id,sale_id,payload)
+ values(v_binding.request_id,v_sale.id,jsonb_build_object('schema_version',1,'channel','pos',
+ 'request_id',v_binding.request_id,'sale_id',v_sale.id,'checkout_id',p_checkout,
+ 'owner_id',v_binding.owner_id,'register_id',v_binding.register_id,'event_id',v_c.event_id,
+ 'customer',v_order.payload,'fulfillment',v_batch.fulfillment,'items',v_batch.items,
+ 'pos_items',v_binding.items,'subtotal_cents',v_batch.subtotal_cents,'shipping_cents',v_batch.shipping_cents,
+ 'total_cents',v_batch.total_cents,'paid_cents',v_batch.total_cents,'method',v_sale.payment_method));
  return v_sale.id;
 end $$;
 revoke all on function pos_internal.showroom_finalize_pos_payment(uuid)
@@ -148,6 +255,7 @@ create function pos_internal.showroom_lock_pos_payment_hold(p_checkout uuid,p_me
  returns integer language plpgsql security invoker set search_path='' as $$
 declare v_binding pos_internal.showroom_pos_payment_bindings%rowtype;
  v_c public.pos_checkouts%rowtype; v_batch pos_internal.showroom_preorder_batches%rowtype;
+ v_order pos_internal.showroom_pos_order_details%rowtype;
 begin
  if p_method is null or p_method not in ('cash','venmo') then raise exception 'Invalid preorder payment method'; end if;
  select * into v_binding from pos_internal.showroom_pos_payment_bindings where checkout_id=p_checkout;
@@ -164,6 +272,12 @@ begin
  where channel='pos' and request_id=v_binding.request_id for update;
  if v_batch.state<>'held' or v_batch.expires_at<=clock_timestamp()
  then raise exception 'Preorder hold no longer active'; end if;
+ select * into strict v_order from pos_internal.showroom_pos_order_details
+ where request_id=v_binding.request_id and owner_id=v_binding.owner_id and register_id=v_binding.register_id
+ and staff_id=v_binding.staff_id and shift_id=v_binding.shift_id and event_id is not distinct from v_c.event_id;
+ if lower(btrim(coalesce(v_c.email,''))) is distinct from v_order.payload->>'email'
+ or regexp_replace(coalesce(v_c.phone,''),'[^0-9]','','g') is distinct from v_order.payload->>'phone'
+ then raise exception 'Preorder contact details changed'; end if;
  if v_c.total_cents is distinct from v_batch.total_cents or v_c.subtotal_cents is distinct from v_batch.total_cents
  or v_c.discount_cents<>0 or v_c.tax_cents<>0 or v_c.discount_bps<>0 or v_c.tax_milli<>0
  then raise exception 'Preorder checkout details changed'; end if;
