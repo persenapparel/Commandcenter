@@ -180,6 +180,7 @@ begin
  select * into v_batch from pos_internal.showroom_preorder_batches
  where channel=p_channel and request_id=p_request for update;
  if not found then raise exception 'Preorder hold unavailable'; end if;
+ if v_batch.state='paid' then raise exception 'Paid preorder cannot be released'; end if;
  if v_batch.state<>'held' then
   if v_batch.state=p_reason then return true; end if;
   raise exception 'Preorder hold already released';
