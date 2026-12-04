@@ -99,14 +99,14 @@ begin
  or v_fulfillment is null or v_fulfillment not in ('pickup','shipping')
  or p_payload->'customer'->>'fulfillment' is distinct from v_fulfillment
  or v_subtotal<>v_units*4500
- or v_shipping<>case when v_fulfillment='pickup' or v_subtotal>=10000 then 0 else 895 end
+ or v_shipping<>(case when v_fulfillment='pickup' or v_subtotal>=10000 then 0 else 895 end)
  or v_total<>v_subtotal+v_shipping or v_paid<>v_total
  then raise exception 'Full incoming preorder payment required'; end if;
  -- Validate canonical nonstock receipt lines against the reservation items.
  if exists(select 1 from jsonb_array_elements(p_payload->'pos_items') j
  where jsonb_typeof(j) is distinct from 'object'
  or j->'stock_id' is distinct from 'null'::jsonb)
- or jsonb_array_length(p_payload->'pos_items')<>jsonb_array_length(v_lines)+case when v_shipping>0 then 1 else 0 end
+ or jsonb_array_length(p_payload->'pos_items')<>jsonb_array_length(v_lines)+(case when v_shipping>0 then 1 else 0 end)
  or exists(select 1 from jsonb_array_elements(v_lines) v where
  (select count(*) from jsonb_array_elements(p_payload->'pos_items') j
  where j->>'preorder_variant_id'=v->>'variant_id'
