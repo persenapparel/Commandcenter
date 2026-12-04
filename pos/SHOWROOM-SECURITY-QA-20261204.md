@@ -12,9 +12,9 @@ Source checks against parent: build-pages.mjs includes display.js and display.js
 
 ## P0 release blockers / repair owners
 1. Legacy guest API: PR #282 (head 27ac568ecc8004ab34276c8f43668eaa06854010) documents five anonymous RPC grants. Its retired route and review-only revoke are not incorporated into the inspected parent. No current hosted grant verification performed; do not assume closed. Security/release owner must review retirement plan, test isolated customer origin, confirm old route unused, and verify zero legacy grants using the existing read-only audit. Never run its revoke script from QA.
-2. Session lock: assignment says 75 seconds; parent handoff and swivel-mode.js implement 30 seconds. Integration owner must reconcile the requirement and test exact 74999/75000 ms boundary, first returning tap after background suspend, lock on sale, manual lock, badge-only verified resume and expired/revoked session denial. Current 30 seconds is conservative but fails latest QA requirement.
-3. Paid preorder: parent contains preview only. No server-backed allocation lock, online reservation sharing, idempotency, payment confirmation, or verified variant inventory has been demonstrated. Keep paid preorder disabled until proven. 38 hoodies/50 crewnecks are planning counts; 12 canceled hoodies and 50 canceled long sleeves must not become saleable; use approved exact variant counts, not guessed distribution.
-4. Estimates: preview is not persisted. Existing Epson agent uses sale receipt payload and distinct drawer queue; no new estimate printer path proven. Require authorized Command Center estimate storage, unique numbers, exact server totals, no sale/payment/stock changes, no drawer job or pulse, and no real receipt masquerading as estimate.
+2. Session lock: FINAL OWNER DECISION supersedes earlier 75-second requirement. Preserve 30 seconds; the inspected parent matches this threshold. Test exact 29999/30000 ms boundary, first returning tap after background suspend, lock on sale, manual lock, badge-only verified resume and expired/revoked session denial. Runtime checks remain pending.
+3. Paid preorder: full payment upfront through authorized cash or Venmo only; no deposits, partial payments or premature paid status. Incoming allocations and physical stock must remain separate. Parent contains preview only. No server-backed allocation lock, online reservation sharing, idempotency, payment confirmation, or verified variant inventory has been demonstrated. Keep paid preorder disabled until proven. 38 hoodies/50 crewnecks are planning counts; 12 canceled hoodies and 50 canceled long sleeves must not become saleable; use approved exact variant counts, not guessed distribution.
+4. Estimates: each employee-created estimate requires fresh owner badge AND PIN approval bound to the particular request, employee, register and canonical approved details. No reusable global approval. Any material edit invalidates approval; safe exact retries must not duplicate documents or jobs. Preview is not persisted. Existing Epson agent uses sale receipt payload and distinct drawer queue; no new estimate printer path proven. Require authorized Command Center estimate storage, unique numbers, exact server totals, no sale/payment/stock changes, no drawer job or pulse, and no real receipt masquerading as estimate.
 5. Retail isolation: do not regress owner approvals, shift grants, secure guest worker, existing retail, cash/Venmo verification or hardware queues. Direct URL may serve an inert static shell, but staff data/actions must remain inaccessible without verified session.
 
 ## Reproducible integration checks (NOT EXECUTED here)
@@ -30,7 +30,7 @@ Use separate disposable DB/browser mock, fake customers, fake tenders, and no ha
 | --- | --- |
 | No staff session / expired / revoked / wrong register / nonowner override / direct staff API and URL | Deny without side effects; no private data or secret exposed |
 | Valid owner and cashier badge/PIN | Open only authorized options, check role server-side |
-| Idle boundary at 75s, resumed tab/tap, post-sale | Opaque lock; no action until same verified badge; retain legitimate cart only |
+| Idle boundary at 30s, resumed tab/tap, post-sale | Opaque lock; no action until same verified badge; retain legitimate cart only |
 | Guest frame and isolated origin | No staff storage/DOM/API, no replay or cross-checkout token, no legacy RPC grant |
 | Normal retail sale | Existing totals, decrement stock once after verified tender, lock after finish |
 | Cash underpayment / duplicate confirm / lost response | Reject underpay, one sale and one drawer authorization; retry safely |
@@ -40,6 +40,8 @@ Use separate disposable DB/browser mock, fake customers, fake tenders, and no ha
 | Two concurrent clients reserve last shared variant (online + POS) | Exactly one succeeds, no negative allocation, physical stock unchanged |
 | Identical idempotency key, duplicate taps, network retry; mismatched payload | Same authoritative result once or reject mismatch; no duplicate order/payment |
 | Estimate multiple lines, edits/removal, shipping | Correct cents, unique server estimate, unpaid; only estimate row changes |
+| Employee estimate without approval, wrong PIN, nonowner approval, reused approval on another request or altered details | Deny save and print with zero side effects; new owner approval needed for edits; exact retries idempotent |
+| Preorder deposit, underpayment, unverified Venmo or unsupported tender | No completed order or receipt; no paid reservation or physical stock decrement; reconcile uncertain tender before retry |
 | Estimate print and retry | 80mm clearly labeled ESTIMATE — NOT PAID, no sale barcode or false tender; no drawer queue row or drawer command; inspect captured RAW commands and supervised physical output |
 | Estimate conversion | Only authorized separate invoice workflow; never silently marks estimate paid |
 | Existing refund/return/exchange | Keep unavailable if not proven, don't break retail |
