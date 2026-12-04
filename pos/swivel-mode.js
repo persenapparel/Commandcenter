@@ -39,7 +39,11 @@
  }
  let cashier=null,entry=null,bridge=null,guestFrame=null,transition=false;
  let lastActivity=Date.now();
- let employeeHome=null,employeeHomeClock=null;
+ let employeeHome=null,employeeHomeClock=null,showroom=null;
+ // Local cashier-only lifecycle. The release object is frozen OFF; no URL,
+ // storage or mutable build toggle grants access to unverified endpoints.
+ const showroomBlocked=()=>showroom?.recoveryBlocked()===true||bridge?.state?.().estimateRecoveryRequired===true||bridge?.state?.().estimatePending===true;
+ const closeShowroom=()=>showroom?.close({silent:true});
  const cashierSurfaces=Array.from(document.querySelectorAll('body > main, body > header'));
  function coverCashier(covered){
   for(const surface of cashierSurfaces)surface.inert=covered;
@@ -65,6 +69,7 @@
      <button id="employee-home-sales" type="button"><span aria-hidden="true">🛍️</span><strong>Normal Retail Sale</strong><small>Sell available, in-stock products</small></button>
      <button id="employee-home-preorder" type="button" disabled><span aria-hidden="true">🎁</span><strong>Christmas Preorders</strong><small>Not available · awaiting verified checkout</small></button>
      <button id="employee-home-estimate" type="button" disabled><span aria-hidden="true">▤</span><strong>Custom Estimates</strong><small>Not available · awaiting estimate integration</small></button>
+     <button id="employee-home-invoice" type="button" disabled><span aria-hidden="true">▧</span><strong>Invoice Management</strong><small>Not available · awaiting verified draft invoice integration</small></button>
      <button id="employee-home-inventory" type="button"><span aria-hidden="true">⌁</span><strong>Inventory Check</strong><small>Scan without adding to a sale</small></button>
      <button id="employee-home-settings" type="button"><span aria-hidden="true">⚙</span><strong>Register Settings</strong><small>Shift details and register controls</small></button>
      <button id="employee-home-returns" type="button" disabled><span aria-hidden="true">↩</span><strong>Returns / Refunds</strong><small>Currently unavailable</small></button>
@@ -72,6 +77,8 @@
     </div>
     <div class="employee-home-footer"><button id="employee-home-lock" type="button">🔒 Lock Register</button></div>
    </div>
+   <div id="employee-home-showroom-toolbar" class="employee-home-showroom-toolbar" hidden><button id="employee-home-showroom-lock" type="button">🔒 Lock Register</button></div>
+   <section id="employee-home-showroom-host" hidden aria-label="Employee showroom"></section>
    <section id="employee-home-settings-panel" class="employee-home-settings-panel" hidden aria-label="Register settings">
     <h3>Register Settings</h3><p id="employee-home-shift-details"></p><p>Automatic lock: 30 seconds. The original staff badge is required to unlock during a verified shift.</p>
     <div class="employee-home-settings-actions"><button id="employee-home-settings-back" type="button">← Employee Home</button>
@@ -84,6 +91,22 @@
   if(typeof launch.insertAdjacentElement==='function')launch.insertAdjacentElement('afterend',home);
   else workspace.append(home);
   const status=home.querySelector('#employee-home-status');
+  const navigation=window.PersenPOSShowroomNavigation;
+  if(navigation){
+   const save=request=>bridge.saveEstimate(request),recover=()=>bridge.estimateRecoveryStatus(),ack=request=>bridge.acknowledgeEstimate(request);
+   const methodsAvailable=()=>typeof bridge?.saveEstimate==='function'&&typeof bridge?.estimateRecoveryStatus==='function'&&typeof bridge?.acknowledgeEstimate==='function';
+   showroom=navigation.create({host:home.querySelector('#employee-home-showroom-host'),
+    isAuthorized:()=>!home.hidden&&document.body.dataset.employeeHome==='true'&&!transition&&canUseRegister(),
+    isCartClear:()=>api.isShowroomCartClear?.()===true,
+    getEstimateSave:()=>methodsAvailable()?save:null,getEstimateRecovery:()=>methodsAvailable()?recover:null,getEstimateAcknowledge:()=>methodsAvailable()?ack:null,
+    getPreorderAdapter:()=>null, // Existing checkout view is preview-only until paid/inquiry server routing is verified.
+    features:navigation.release,
+    onView:kind=>{home.querySelector('#employee-home-menu').hidden=!!kind;home.querySelector('#employee-home-showroom-toolbar').hidden=!kind;},
+    onNotice:msg=>{status.textContent=msg;},
+    onEstimateRecoveryRequired:()=>{status.textContent='Document recovery required. Ask the owner to reconcile before another transaction.';},
+    onRecoveryRequired:()=>{status.textContent='Preorder recovery required. Ask the owner to reconcile before another transaction.';}
+   });
+  }
   async function openExchange(){
    if(bridge?.state().employee?.role!=='owner'){status.textContent='Owner approval is required.';return}
    home.querySelector('.manual-adjustment')?.remove();
@@ -192,15 +215,14 @@
     }catch{feedback.textContent='Could not confirm the record. Retry with the same details before issuing any money.';submit.disabled=false}
    };
   }
-  // All employee-home handlers share the verified-shift guard. Unintegrated
-  // preorder/estimate and adjustment buttons intentionally have no handler.
-  // Integration must wire them here, through homeAction, only after server
-  // authorization and availability are independently verified.
-  function homeAction(action,{ownerOnly=false}={}){
+  // All employee-home handlers share the verified-shift guard. Disabled
+  // showroom actions are additionally checked by the canonical navigation.
+  function homeAction(action,{ownerOnly=false,allowRecovery=false}={}){
    return ()=>{
     if(home.hidden||document.body.dataset.employeeHome!=='true'||transition||!canUseRegister()){
      status.textContent='Verified employee shift required.';return false;
     }
+    if(!allowRecovery&&(typeof showroomBlocked==='function'&&showroomBlocked()||typeof showroom!=='undefined'&&showroom?.active())){status.textContent='Close or reconcile the showroom transaction first.';return false;}
     if(ownerOnly&&bridge?.state?.().employee?.role!=='owner'){
      status.textContent='Owner approval is required.';return false;
     }
@@ -229,10 +251,14 @@
   bind('employee-home-inventory',()=>{
    api.openEmployeeMode('inventory');hideEmployeeHome();message('Inventory Check is ready. Scan a product barcode; nothing will be added to a sale.');
   });
-  bind('employee-home-settings',()=>settings(true));
-  bind('employee-home-settings-back',()=>settings(false));
-  bind('employee-home-lock',lockHome);
-  bind('employee-home-settings-lock',lockHome);
+  bind('employee-home-estimate',()=>{if(typeof showroom!=='undefined')void showroom?.open('estimate')});
+  bind('employee-home-invoice',()=>{if(typeof showroom!=='undefined')void showroom?.open('invoice')});
+  bind('employee-home-preorder',()=>{if(typeof showroom!=='undefined')void showroom?.open('preorder')});
+  bind('employee-home-settings',()=>settings(true),{allowRecovery:true});
+  bind('employee-home-settings-back',()=>settings(false),{allowRecovery:true});
+  bind('employee-home-lock',lockHome,{allowRecovery:true});
+  bind('employee-home-settings-lock',lockHome,{allowRecovery:true});
+  bind('employee-home-showroom-lock',lockHome,{allowRecovery:true});
   bind('employee-home-badge-setup',()=>api.openEmployeeBadgeSetup(),{ownerOnly:true});
   bind('employee-home-recover',()=>api.openUnpaidRecoveryDialog(),{ownerOnly:true});
   employeeHome=home;employeeHomeClock=home.querySelector('#employee-home-clock');
@@ -240,6 +266,7 @@
   return home;
  }
  function hideEmployeeHome(){
+  closeShowroom();
   if(employeeHome){employeeHome.hidden=true;employeeHome.querySelector('#employee-home-settings-panel').hidden=true;employeeHome.querySelector('#employee-home-menu').hidden=false;}
   delete document.body.dataset.employeeHome;
  }
@@ -254,6 +281,7 @@
   }
   const home=ensureEmployeeHome();
   if(!home)return false;
+  closeShowroom();
   home.querySelector('#employee-home-settings-panel').hidden=true;
   home.querySelector('#employee-home-menu').hidden=false;
   home.hidden=false;
@@ -268,6 +296,7 @@
    :'Ready for your next action.';
   document.body.dataset.employeeHome='true';
   document.body.dataset.staffRole=employee.role||'cashier';
+  for(const kind of ['estimate','invoice','preorder'])home.querySelector('#employee-home-'+kind).disabled=showroom?.available(kind)!==true;
   updateEmployeeHomeClock();lastActivity=Date.now();
   return true;
  }
@@ -292,6 +321,7 @@
   }
  }
  function renderCustomerLock(){
+  closeShowroom();
   coverCashier(true);
   keepCustomer.hidden=false;
   lock.hidden=false;
@@ -304,6 +334,7 @@
   returnMessage.textContent='';
  }
  function renderNextSaleLock(){
+  closeShowroom();
   coverCashier(true);
   keepCustomer.hidden=true;
   clearGuest({keepLocked:true});
@@ -319,6 +350,7 @@
   returnBadge.focus();
  }
  function renderIdleLock(reason='idle'){
+  closeShowroom();
   // Close top-layer cashier dialogs before covering the page; a modal
   // dialog otherwise remains above even the highest z-index overlay.
   for(const dialog of document.querySelectorAll('main dialog[open]'))dialog.close();
@@ -353,6 +385,7 @@
   renderIdleLock('manual');
  });
  function checkIdle(force=false){
+  if(showroom?.active()&&!canUseRegister())closeShowroom();
   if(transition||(!force&&Date.now()-lastActivity<30000))return false;
   if(!bridge?.lockForIdle())return false;
   renderIdleLock();
@@ -456,6 +489,7 @@
  }
  async function handToCustomer(){
   if(transition)return;
+  if(showroom?.active()||showroomBlocked())return message('Resolve the showroom transaction before customer checkout.');
   transition=true;start.disabled=true;
   try{
    // The previous customer's frame was destroyed after the verified sale.
@@ -604,6 +638,7 @@
  window.PersenPOSSwivel=Object.freeze({
   mode:()=> 'swivel',
   canUseRegister,
+  showroomBlocksRetail:()=>showroom?.active()===true||showroomBlocked(),
   employee:()=>bridge?.state?.().employee||null,
   showEmployeeHome:()=>showEmployeeHome(),
   requestRegisterOpen:openShiftDialog,
