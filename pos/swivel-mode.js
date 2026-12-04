@@ -239,6 +239,7 @@
   updateEmployeeHomeClock();
   return home;
  }
+ const loadEstimateEditor=()=>import('./showroom-estimate-editor.mjs');
  function closeShowroom(){
   showroomEpoch++;
   const view=showroomView;showroomView=null;
@@ -256,23 +257,23 @@
   const epoch=++showroomEpoch;
   const panel=home.querySelector('#employee-home-showroom'),target=panel.querySelector('#employee-home-showroom-host');
   home.querySelector('#employee-home-menu').hidden=true;panel.hidden=false;
-  showroomView={dispose:()=>{}};
+  showroomView={kind,dispose:()=>{}};
   const authorized=()=>epoch===showroomEpoch&&!!showroomView&&!home.hidden&&document.body.dataset.employeeHome==='true'&&canUseRegister()&&!transition;
   const exit=()=>{closeShowroom();if(canUseRegister())showEmployeeHome()};
   try{
    if(isEstimate){
-    const {mountEstimateEditor}=await import('./showroom-estimate-editor.mjs');
+    const {mountEstimateEditor}=await loadEstimateEditor();
     if(!authorized())return false;
     const editor=mountEstimateEditor(target,{canUseRegister:authorized,saveEstimate:request=>{
      if(!authorized())throw Error('Employee estimate access denied');
      return window.PersenPOSSwivel.saveEstimate(request)
     },onClose:exit});
-    showroomView={dispose:()=>editor.destroy()};
+    showroomView={kind,dispose:()=>editor.destroy()};
    }else{
     if(!authorized()||typeof window.PersenPOSPreorderView?.mount!=='function')throw Error('Preorder preview unavailable');
     // No quote, inquiry, or handoff adapter until verified backend/recovery.
     const view=window.PersenPOSPreorderView.mount({host:target,isAuthorized:authorized,adapter:Object.freeze({}),onExit:exit});
-    showroomView={dispose:()=>view.dispose()};
+    showroomView={kind,dispose:()=>view.dispose()};
    }
    status.textContent=isEstimate?'Owner badge and PIN required for every estimate.':'PREVIEW ONLY — do not collect payment or promise availability.';
    return true;
@@ -421,7 +422,7 @@
   if(document.hidden){closeShowroom();checkIdle(true)}else checkIdle();
  });
  window.addEventListener('pageshow',()=>checkIdle());
- setInterval(()=>checkIdle(),1000);
+ setInterval(()=>{if(showroomView&&!canUseRegister())closeShowroom();checkIdle()},1000);
  function ensureFreshGuestFrame(){
   if(guestFrame)return guestFrame;
   cashier=cashierOrigin();
@@ -654,7 +655,7 @@
   mode:()=> 'swivel',
   canUseRegister,
   saveEstimate:request=>{
-   if(!canUseRegister()||!bridge)throw Error('Unlock employee register first');
+   if(!canUseRegister()||!bridge||config.showroomEstimatesEnabled!==true||showroomView?.kind!=='estimate'||employeeHome?.hidden||document.body.dataset.employeeHome!=='true')throw Error('Open an authorized employee estimate first');
    return bridge.saveEstimate(request);
   },
   employee:()=>bridge?.state?.().employee||null,

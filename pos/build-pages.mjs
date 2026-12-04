@@ -128,6 +128,16 @@ await writeFile(join(dest,'_headers'),[
  '  Cache-Control: no-store',
  '/swivel-mode.js',
  '  Cache-Control: no-store',
+ '/showroom-estimate-editor.mjs',
+ '  Cache-Control: no-store',
+ '/showroom-estimate-model.mjs',
+ '  Cache-Control: no-store',
+ '/showroom-estimate.css',
+ '  Cache-Control: no-store',
+ '/preorder-checkout-view.js',
+ '  Cache-Control: no-store',
+ '/preorder-checkout-model.js',
+ '  Cache-Control: no-store',
  ''].join('\n'));
 await writeFile(join(dest,'deployment.json'),JSON.stringify({environment:'staging',commit:/^[a-f0-9]{40}$/i.test(commit||'')?commit:null,guestEntryUrl:guestEntry,guestOrigin:new URL(guestEntry).origin})+'\n');
 // Root route now serves index.html (device dashboard); no redirect to cashier.
