@@ -6,7 +6,7 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,onClose=()
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node};
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.addEventListener('click',fn);return b};
  const field=(parent,label,type='text',value='',max=300)=>{const l=el('label',label),i=el('input');i.type=type;i.value=value;i.maxLength=max;if(type==='text'&&label.includes('$'))i.inputMode='decimal';l.append(i);parent.append(l);return i};
- let closed=false,busy=false,pending=null,saved=null;
+ let closed=false,busy=false,pending=null,saved=null,attempted=false;
  const head=el('div');head.className='estimate-head';head.append(el('h2','Custom estimate'),el('strong','ESTIMATE — NOT PAID'));root.append(head);
  const form=el('form');form.addEventListener('submit',e=>e.preventDefault());root.append(form);
  const contact=el('div');contact.className='estimate-grid';form.append(contact);
@@ -21,30 +21,45 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,onClose=()
   row.append(button('Remove item',()=>{if(!allowed()||busy||pending||saved||items.length<=1)return;items=items.filter(x=>x!==i);row.remove();preview()}));items.push(i);rows.append(row);preview()}
  const addButton=button('+ Add item / size',add);form.append(addButton);
  const shipping=field(form,'Shipping ($)','text','0.00');form.append(total,status);
- const approval=el('fieldset');approval.className='estimate-grid';approval.append(el('legend','Owner approval for this exact estimate'));
+ const approval=el('fieldset');approval.className='estimate-grid';approval.hidden=true;approval.append(el('legend','Owner approval for this exact estimate'));
  const badge=field(approval,'Owner badge','password','',256),pin=field(approval,'Owner PIN','password','',128);
  badge.autocomplete='off';pin.autocomplete='off';pin.inputMode='numeric';
  approval.append(el('p','Owner: review the customer, every item, shipping and total before approving. Approval is not reused for another estimate.'));
  root.append(approval);
  const actions=el('div');actions.className='estimate-actions';root.append(actions);
- const saveButton=button('Approve & save estimate',()=>void submit(false)),printButton=button('Approve, save & queue print',()=>void submit(true)),close=button('Close',()=>{if(busy)return;destroy();onClose()});
- actions.append(saveButton,printButton,close);
+ const saveButton=button('Review estimate',()=>review(false)),printButton=button('Review estimate & print',()=>review(true));
+ const editButton=button('Edit before approval',()=>{if(!allowed()||busy||attempted||saved)return;badge.value='';pin.value='';pending=null;approval.hidden=confirmButton.hidden=editButton.hidden=true;saveButton.disabled=printButton.disabled=false;freeze(false);status.textContent='';preview()});
+ const confirmButton=button('Owner: approve & save',()=>void submit());confirmButton.hidden=editButton.hidden=true;
+ const close=button('Close',()=>{if(busy)return;destroy();onClose()});
+ actions.append(saveButton,printButton,editButton,confirmButton,close);
  function freeze(on){for(const control of form.querySelectorAll('input,button'))control.disabled=on;}
- async function submit(print){if(!allowed()||busy||saved)return;
+ function review(print){
+  if(!allowed()||busy||pending||saved)return;
+  try{
+   pending={request_id:crypto.randomUUID(),estimate:read(),print};
+   freeze(true);saveButton.disabled=printButton.disabled=true;
+   badge.value='';pin.value='';approval.hidden=confirmButton.hidden=editButton.hidden=false;
+   total.textContent='Total: $'+(pending.estimate.total_cents/100).toFixed(2);
+   confirmButton.textContent=print?'Owner: approve, save & queue print':'Owner: approve & save';
+   status.textContent='Details locked for owner review. Confirm customer, items, shipping and total.';
+   badge.focus();
+  }catch{pending=null;status.textContent='Check the customer details and item amounts.'}
+ }
+ async function submit(){if(!allowed()||busy||saved||!pending)return;
   let owner_badge=badge.value.trim(),owner_pin=pin.value;
   badge.value='';pin.value='';
   if(owner_badge.length<8||owner_badge.length>256||owner_pin.length<6||owner_pin.length>128){status.textContent='Owner badge and PIN are required for each estimate.';return}
-  try{if(!pending){pending={request_id:crypto.randomUUID(),estimate:read(),print};freeze(true)}else if(print!==pending.print){status.textContent='Retry the original save action to avoid duplicates.';return}
-   busy=true;saveButton.disabled=printButton.disabled=close.disabled=badge.disabled=pin.disabled=true;status.textContent='Verifying owner approval and saving estimate…';
+  try{
+   attempted=true;busy=true;editButton.disabled=confirmButton.disabled=close.disabled=badge.disabled=pin.disabled=true;status.textContent='Verifying owner approval and saving estimate…';
    const promise=saveEstimate({...pending,owner_badge,owner_pin});owner_badge=owner_pin='';
    const answer=await promise;
    if(!allowed())return;
    if(!answer||answer.document_type!=='Estimate'||typeof answer.invoice_number!=='string'||!answer.invoice_number||answer.total_cents!==pending.estimate.total_cents)throw Error('Save not confirmed');
    saved=answer;status.textContent='Saved '+answer.invoice_number+(pending.print?(answer.print_queued?' · Print queued (not physically verified)':' · Print not queued; use Command Center / authorized retry'):'')+' · NOT PAID';
   }catch{if(!closed){status.textContent=pending?'Approval or save not confirmed. Re-enter owner badge and PIN, retry the same action; do not create a second estimate.':'Check the customer details and item amounts.'}}
-  finally{owner_badge=owner_pin='';busy=false;if(!closed){saveButton.disabled=printButton.disabled=badge.disabled=pin.disabled=!!saved;close.disabled=false;}}
+  finally{owner_badge=owner_pin='';busy=false;if(!closed){confirmButton.disabled=badge.disabled=pin.disabled=!!saved;close.disabled=false;}}
  }
- function destroy(){if(closed)return;closed=true;clearInterval(timer);badge.value='';pin.value='';root.replaceChildren();root.remove();items=[];pending=null;saved=null;}
+ function destroy(){if(closed)return;closed=true;clearInterval(timer);badge.value='';pin.value='';for(const control of form.querySelectorAll('input'))control.value='';root.replaceChildren();root.remove();items=[];pending=null;saved=null;}
  form.addEventListener('input',preview);const timer=setInterval(()=>{if(!canUseRegister())destroy()},100);add();
  return Object.freeze({destroy});
 }
