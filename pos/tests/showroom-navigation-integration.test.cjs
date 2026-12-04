@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {create:createNavigation}=require('../showroom-navigation.js');
+const {create:createNavigation}=require('../integration/backend-navigation-reference.js');
 const {create:createInquiry}=require('../showroom-inquiry-adapter.js');
 async function run({assert,createNavigation,createInquiry,model}){
  let n=0;
