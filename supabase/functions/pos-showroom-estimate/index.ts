@@ -2,7 +2,7 @@
 // Authenticates with the POS user JWT and the actual in-memory badge/PIN shift.
 // The Command Center service credential is server-only; never expose this
 // endpoint to the guest origin or pass through arbitrary table names/payloads.
-import { normalizeEstimate, commandCenterEstimate } from "../../../pos/showroom-estimate-model.mjs";
+import { normalizeEstimate, commandCenterEstimate } from "../_shared/showroom-estimate-model.mjs";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SECRET=/^[0-9a-f]{64}$/i;
 const POS="https://naaqcspvbntzdtwuchrr.supabase.co";

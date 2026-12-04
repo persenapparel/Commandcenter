@@ -546,6 +546,10 @@
  window.PersenPOSSwivel=Object.freeze({
   mode:()=> 'swivel',
   canUseRegister,
+  saveEstimate:request=>{
+   if(!canUseRegister()||!bridge)throw Error('Unlock employee register first');
+   return bridge.saveEstimate(request);
+  },
   employee:()=>bridge?.state?.().employee||null,
   showEmployeeHome:()=>showEmployeeHome(),
   requestRegisterOpen:openShiftDialog,

@@ -22,6 +22,7 @@ function createStagingHandoffBridge({
  let cashier=null,adapter=null,coordinator=null,starting=false,locked=false,newCoordinator=null;
  let idleLocked=false,unlocking=false,paymentPending=false,nextSaleUnlocking=false;
  let adjustmentCall=null;
+ let estimateCall=null,estimatePending=false;
  let preparing=false,preparedRequest=null;
  const call=async(name,args)=>{
   const result=await client.rpc(name,args);
@@ -53,6 +54,11 @@ function createStagingHandoffBridge({
     client,shiftId:auth.shift_id,shiftSecret:auth.shift_secret,registerId
    });
    adjustmentCall=(args)=>call('pos_manual_adjustment',{...args,p_shift:auth.shift_id,p_secret:auth.shift_secret,p_register:registerId});
+   // Estimate transport alone receives the original shift proof, never the DOM or guest.
+   if(typeof client.invokeEstimate==='function')estimateCall=(request)=>client.invokeEstimate({
+    request_id:request.request_id,estimate:request.estimate,print:request.print,
+    shift_id:auth.shift_id,shift_secret:auth.shift_secret,register_id:registerId
+   });
    cashier=Object.freeze({firstName:auth.first_name.slice(0,80),
      role:auth.role,expiresAt:auth.expires_at});
    newCoordinator=()=>createHandoffCoordinator({
@@ -213,7 +219,24 @@ function createStagingHandoffBridge({
   if(locked || cashier.role!=='owner' || coordinator.state().phase!=='cashier' || coordinator.state().pending)throw Error('Unlock an owner shift first.');
   return adjustmentCall(args);
  }
- return Object.freeze({manualAdjustment,startShift,handToCustomer,confirmCustomerCompleted,
+ async function saveEstimate(request){
+  assertReady();
+  const current=coordinator.state();
+  if(!estimateCall||locked||preparing||estimatePending||current.phase!=='cashier'||current.pending)
+   throw Error('Unlock the employee estimate register first.');
+  if(!request||typeof request.request_id!=='string'||typeof request.print!=='boolean'||!request.estimate)
+   throw Error('Invalid estimate request');
+  estimatePending=true;
+  try{
+   const result=await estimateCall(request);
+   if(!result||result.error||!result.data||result.data.document_type!=='Estimate')
+    throw Error('Estimate save not confirmed');
+   assertReady();
+   if(locked||coordinator.state().phase!=='cashier')throw Error('Register locked; check Command Center before retrying');
+   return result.data;
+  }finally{estimatePending=false}
+ }
+ return Object.freeze({saveEstimate,manualAdjustment,startShift,handToCustomer,confirmCustomerCompleted,
   requireBadge,resumeWithBadge,recordCash,finishSale,unlockNextSale,lockForIdle,unlockIdle,state});
 }
 module.exports={createStagingHandoffBridge};
