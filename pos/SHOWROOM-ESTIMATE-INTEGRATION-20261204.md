@@ -15,3 +15,6 @@ Run Node and full POS test suite, browser tests in authenticated iPad landscape,
 
 ## Epson activation
 The existing Windows station now supports independently armed PERSEN_ESTIMATES_ARMED=YES (default OFF), using the existing authenticated client and RAW spooler. Keep PERSEN_DRAWER_ARMED unset for estimate hardware tests; disable driver auto-drawer. Node estimate tests passed with exact committed blob hashes. No physical test, database mutation, merge or deployment performed.
+
+## Verified test results
+Node v22.16.0: `node --experimental-strip-types --test pos/tests/showroom-estimate-model.test.mjs pos/tests/showroom-estimate-print.test.cjs pos/tests/showroom-estimate-edge.test.mjs` — 3 passed, 0 failed. Exact local copies matched Git blob hashes; Edge test mocked fetch and Deno. A bad mock hostname was corrected and rerun. Separately loaded the three actual committed handoff modules in isolated V8 and passed 16 assertions for pre-login denial, private credential binding, duplicate in-flight denial, lock denial and denial of late response after idle lock. Node test counterpart included. Full repository, SQL, browser and physical tests not run; container cannot resolve GitHub, connector provides file-level access only. The mock calls neither real project nor hardware.
