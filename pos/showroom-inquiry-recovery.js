@@ -32,7 +32,7 @@
     if(!unpaid(saved)||saved.request_id!==id||saved.recovery_state!=='saved'||saved.status!=='nonbinding_inquiry'||!uuid.test(saved.inquiry_id||''))throw Error('Inquiry save unverified');
     // Do not acknowledge automatically. Employee must see the saved result
     // and explicitly reconcile it before another submission.
-    return saved;
+    uncertain=true;return saved;
    }catch(e){uncertain=true;throw Error('Inquiry result unverified; recovery required')}
    finally{pending=false}
   }
@@ -41,8 +41,11 @@
    pending=true;
    try{
     const current=await inspect();
-    if(!current.blocked||current.request_id!==id||
-       (action==='acknowledge'?current.state!=='saved':current.state!=='prepared'||current.can_cancel!==true))throw Error('Recovery action unavailable');
+    // If the prior resolution response was lost, a now-clear register can
+    // replay the exact resolution. The server checks its terminal tombstone.
+    if(current.blocked&&(current.request_id!==id||
+       (action==='acknowledge'?current.state!=='saved':current.state!=='prepared'||current.can_cancel!==true)))throw Error('Recovery action unavailable');
+    if(!current.blocked&&!uncertain)throw Error('Recovery action unavailable');
     const result=await resolve(id,action);guard();
     if(!unpaid(result)||result.request_id!==id||result.state!==(action==='acknowledge'?'acknowledged':'cancelled'))throw Error('Recovery resolution unverified');
     uncertain=false;return Object.freeze({request_id:id,state:result.state});
