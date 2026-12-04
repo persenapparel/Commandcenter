@@ -1,6 +1,6 @@
 -- DISPOSABLE PostgreSQL only. Actual existing POS cash/Venmo RPCs with fake
 -- badge/PIN, customer, stock and tender fixtures. No hosted calls/payments.
--- Requires external-payment draft plus all three showroom drafts.
+-- Requires external-payment draft, three showroom drafts, and deferred settlement guard.
 begin;
 insert into public.pos_registers(id,owner_id,label) values
  ('dadadada-dada-4ada-8ada-dadadadadada','11111111-1111-4111-8111-111111111111','Preorder Payment CI');
@@ -49,6 +49,13 @@ begin
   items:=pos_internal.showroom_pos_checkout_items(req);
   if exists(select 1 from jsonb_array_elements(items) j where j->>'stock_id' is not null)
   then raise exception 'Physical stock identifier present in preorder checkout'; end if;
+  -- A preorder-marked checkout without the exact binding cannot commit.
+  begin
+   insert into public.pos_checkouts(register_id,owner_id,items,subtotal_cents,total_cents,receipt_print,receipt_email)
+   values(reg,owner,items,amount,amount,false,false);
+   set constraints public.showroom_preorder_checkout_guard, public.showroom_preorder_sale_guard immediate;
+   raise exception 'expected rejection';
+  exception when others then if sqlerrm<>'Preorder checkout has no binding' then raise; end if; end;
   -- This insertion is a disposable trusted fixture, NOT a new public checkout endpoint.
   insert into public.pos_checkouts(register_id,owner_id,items,subtotal_cents,total_cents,receipt_print,receipt_email)
   values(reg,owner,items,amount,amount,false,false) returning id into checkout;
@@ -81,6 +88,21 @@ begin
    end if;
    raise exception 'expected rejection';
   exception when others then if sqlerrm<>'Preorder contact details changed' then raise; end if; end;
+  -- The existing legacy RPC may create a sale inside this transaction,
+  -- but must not commit without the paid batch and outbox from the wrapper.
+  begin
+   if tender_method='cash' then
+    perform public.pos_staff_complete_cash(shift,secret,checkout,amount,'{}','{}',null);
+   else
+    result:=public.pos_owner_confirm_external_payment(checkout,repeat('P',32),'123456',true,true);
+    if result->>'approved' is distinct from 'true' then raise exception 'Legacy Venmo fixture did not exercise settlement'; end if;
+   end if;
+   set constraints public.showroom_preorder_checkout_guard, public.showroom_preorder_sale_guard immediate;
+   raise exception 'expected rejection';
+  exception when others then if sqlerrm<>'Preorder settlement must finalize atomically' then raise; end if; end;
+  if exists(select 1 from public.pos_sales where checkout_id=checkout)
+  or exists(select 1 from pos_internal.showroom_paid_order_outbox where request_id=req)
+  then raise exception 'Legacy sale rollback failed'; end if;
   if tender_method='cash' then
    begin
     perform pos_internal.showroom_settle_pos_cash(shift,secret,checkout,amount-1,'{}','{}',null);
@@ -139,4 +161,7 @@ begin
  or has_table_privilege('authenticated','pos_internal.showroom_pos_payment_bindings','insert')
  then raise exception 'Unexpected payment adapter grants'; end if;
 end $test$;
+-- Force the deferred checks before fixture rollback; a rollback alone would
+-- never evaluate the real commit-time invariants on authorized sales.
+set constraints public.showroom_preorder_checkout_guard, public.showroom_preorder_sale_guard immediate;
 rollback;
