@@ -7,7 +7,7 @@
  'use strict';
  function mount({host,isAuthorized,transport,onClear,onClose=()=>{},onBlocked=()=>{}}){
   if(!host||!host.closest('main')||host.childElementCount||typeof isAuthorized!=='function'||isAuthorized()!==true||typeof transport?.inspect!=='function'||typeof transport?.reconcile!=='function'||typeof onClear!=='function')throw Error('Verified employee recovery surface required.');
-  let closed=false,busy=false,current=null,revision=0;
+  let closed=false,busy=false,current=null,revision=0,timer=null;
   const doc=host.ownerDocument;
   const panel=doc.createElement('section');panel.className='panel showroom-inquiry-recovery';panel.setAttribute('aria-label','Nonbinding inquiry recovery');
   const el=(tag,text)=>{const node=doc.createElement(tag);node.textContent=text;panel.append(node);return node};
@@ -20,7 +20,7 @@
   ack.hidden=cancel.hidden=true;
   host.append(panel);
   const active=()=>!closed&&isAuthorized()===true&&!doc.hidden;
-  function destroy(){if(closed)return;closed=true;revision++;doc.removeEventListener('visibilitychange',visibility);current=null;reference.textContent='';detail.textContent='';panel.replaceChildren();panel.remove()}
+  function destroy(){if(closed)return;closed=true;revision++;clearInterval(timer);doc.removeEventListener('visibilitychange',visibility);current=null;reference.textContent='';detail.textContent='';panel.replaceChildren();panel.remove()}
   function visibility(){if(!active())destroy()}
   function valid(){if(!active()){destroy();return false}return true}
   function buttons(){refresh.disabled=busy;close.disabled=busy;ack.disabled=cancel.disabled=busy;ack.hidden=current?.state!=='saved';cancel.hidden=!(current?.state==='prepared'&&current.can_cancel===true);}
@@ -52,13 +52,13 @@
    const id=current.request_id,token=++revision;busy=true;buttons();
    try{await transport.reconcile(id,action);if(!valid()||token!==revision)return;
     // A second authenticated read detects another unresolved request.
-    render(await transport.inspect());
+    const next=await transport.inspect();if(valid()&&token===revision)render(next);
    }catch{if(valid()&&token===revision)blocked('Resolution could not be verified. Check again; do not retry an inquiry.')}
    finally{if(!closed&&token===revision){busy=false;buttons()}}
   }
   refresh.onclick=()=>void inspect();ack.onclick=()=>void resolve('acknowledge');cancel.onclick=()=>void resolve('cancel');
   close.onclick=()=>{if(valid()&&!busy){destroy();onClose()}};
-  doc.addEventListener('visibilitychange',visibility);buttons();void inspect();
+  doc.addEventListener('visibilitychange',visibility);timer=setInterval(visibility,250);buttons();void inspect();
   return Object.freeze({destroy,inspect,resolve});
  }
  return Object.freeze({mount});
