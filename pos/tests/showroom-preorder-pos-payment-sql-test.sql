@@ -1,0 +1,96 @@
+-- DISPOSABLE PostgreSQL only. Actual existing POS cash/Venmo RPCs with fake
+-- badge/PIN, customer, stock and tender fixtures. No hosted calls/payments.
+-- Requires external-payment draft plus all three showroom drafts.
+begin;
+insert into public.pos_registers(id,owner_id,label) values
+ ('dadadada-dada-4ada-8ada-dadadadadada','11111111-1111-4111-8111-111111111111','Preorder Payment CI');
+insert into public.stock_items(id,sku,product_name,color,size,quantity) values
+ ('dddddddd-1111-4111-8111-dddddddddddd','PREORDER-PROOF-CI','Physical CI Product','Test','Test',5);
+do $test$
+declare
+ owner uuid:='11111111-1111-4111-8111-111111111111';
+ reg uuid:='dadadada-dada-4ada-8ada-dadadadadada';
+ variant uuid:='aaaaaaaa-4444-4444-8444-aaaaaaaaaaaa';
+ physical uuid:='dddddddd-1111-4111-8111-dddddddddddd';
+ req uuid; alloc uuid; checkout uuid; sale uuid;
+ login jsonb; shift uuid; secret text; result jsonb; items jsonb;
+ amount integer; tender_method text; guest_token text;
+begin
+ perform set_config('request.jwt.claim.sub',owner::text,true);
+ result:=public.pos_owner_enroll_staff_self(repeat('P',32),'123456','Payment CI Owner');
+ if result->>'enrolled' is distinct from 'true' then raise exception 'Owner fixture enrollment failed'; end if;
+ login:=public.pos_staff_start_shift(repeat('P',32),'123456',reg);
+ if login->>'ok' is distinct from 'true' then raise exception 'Owner fixture login failed'; end if;
+ shift:=(login->>'shift_id')::uuid;secret:=login->>'shift_secret';
+ alloc:=public.pos_showroom_owner_verify_allocation(shift,secret,reg,variant,'hoodie','PROOF TEST','TEST M',2,'CI ONLY');
+ foreach tender_method in array array['cash','venmo'] loop
+  req:=gen_random_uuid();
+  result:=pos_internal.showroom_reserve_batch('pos',req,jsonb_build_array(jsonb_build_object('variant_id',variant,'qty',1)),
+    case when tender_method='cash' then 'shipping' else 'pickup' end);
+  amount:=(result->>'total_cents')::integer;
+  items:=pos_internal.showroom_pos_checkout_items(req);
+  if exists(select 1 from jsonb_array_elements(items) j where j->>'stock_id' is not null)
+  then raise exception 'Physical stock identifier present in preorder checkout'; end if;
+  -- This insertion is a disposable trusted fixture, NOT a new public checkout endpoint.
+  insert into public.pos_checkouts(register_id,owner_id,items,subtotal_cents,total_cents,receipt_print,receipt_email)
+  values(reg,owner,items,amount,amount,false,false) returning id into checkout;
+  begin
+   update public.pos_checkouts set total_cents=amount-1 where id=checkout;
+   perform pos_internal.showroom_bind_pos_checkout(shift,secret,req,checkout);
+   raise exception 'expected rejection';
+  exception when others then if sqlerrm<>'Preorder checkout details changed' then raise; end if; end;
+  if not pos_internal.showroom_bind_pos_checkout(shift,secret,req,checkout)
+  then raise exception 'Exact checkout did not bind'; end if;
+  perform public.pos_handoff_claim(checkout,shift,secret);
+  result:=public.pos_handoff_issue_guest(checkout,shift,secret);
+  guest_token:=result->>'capability';
+  result:=public.pos_handoff_guest_submit(checkout,guest_token,jsonb_build_object(
+   'phone','5555550100','email','ci@example.invalid','signature','CI Guest','signatureException',false,
+   'marketingConsent',false,'paymentPreference',case when tender_method='cash' then 'cash' else 'venmo_info' end));
+  if result->>'accepted' is distinct from 'true' then raise exception 'Guest fixture not accepted'; end if;
+  result:=public.pos_handoff_resume(checkout,shift,secret,repeat('P',32));
+  if result->>'verified' is distinct from 'true' then raise exception 'Cashier resume failed'; end if;
+  begin
+   perform pos_internal.showroom_finalize_pos_payment(checkout);
+   raise exception 'expected rejection';
+  exception when others then if sqlerrm<>'Verified sale unavailable' then raise; end if; end;
+  if tender_method='cash' then
+   begin
+    perform public.pos_staff_complete_cash(shift,secret,checkout,amount-1,'{}','{}',null);
+    raise exception 'expected rejection';
+   exception when others then if sqlerrm<>'Invalid or insufficient cash amount' then raise; end if; end;
+   sale:=public.pos_staff_complete_cash(shift,secret,checkout,amount,'{}','{}',null);
+  else
+   result:=public.pos_owner_confirm_external_payment(checkout,repeat('P',32),'123456',true,true);
+   if result->>'approved' is distinct from 'true' then raise exception 'Owner Venmo fixture not approved'; end if;
+   sale:=(result->>'saleId')::uuid;
+   begin
+    delete from public.pos_external_payment_approvals a where a.checkout_id=checkout;
+    perform pos_internal.showroom_finalize_pos_payment(checkout);
+    raise exception 'expected rejection';
+   exception when others then if sqlerrm<>'Cash or owner-verified Venmo required' then raise; end if; end;
+  end if;
+  if pos_internal.showroom_finalize_pos_payment(checkout) is distinct from sale
+   or pos_internal.showroom_finalize_pos_payment(checkout) is distinct from sale
+  then raise exception 'Full payment evidence did not finalize idempotently'; end if;
+  if not exists(select 1 from pos_internal.showroom_preorder_batches b
+   where b.channel='pos' and b.request_id=req and b.state='paid' and b.pos_sale_id=sale and b.paid_method=tender_method)
+  then raise exception 'Paid batch evidence missing'; end if;
+  begin
+   perform pos_internal.showroom_release_batch('pos',req,'cancelled');
+   raise exception 'expected rejection';
+  exception when others then if sqlerrm<>'Preorder hold already released' then raise; end if; end;
+  if public.pos_staff_finish_order(shift,secret,checkout) is distinct from true then raise exception 'Existing Finish Order failed'; end if;
+  perform public.pos_handoff_revoke(checkout,shift,secret);
+  result:=public.pos_staff_resume_shift(shift,secret,repeat('P',32),reg);
+  if result->>'ok' is distinct from 'true' then raise exception 'Existing badge resume failed'; end if;
+ end loop;
+ if (select quantity from public.stock_items where id=physical)<>5
+ or (select reserved_quantity from pos_internal.showroom_incoming_allocations where id=alloc)<>2
+ then raise exception 'Physical or incoming quantity incorrect'; end if;
+ if has_function_privilege('authenticated','pos_internal.showroom_finalize_pos_payment(uuid)','execute')
+ or has_function_privilege('authenticated','pos_internal.showroom_bind_pos_checkout(uuid,text,uuid,uuid)','execute')
+ or has_table_privilege('authenticated','pos_internal.showroom_pos_payment_bindings','insert')
+ then raise exception 'Unexpected payment adapter grants'; end if;
+end $test$;
+rollback;
