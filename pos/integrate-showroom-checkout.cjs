@@ -81,9 +81,9 @@ function integrate(sources){
  replace(swivel," function renderIdleLock(reason='idle'){"," function renderIdleLock(reason='idle'){\n  closeShowroom();");
  replace(swivel," function renderCustomerLock(){"," function renderCustomerLock(){\n  closeShowroom();");
  replace(swivel," function renderNextSaleLock(){"," function renderNextSaleLock(){\n  closeShowroom();");
- replace(build,"'showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css'","'showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','preorder-checkout-model.js','preorder-checkout-view.js','preorder-receipt.js','showroom-inquiry-adapter.js'");
- replace(build,"['register.js','secure-handoff-browser.js','swivel-mode.js']","['register.js','secure-handoff-browser.js','swivel-mode.js','preorder-checkout-model.js','preorder-checkout-view.js','preorder-receipt.js','showroom-inquiry-adapter.js']");
- replace(html,'<script defer src="swivel-mode.js"></script>','<link rel="stylesheet" href="showroom-estimate.css"><script defer src="preorder-checkout-model.js"></script><script defer src="preorder-checkout-view.js"></script><script defer src="preorder-receipt.js"></script><script defer src="showroom-inquiry-adapter.js"></script><script defer src="swivel-mode.js"></script>');
+ replace(build,"'showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css'","'showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','preorder-checkout-model.js','preorder-checkout-view.js','preorder-receipt.js','preorder-inquiry-contract.js'");
+ replace(build,"['register.js','secure-handoff-browser.js','swivel-mode.js']","['register.js','secure-handoff-browser.js','swivel-mode.js','preorder-checkout-model.js','preorder-checkout-view.js','preorder-receipt.js','preorder-inquiry-contract.js']");
+ replace(html,'<script defer src="swivel-mode.js"></script>','<link rel="stylesheet" href="showroom-estimate.css"><script defer src="preorder-checkout-model.js"></script><script defer src="preorder-checkout-view.js"></script><script defer src="preorder-receipt.js"></script><script defer src="preorder-inquiry-contract.js"></script><script defer src="swivel-mode.js"></script>');
  // Update the navigation owner's extracted-handler test to assert the intentional change,
  // not a false regression from expecting showroom buttons to remain disabled forever.
  replace(navTest,"'renderIdleLock','transition',","'renderIdleLock','transition','showroomView','showroomOpening','openShowroom',");
