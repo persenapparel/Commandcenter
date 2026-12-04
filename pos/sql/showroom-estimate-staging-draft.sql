@@ -2,6 +2,15 @@
 -- Estimate permission is separate from sales permission. Owner default; cashiers
 -- require an explicit grant issued by an authorized administrator.
 begin;
+-- Independent database-side gate. Installing the schema must never enable
+-- direct approval RPCs while the Edge and hosted release are still disabled.
+create table if not exists public.pos_estimate_release_state (
+ singleton boolean primary key default true check(singleton),
+ enabled boolean not null default false
+);
+alter table public.pos_estimate_release_state enable row level security;
+revoke all on public.pos_estimate_release_state from public,anon,authenticated,service_role;
+insert into public.pos_estimate_release_state(singleton,enabled) values(true,false) on conflict(singleton) do nothing;
 create table if not exists public.pos_estimate_staff_grants (
  register_id uuid not null references public.pos_registers(id),
  staff_id uuid not null references public.pos_staff_credentials(id),
@@ -76,6 +85,10 @@ declare a jsonb; v_staff uuid; v_owner uuid; v_credential uuid;
  v_attempt public.pos_staff_auth_attempts%rowtype;
  v_previous public.pos_estimate_owner_approvals%rowtype;
 begin
+ -- The gate is locked for this transaction so a concurrent disable cannot
+ -- race the creation of a new approval. Recovery remains independently usable.
+ perform 1 from public.pos_estimate_release_state where singleton and enabled for share;
+ if not found then return jsonb_build_object('approved',false); end if;
  a:=public.pos_estimate_authorize(p_shift,p_secret,p_register);
  v_staff:=(a->>'staff_id')::uuid; v_owner:=(a->>'owner_id')::uuid;
  if p_document_kind is null or p_document_kind not in ('Estimate','Invoice') or p_request is null or p_details_sha256 is null or p_details_sha256 !~ '^[0-9a-f]{64}$'
