@@ -85,3 +85,11 @@ test('recovery read can be retried after owner reconciliation and stale response
  const reading=h.editor().loadRecovery();h.lock();h.unlock();resolve({state:'clear'});await assert.rejects(reading,/Stale estimate/);
  assert.equal(h.nav.recoveryBlocked(),true);
 });
+
+test('failed and malformed recovery reads block save and latch on exit',async()=>{
+ for(const recover of [async()=>{throw Error('offline')},async()=>({state:'confirmed',request_id:'prior',invoice_number:''})]){
+  const h=harness({getEstimateRecovery:()=>recover});await h.nav.open('estimate');
+  await assert.rejects(h.editor().loadRecovery());await assert.rejects(h.editor().saveEstimate(request));
+  assert.equal(h.called(),0);h.nav.close();assert.equal(h.nav.recoveryBlocked(),true);
+ }
+});
