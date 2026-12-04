@@ -183,7 +183,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
     }
     progress(panel);
     const name = steps[stepIndex];
-    if (preorder) line(panel, 'p', 'CHRISTMAS PREORDER · Delayed fulfillment. No delivery date is guaranteed.', 'guest-notice');
+    if (preorder) line(panel, 'p', 'CHRISTMAS PREORDER · Full payment upfront; no deposits. Delayed fulfillment; no delivery date guaranteed.', 'guest-notice');
     if (stepIndex > 0) {
       const totalBar = line(panel, 'div', undefined, 'guest-total-strip');
       line(totalBar, 'span', 'Your total');
@@ -196,7 +196,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       if (preorder) {
         line(panel, 'p', 'Subtotal ' + preorder.subtotal + ' · Shipping ' + preorder.shipping, 'guest-muted');
         line(panel, 'p', preorder.fulfillment === 'pickup' ? 'Free local pickup' : 'Shipping to your supplied address', 'guest-muted');
-        line(panel, 'p', 'Payment: not paid · Incoming stock reserved; fulfillment delayed.', 'guest-muted');
+        line(panel, 'p', 'Payment: not paid · Full amount due: ' + preorder.amountDue + ' · Incoming stock reserved; fulfillment delayed.', 'guest-muted');
       }
       line(panel, 'div', snapshot.total, 'guest-grand-total');
       const items = line(panel, 'ul', undefined, 'guest-items');
@@ -337,6 +337,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
           delete payload.phone; delete payload.email;
           payload.kind = 'christmas_preorder';
           payload.delayedFulfillmentAcknowledged = true;
+          payload.paymentPolicy = 'full_upfront';
         }
         // Never send a client-selected tender as if it were an authorized payment.
         Promise.resolve().then(() => guestApi.submit(payload)).then(result => {
@@ -418,9 +419,9 @@ function createGuestApi(){
        };
        if(preorderMethods!==null){
          const method=answers.paymentPreference==='venmo_info'?'venmo':answers.paymentPreference;
-         if(answers.kind!=='christmas_preorder'||answers.delayedFulfillmentAcknowledged!==true||!preorderMethods.includes(method))throw Error('Preorder unavailable');
+         if(answers.kind!=='christmas_preorder'||answers.delayedFulfillmentAcknowledged!==true||answers.paymentPolicy!=='full_upfront'||!preorderMethods.includes(method))throw Error('Preorder unavailable');
          delete payload.phone;delete payload.email;
-         payload.kind='christmas_preorder';payload.delayedFulfillmentAcknowledged=true;
+         payload.kind='christmas_preorder';payload.delayedFulfillmentAcknowledged=true;payload.paymentPolicy='full_upfront';
        }
        const result=await request('submit',payload);
        if(result.accepted!==true)throw Error('Checkout unavailable');
