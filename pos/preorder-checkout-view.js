@@ -7,6 +7,7 @@
   const M=root.PersenPOSPreorderCheckout;
   if(!M||!host||!host.closest('main')||typeof isAuthorized!=='function'||isAuthorized()!==true)throw Error('Verified employee register required.');
   if(host.childElementCount)throw Error('Checkout host must be empty.');
+  if((typeof adapter?.inquiry==='function'||typeof adapter?.handoff==='function')&&typeof onRecoveryRequired!=='function')throw Error('Owner recovery handler is required for submitting requests.');
   const ctrl=M.createController({isAuthorized,adapter,newId:()=>root.crypto.randomUUID()});
   let lines=[],destroyed=false,working=false,terminal=false,uncertain=false;
   const section=document.createElement('section');section.className='preorder-checkout';host.append(section);
@@ -53,7 +54,7 @@
     ctrl.prepare(lines,f.fulfillment.value,c,f.ack.checked);working=true;render();
     msg('Checking current server authorization…');
     const allowed=await ctrl.checkQuote();
-    if(guard())msg(allowed?'Verified quote · no payment recorded. Continue to customer checkout.':'Paid preorders unavailable. No payment or stock reservation has been made. '+(ctrl.status().canInquire?'A nonbinding inquiry may be saved.':'Inquiry saving is not connected.'));
+    if(guard())msg(allowed&&ctrl.status().canPay?'Verified quote · no payment recorded. Continue to customer checkout.':'Paid preorders unavailable. No payment or stock reservation has been made. '+(ctrl.status().canInquire?'A nonbinding inquiry may be saved.':'Inquiry saving is not connected.'));
    }catch(e){if(guard())msg(working?'Availability could not be verified. Do not accept payment.':e.message)}
    finally{working=false;if(!destroyed)render()}
   };
@@ -68,13 +69,13 @@
    }catch{
     terminal=true;uncertain=true;
     if(!destroyed){lines=[];form.reset();msg('Request result is unverified. Do not retry or accept payment. Owner recovery required.')}
-    if(typeof onRecoveryRequired==='function')onRecoveryRequired();
+    if(typeof onRecoveryRequired==='function')onRecoveryRequired(ctrl.recovery());
    }finally{working=false;if(!destroyed)render()}
   }
   button('pay').onclick=()=>void submit('handoff');
   button('inquiry').onclick=()=>void submit('inquiry');
   button('exit').onclick=()=>{if(!guard()||working||uncertain)return;dispose();if(typeof onExit==='function')onExit()};
-  const timer=setInterval(()=>{if(!guard())return;const s=ctrl.status();button('pay').disabled=working||terminal||!s.canPay},250);
+  const timer=setInterval(()=>{if(!guard())return;const s=ctrl.status();button('pay').disabled=working||terminal||!s.canPay;if(s.state==='quoted'&&!s.canPay&&!working&&!terminal)msg('Payment authorization expired or is unavailable. Review availability again before accepting payment.');},250);
   document.addEventListener('visibilitychange',visibility);render();
   return Object.freeze({dispose});
  }
