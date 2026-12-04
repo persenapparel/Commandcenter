@@ -28,6 +28,9 @@ globalThis.fetch=async (url,opts)=>{
   approvals.set(body.p_request,body.p_details_sha256);
   return Response.json({approved:true,request_id:body.p_request,details_sha256:forgeProof?'f'.repeat(64):body.p_details_sha256,staff_id:staff,owner_id:owner,register_id:register,role:'cashier'});
  }
+ if(u.origin===POS&&path==='/rest/v1/rpc/pos_estimate_mark_confirmed'){
+  assert.equal(opts.headers.Authorization,'Bearer mock-pos-service');assert.equal(body.p_staff,staff);assert.equal(body.p_register,register);assert.equal(body.p_details_sha256,approvals.get(body.p_request));assert.match(body.p_number,/^EST-POS-[A-F0-9]{48}$/);return Response.json(true);
+ }
  if(u.origin===POS&&path==='/rest/v1/rpc/pos_estimate_authorize'){
   authCount++;
   assert.equal(opts.headers.Authorization,'Bearer mock.user.jwt');
@@ -82,6 +85,7 @@ test('estimate edge is default-denied, server-authorized, idempotent and print-o
  const changes=[{shipping_cents:100},{customer_name:'Changed'},{customer_phone:'555-010-7777'},{customer_email:'changed@example.invalid'},{items:[{...sample.estimate.items[0],name:'Changed'}]},{items:[{...sample.estimate.items[0],qty:3}]},{items:[{...sample.estimate.items[0],unit_cents:5000}]},{items:[{...sample.estimate.items[0],size:'XL'}]},{items:[{...sample.estimate.items[0],design:'Changed design'}]}];
  for(const change of changes)assert.equal((await send({...sample,estimate:{...sample.estimate,...change}})).status,403);
  assert.equal((await send({...sample,print:false})).status,403);
+ assert.equal((await send({...sample,email:true})).status,403);
  assert.equal((await send({...sample,owner_pin:undefined})).status,403);
  assert.equal((await send({...sample,request_id:'00000000-0000-4000-8000-000000000010',owner_pin:undefined})).status,403);
  assert.equal(docs.size,1);assert.equal(jobs.size,1);
@@ -89,5 +93,5 @@ test('estimate edge is default-denied, server-authorized, idempotent and print-o
  failPrint=true;const failed=await send({...sample,request_id:'00000000-0000-4000-8000-000000000008'});assert.equal(failed.status,200);assert.equal((await failed.json()).print_queued,false);assert.equal(docs.size,3);assert.equal(jobs.size,1);failPrint=false;
  const noPrint=await send({...sample,request_id:'00000000-0000-4000-8000-000000000009',print:false});assert.equal(noPrint.status,200);assert.equal((await noPrint.json()).print_queued,false);assert.equal(docs.size,4);assert.equal(jobs.size,1);
  assert.ok([...docs.values(),...jobs.values()].every(x=>!JSON.stringify(x).includes('mock-pin')&&!JSON.stringify(x).includes('mock-owner-badge')));
- assert.ok(calls.every(c=>['/rest/v1/rpc/pos_estimate_approve','/rest/v1/rpc/pos_estimate_authorize','/rest/v1/business_invoices','/rest/v1/pos_estimate_print_jobs'].includes(c.path)));
+ assert.ok(calls.every(c=>['/rest/v1/rpc/pos_estimate_approve','/rest/v1/rpc/pos_estimate_authorize','/rest/v1/rpc/pos_estimate_mark_confirmed','/rest/v1/business_invoices','/rest/v1/pos_estimate_print_jobs'].includes(c.path)));
 });
