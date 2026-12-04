@@ -204,7 +204,7 @@ grant execute on function public.pos_showroom_submit_inquiry(uuid,text,uuid,uuid
 -- Returns at most 50 rows per request; no client access to the table.
 create function public.pos_showroom_owner_inquiries(
  p_shift_id uuid,p_shift_secret text,p_register uuid,p_before timestamptz default null
-) returns jsonb language plpgsql security definer set search_path='' as $
+) returns jsonb language plpgsql security definer set search_path='' as $$
 declare v_staff uuid; v_owner uuid; v_result jsonb;
 begin
  select s.staff_id,s.owner_id into strict v_staff,v_owner
@@ -218,7 +218,7 @@ begin
  and (p_before is null or i.created_at<p_before)
  order by i.created_at desc,i.id desc limit 50) q;
  return v_result;
-end $;
+end $$;
 revoke all on function public.pos_showroom_owner_inquiries(uuid,text,uuid,timestamptz)
  from public,anon,authenticated,service_role;
 grant execute on function public.pos_showroom_owner_inquiries(uuid,text,uuid,timestamptz) to authenticated;
