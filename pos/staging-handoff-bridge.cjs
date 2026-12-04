@@ -57,6 +57,7 @@ function createStagingHandoffBridge({
    // Estimate transport alone receives the original shift proof, never the DOM or guest.
    if(typeof client.invokeEstimate==='function')estimateCall=(request)=>client.invokeEstimate({
     request_id:request.request_id,estimate:request.estimate,print:request.print,
+    owner_badge:request.owner_badge,owner_pin:request.owner_pin,
     shift_id:auth.shift_id,shift_secret:auth.shift_secret,register_id:registerId
    });
    cashier=Object.freeze({firstName:auth.first_name.slice(0,80),
@@ -224,7 +225,9 @@ function createStagingHandoffBridge({
   const current=coordinator.state();
   if(!estimateCall||locked||preparing||estimatePending||current.phase!=='cashier'||current.pending)
    throw Error('Unlock the employee estimate register first.');
-  if(!request||typeof request.request_id!=='string'||typeof request.print!=='boolean'||!request.estimate)
+  if(!request||typeof request.request_id!=='string'||typeof request.print!=='boolean'||!request.estimate||
+     typeof request.owner_badge!=='string'||request.owner_badge.trim().length<8||request.owner_badge.length>256||
+     typeof request.owner_pin!=='string'||request.owner_pin.length<6||request.owner_pin.length>128)
    throw Error('Invalid estimate request');
   estimatePending=true;
   try{

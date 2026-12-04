@@ -21,21 +21,30 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,onClose=()
   row.append(button('Remove item',()=>{if(!allowed()||busy||pending||saved||items.length<=1)return;items=items.filter(x=>x!==i);row.remove();preview()}));items.push(i);rows.append(row);preview()}
  const addButton=button('+ Add item / size',add);form.append(addButton);
  const shipping=field(form,'Shipping ($)','text','0.00');form.append(total,status);
+ const approval=el('fieldset');approval.className='estimate-grid';approval.append(el('legend','Owner approval for this exact estimate'));
+ const badge=field(approval,'Owner badge','password','',256),pin=field(approval,'Owner PIN','password','',128);
+ badge.autocomplete='off';pin.autocomplete='off';pin.inputMode='numeric';
+ approval.append(el('p','Owner: review the customer, every item, shipping and total before approving. Approval is not reused for another estimate.'));
+ root.append(approval);
  const actions=el('div');actions.className='estimate-actions';root.append(actions);
- const saveButton=button('Save estimate',()=>void submit(false)),printButton=button('Save & queue print',()=>void submit(true)),close=button('Close',()=>{if(busy)return;destroy();onClose()});
+ const saveButton=button('Approve & save estimate',()=>void submit(false)),printButton=button('Approve, save & queue print',()=>void submit(true)),close=button('Close',()=>{if(busy)return;destroy();onClose()});
  actions.append(saveButton,printButton,close);
  function freeze(on){for(const control of form.querySelectorAll('input,button'))control.disabled=on;}
  async function submit(print){if(!allowed()||busy||saved)return;
+  let owner_badge=badge.value.trim(),owner_pin=pin.value;
+  badge.value='';pin.value='';
+  if(owner_badge.length<8||owner_badge.length>256||owner_pin.length<6||owner_pin.length>128){status.textContent='Owner badge and PIN are required for each estimate.';return}
   try{if(!pending){pending={request_id:crypto.randomUUID(),estimate:read(),print};freeze(true)}else if(print!==pending.print){status.textContent='Retry the original save action to avoid duplicates.';return}
-   busy=true;saveButton.disabled=printButton.disabled=close.disabled=true;status.textContent='Saving estimate…';
-   const answer=await saveEstimate(pending);
+   busy=true;saveButton.disabled=printButton.disabled=close.disabled=badge.disabled=pin.disabled=true;status.textContent='Verifying owner approval and saving estimate…';
+   const promise=saveEstimate({...pending,owner_badge,owner_pin});owner_badge=owner_pin='';
+   const answer=await promise;
    if(!allowed())return;
    if(!answer||answer.document_type!=='Estimate'||typeof answer.invoice_number!=='string'||!answer.invoice_number||answer.total_cents!==pending.estimate.total_cents)throw Error('Save not confirmed');
    saved=answer;status.textContent='Saved '+answer.invoice_number+(pending.print?(answer.print_queued?' · Print queued (not physically verified)':' · Print not queued; use Command Center / authorized retry'):'')+' · NOT PAID';
-  }catch{if(!closed){status.textContent=pending?'Save not confirmed. Retry the same action; do not create a second estimate.':'Check the customer details and item amounts.'}}
-  finally{busy=false;if(!closed){saveButton.disabled=printButton.disabled=!!saved;close.disabled=false;}}
+  }catch{if(!closed){status.textContent=pending?'Approval or save not confirmed. Re-enter owner badge and PIN, retry the same action; do not create a second estimate.':'Check the customer details and item amounts.'}}
+  finally{owner_badge=owner_pin='';busy=false;if(!closed){saveButton.disabled=printButton.disabled=badge.disabled=pin.disabled=!!saved;close.disabled=false;}}
  }
- function destroy(){if(closed)return;closed=true;clearInterval(timer);root.replaceChildren();root.remove();items=[];pending=null;saved=null;}
+ function destroy(){if(closed)return;closed=true;clearInterval(timer);badge.value='';pin.value='';root.replaceChildren();root.remove();items=[];pending=null;saved=null;}
  form.addEventListener('input',preview);const timer=setInterval(()=>{if(!canUseRegister())destroy()},100);add();
  return Object.freeze({destroy});
 }

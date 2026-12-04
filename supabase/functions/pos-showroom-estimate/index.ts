@@ -15,6 +15,10 @@ async function request(url:string,opts:RequestInit){
  if(!res.ok)throw new Error("Remote request rejected");
  return await res.json();
 }
+async function approvalDigest(snapshot:unknown){
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical(snapshot)));
+ return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
+}
 async function estimateNumber(staff:string,register:string,id:string){
  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("persen-pos-estimate-v1:"+staff+":"+register+":"+id));
  return "EST-POS-"+Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,48).toUpperCase();
@@ -41,10 +45,17 @@ Deno.serve(async req=>{
  if(!body||!UUID.test(body.request_id||"")||!UUID.test(body.shift_id||"")||!UUID.test(body.register_id||"")||!SECRET.test(body.shift_secret||"")||typeof body.print!=="boolean")return reply(400,{error:"Invalid request"});
  let normalized,record;
  try{normalized=normalizeEstimate(body.estimate);record=commandCenterEstimate(normalized)}catch{return reply(400,{error:"Invalid estimate details"})}
+ if(typeof body.owner_badge!=="string"||body.owner_badge.trim().length<8||body.owner_badge.length>256||
+    typeof body.owner_pin!=="string"||body.owner_pin.length<6||body.owner_pin.length>128)
+  return reply(403,{error:"Owner badge and PIN required for this estimate"});
+ // The trusted server, not the employee browser, hashes the exact normalized
+ // estimate, request, shift, register and print choice before verifying both factors.
+ const details=await approvalDigest({version:1,request_id:body.request_id,shift_id:body.shift_id,register_id:body.register_id,estimate:normalized,print:body.print});
  let staff;
- try{staff=await request(POS+"/rest/v1/rpc/pos_estimate_authorize",{method:"POST",headers:apiHeaders(posKey,auth.slice(7)),body:JSON.stringify({p_shift:body.shift_id,p_secret:body.shift_secret,p_register:body.register_id})});
- if(!UUID.test(staff?.staff_id||"")||!UUID.test(staff?.owner_id||"")||staff.register_id!==body.register_id||!["owner","cashier"].includes(staff.role))throw Error("denied");
- }catch{return reply(403,{error:"Employee estimate access denied"})}
+ try{staff=await request(POS+"/rest/v1/rpc/pos_estimate_approve",{method:"POST",headers:apiHeaders(posKey,auth.slice(7)),body:JSON.stringify({p_shift:body.shift_id,p_secret:body.shift_secret,p_register:body.register_id,p_request:body.request_id,p_details_sha256:details,p_owner_badge:body.owner_badge,p_owner_pin:body.owner_pin})});
+ if(staff?.approved!==true||staff.request_id!==body.request_id||staff.details_sha256!==details||!UUID.test(staff.staff_id||"")||!UUID.test(staff.owner_id||"")||staff.register_id!==body.register_id||!["owner","cashier"].includes(staff.role))throw Error("denied");
+ }catch{return reply(403,{error:"Employee or owner estimate approval denied"})}
+ finally{delete body.owner_badge;delete body.owner_pin;}
  const number=await estimateNumber(staff.staff_id,staff.register_id,body.request_id);
  // Deterministic server-generated unique invoice_number makes retry safe even
  // when the original response is lost. Never update a pre-existing record.
