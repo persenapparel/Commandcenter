@@ -14,7 +14,7 @@ declare
  physical uuid:='dddddddd-1111-4111-8111-dddddddddddd';
  req uuid; alloc uuid; checkout uuid; sale uuid;
  login jsonb; shift uuid; secret text; result jsonb; items jsonb;
- amount integer; tender_method text; guest_token text;
+ amount integer; tender_method text; guest_token text; details jsonb;
 begin
  perform set_config('request.jwt.claim.sub',owner::text,true);
  result:=public.pos_owner_enroll_staff_self(repeat('P',32),'123456','Payment CI Owner');
@@ -28,6 +28,24 @@ begin
   result:=pos_internal.showroom_reserve_batch('pos',req,jsonb_build_array(jsonb_build_object('variant_id',variant,'qty',1)),
     case when tender_method='cash' then 'shipping' else 'pickup' end);
   amount:=(result->>'total_cents')::integer;
+  details:=jsonb_build_object('name','CI Guest','email','ci@example.invalid','phone','555-555-0100');
+  if tender_method='cash' then
+   begin
+    perform pos_internal.showroom_stage_pos_order(shift,secret,reg,req,null,details);
+    raise exception 'expected rejection';
+   exception when others then if sqlerrm<>'Valid US shipping address required' then raise; end if; end;
+   details:=details||jsonb_build_object('street','123 Test Road','city','Test City','state','NY','zip','11700','country','US');
+  end if;
+  if not pos_internal.showroom_stage_pos_order(shift,secret,reg,req,null,details)
+  then raise exception 'Order details staging failed'; end if;
+  if not pos_internal.showroom_stage_pos_order(shift,secret,reg,req,null,details)
+  then raise exception 'Order details retry failed'; end if;
+  begin
+   perform pos_internal.showroom_stage_pos_order(shift,secret,reg,req,null,details||jsonb_build_object('name','Different CI Name'));
+   raise exception 'expected rejection';
+  exception when others then if sqlerrm<>'Preorder order details conflict' then raise; end if; end;
+  if exists(select 1 from pos_internal.showroom_paid_order_outbox where request_id=req)
+  then raise exception 'Unpaid order entered outbox'; end if;
   items:=pos_internal.showroom_pos_checkout_items(req);
   if exists(select 1 from jsonb_array_elements(items) j where j->>'stock_id' is not null)
   then raise exception 'Physical stock identifier present in preorder checkout'; end if;
@@ -54,6 +72,15 @@ begin
    perform pos_internal.showroom_finalize_pos_payment(checkout);
    raise exception 'expected rejection';
   exception when others then if sqlerrm<>'Verified sale unavailable' then raise; end if; end;
+  begin
+   update public.pos_checkouts set email='different@example.invalid' where id=checkout;
+   if tender_method='cash' then
+    perform pos_internal.showroom_settle_pos_cash(shift,secret,checkout,amount,'{}','{}',null);
+   else
+    perform pos_internal.showroom_settle_pos_venmo(checkout,repeat('P',32),'123456',true,true);
+   end if;
+   raise exception 'expected rejection';
+  exception when others then if sqlerrm<>'Preorder contact details changed' then raise; end if; end;
   if tender_method='cash' then
    begin
     perform pos_internal.showroom_settle_pos_cash(shift,secret,checkout,amount-1,'{}','{}',null);
@@ -87,6 +114,9 @@ begin
   if not exists(select 1 from pos_internal.showroom_preorder_batches b
    where b.channel='pos' and b.request_id=req and b.state='paid' and b.pos_sale_id=sale and b.paid_method=tender_method)
   then raise exception 'Paid batch evidence missing'; end if;
+  if not exists(select 1 from pos_internal.showroom_paid_order_outbox o where o.request_id=req and o.sale_id=sale
+   and o.payload->>'paid_cents'=amount::text and o.payload->>'method'=tender_method
+   and o.payload->'customer'->>'email'='ci@example.invalid') then raise exception 'Paid order outbox missing'; end if;
   begin
    perform pos_internal.showroom_release_batch('pos',req,'cancelled');
    raise exception 'expected rejection';
@@ -98,11 +128,14 @@ begin
  end loop;
  if (select quantity from public.stock_items where id=physical)<>5
  or (select reserved_quantity from pos_internal.showroom_incoming_allocations where id=alloc)<>2
+ or (select count(*) from pos_internal.showroom_paid_order_outbox)<>2
  then raise exception 'Physical or incoming quantity incorrect'; end if;
  if has_function_privilege('authenticated','pos_internal.showroom_finalize_pos_payment(uuid)','execute')
  or has_function_privilege('authenticated','pos_internal.showroom_bind_pos_checkout(uuid,text,uuid,uuid)','execute')
  or has_function_privilege('authenticated','pos_internal.showroom_settle_pos_cash(uuid,text,uuid,integer,jsonb,jsonb,integer)','execute')
  or has_function_privilege('authenticated','pos_internal.showroom_settle_pos_venmo(uuid,text,text,boolean,boolean)','execute')
+ or has_function_privilege('authenticated','pos_internal.showroom_stage_pos_order(uuid,text,uuid,uuid,uuid,jsonb)','execute')
+ or has_table_privilege('authenticated','pos_internal.showroom_paid_order_outbox','select')
  or has_table_privilege('authenticated','pos_internal.showroom_pos_payment_bindings','insert')
  then raise exception 'Unexpected payment adapter grants'; end if;
 end $test$;
