@@ -246,6 +246,7 @@
   try{view?.dispose?.()}catch{}
   const panel=employeeHome?.querySelector('#employee-home-showroom');
   if(panel){panel.hidden=true;panel.querySelector('#employee-home-showroom-host').replaceChildren()}
+  if(view&&employeeHome){employeeHome.querySelector('#employee-home-menu').hidden=false;employeeHome.querySelector('#employee-home-settings-panel').hidden=true;}
  }
  async function openShowroom(kind){
   const home=employeeHome;
@@ -259,7 +260,7 @@
   home.querySelector('#employee-home-menu').hidden=true;panel.hidden=false;
   showroomView={kind,dispose:()=>{}};
   const authorized=()=>epoch===showroomEpoch&&!!showroomView&&!home.hidden&&document.body.dataset.employeeHome==='true'&&canUseRegister()&&!transition;
-  const exit=()=>{closeShowroom();if(canUseRegister())showEmployeeHome()};
+  const exit=()=>{if(epoch!==showroomEpoch)return;closeShowroom();if(canUseRegister())showEmployeeHome()};
   try{
    if(isEstimate){
     const {mountEstimateEditor}=await loadEstimateEditor();
@@ -625,6 +626,7 @@
     const verified=await bridge.unlockIdle(badge);
     returnBadge.value='';
     resetOverlay();
+    if(state()?.phase==='cashier'&&document.body.dataset.employeeHome==='true')showEmployeeHome();
     api.refreshExternalApprovalUI?.();
     message('Hello, '+verified.firstName+'! Continue your current order.');
    }else if(state()?.phase==='home'&&bridge?.state?.().locked){
