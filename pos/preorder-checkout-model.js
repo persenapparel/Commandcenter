@@ -34,21 +34,21 @@
    return q?.kind==='christmas_preorder_quote'&&q.request_id===request.request_id&&q.authorized===true&&q.incoming_verified===true&&q.payment_enabled===true&&q.payment_policy==='full_upfront'&&q.amount_due_cents===p.total_cents&&typeof q.quote_id==='string'&&!!q.quote_id&&Date.parse(q.expires_at)>now&&q.fulfillment===p.fulfillment&&q.subtotal_cents===p.subtotal_cents&&q.shipping_cents===p.shipping_cents&&q.total_cents===p.total_cents&&q.tax_cents===0&&Array.isArray(q.items)&&q.items.length===p.items.length&&JSON.stringify(linesOf(q.items))===JSON.stringify(p.items)&&q.items.every(x=>typeof x.variant_id==='string'&&!!x.variant_id&&x.unit_cents===PRICE&&x.incoming_verified===true)&&Array.isArray(q.methods)&&q.methods.length>0&&q.methods.every(x=>['cash','venmo'].includes(x));
   }catch{return false}
  }
- function createController({isAuthorized,adapter,newId,now=Date.now}){
+ function createController({isAuthorized,adapter,newId,now=Date.now,inquiryOnly=false}){
   if(typeof isAuthorized!=='function'||typeof newId!=='function')throw Error('Employee session adapter required.');
   let pending=false,request=null,quote=null,state='draft',recovery=null;
   const guard=()=>{if(isAuthorized()!==true)throw Error('Employee badge required.')};
   function prepare(lines,fulfillment,customer,ack){
    guard();if(pending||['uncertain','handed_off','inquiry_saved'].includes(state))throw Error('Resolve previous request first.');
    if(ack!==true)throw Error('Confirm delayed fulfillment.');
-   const p=preview(lines,fulfillment),id=newId();if(typeof id!=='string'||!id||id.length>100)throw Error('Secure request identity unavailable.');request={request_id:id,items:p.items,fulfillment,customer:customerOf(customer,fulfillment),delayed_fulfillment_ack:true,payment_policy:'full_upfront'};quote=null;state='draft';return p;
+   const p=preview(lines,fulfillment),id=newId();if(typeof id!=='string'||!id||id.length>100)throw Error('Secure request identity unavailable.');request={request_id:id,items:p.items,fulfillment,customer:customerOf(customer,inquiryOnly?'pickup':fulfillment),delayed_fulfillment_ack:true,payment_policy:'full_upfront'};quote=null;state='draft';return p;
   }
   function invalidate(){if(pending||['uncertain','handed_off','inquiry_saved'].includes(state))return false;request=null;quote=null;state='draft';return true}
   function clear(){request=null;quote=null;/* Mutation recovery remains in memory until its promise settles. */}
   async function checkQuote(){
    guard();if(!request||pending||['uncertain','handed_off','inquiry_saved'].includes(state))throw Error('Checkout is not ready.');
    pending=true;quote=null;try{
-    if(typeof adapter?.quote!=='function')return false;
+    if(inquiryOnly||typeof adapter?.quote!=='function')return false;
     const q=await adapter.quote(copy(request));guard();
     if(!request||!paymentGate(q,request,now()))return false;
     quote=copy(q);state='quoted';return true;
@@ -57,7 +57,7 @@
   async function submit(kind){
    guard();if(!request||pending||['uncertain','handed_off','inquiry_saved'].includes(state))throw Error('Checkout is not ready; resolve prior requests.');
    const paid=kind==='handoff';if(!paid&&kind!=='inquiry')throw Error('Unknown action.');
-   if(paid&&(!paymentGate(quote,request,now())||typeof adapter?.handoff!=='function'))throw Error('Paid preorders are unavailable.');
+   if(paid&&(inquiryOnly||!paymentGate(quote,request,now())||typeof adapter?.handoff!=='function'))throw Error('Paid preorders are unavailable.');
    if(!paid&&typeof adapter?.inquiry!=='function')throw Error('Inquiry saving is not connected.');
    pending=true;const id=request.request_id;recovery=Object.freeze({request_id:id,operation:kind});
    try{
@@ -73,7 +73,7 @@
    }catch{state='uncertain';request=null;quote=null;throw Error('Result unverified. Owner must recover the request before another submission.')}
    finally{pending=false}
   }
-  return Object.freeze({prepare,invalidate,clear,checkQuote,submit,recovery:()=>recovery,status:()=>({state,pending,canPay:!pending&&isAuthorized()===true&&typeof adapter?.handoff==='function'&&!!request&&paymentGate(quote,request,now()),canInquire:!pending&&isAuthorized()===true&&typeof adapter?.inquiry==='function'&&!!request&&!['uncertain','handed_off','inquiry_saved'].includes(state)})});
+  return Object.freeze({prepare,invalidate,clear,checkQuote,submit,recovery:()=>recovery,status:()=>({state,pending,canPay:!inquiryOnly&&!pending&&isAuthorized()===true&&typeof adapter?.handoff==='function'&&!!request&&paymentGate(quote,request,now()),canInquire:!pending&&isAuthorized()===true&&typeof adapter?.inquiry==='function'&&!!request&&!['uncertain','handed_off','inquiry_saved'].includes(state)})});
  }
  function publicSummary(lines,fulfillment){const p=preview(lines,fulfillment);return {...p,items:p.items.map(x=>({...x,unit_cents:PRICE,line_cents:x.qty*PRICE})),title:'Christmas preorder',payment_policy:'full_upfront',amount_due_cents:p.total_cents,payment_status:'not_paid',fulfillment_status:'awaiting_stock',notice:'Delayed fulfillment. No delivery date is guaranteed.'}}
  return Object.freeze({PRICE,SHIPPING,FREE_AT,families:Object.freeze(families),colors:Object.freeze(colors),sizes:Object.freeze(sizes),preview,customerOf,paymentGate,createController,publicSummary});
