@@ -1,13 +1,16 @@
 // Standalone estimate editor. The register owner must mount it only inside its authenticated cashier view.
 import {normalizeEstimate,parseMoney} from './showroom-estimate-model.mjs';
-export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecovery,acknowledgeEstimate,onClose=()=>{},allowDraftInvoice=false}){
+export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecovery,acknowledgeEstimate,onClose=()=>{},allowDraftInvoice=false,documentKind='Estimate'}){
  if(!(host instanceof HTMLElement)||typeof canUseRegister!=='function'||typeof saveEstimate!=='function'||typeof loadRecovery!=='function'||typeof acknowledgeEstimate!=='function'||!canUseRegister())throw Error('Unlocked employee register required');
+ const invoiceOnly=documentKind==='Invoice';
+ if(!['Estimate','Invoice'].includes(documentKind)||(invoiceOnly&&!allowDraftInvoice))throw Error('Document view unavailable');
  const root=document.createElement('section');root.className='showroom-estimate';host.replaceChildren(root);
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node};
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.addEventListener('click',fn);return b};
  const field=(parent,label,type='text',value='',max=300)=>{const l=el('label',label),i=el('input');i.type=type;i.value=value;i.maxLength=max;if(type==='text'&&label.includes('$'))i.inputMode='decimal';l.append(i);parent.append(l);return i};
  let closed=false,busy=false,pending=null,saved=null,attempted=false,recoveryReady=false,recovery=null;
- const head=el('div');head.className='estimate-head';const heading=el('h2','Custom estimate'),kindLabel=el('strong','ESTIMATE — NOT PAID');head.append(heading,kindLabel);root.append(head);
+ const head=el('div');head.className='estimate-head';const heading=el('h2',invoiceOnly?'Invoice management · create draft':'Custom estimate'),kindLabel=el('strong',invoiceOnly?'DRAFT INVOICE — NOT PAID':'ESTIMATE — NOT PAID');head.append(heading,kindLabel);root.append(head);
+ if(invoiceOnly)root.append(el('p','Create an unsigned invoice draft. Existing invoice lookup, conversion, signatures, sending and payments must be handled in Command Center until verified register management is available.'));
  const form=el('form');form.addEventListener('submit',e=>e.preventDefault());root.append(form);
  const contact=el('div');contact.className='estimate-grid';form.append(contact);
  const name=field(contact,'Customer name','text','',150),phone=field(contact,'Phone','tel','',40),email=field(contact,'Email','email','',250);
@@ -21,7 +24,7 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecove
   row.append(button('Remove item',()=>{if(!allowed()||busy||pending||saved||items.length<=1)return;items=items.filter(x=>x!==i);row.remove();preview()}));items.push(i);rows.append(row);preview()}
  const addButton=button('+ Add item / size',add);form.append(addButton);
  const shipping=field(form,'Shipping ($)','text','0.00');form.append(total,status);
- const approval=el('fieldset');approval.className='estimate-grid';approval.hidden=true;approval.append(el('legend','Owner approval for this exact estimate'));
+ const approval=el('fieldset');approval.className='estimate-grid';approval.hidden=true;approval.append(el('legend','Owner approval for this exact document'));
  const badge=field(approval,'Owner badge','password','',256),pin=field(approval,'Owner PIN','password','',128);
  badge.autocomplete='off';pin.autocomplete='off';pin.inputMode='numeric';
  approval.append(el('p','Owner: review the customer, every item, shipping and total before approving. Approval is not reused for another estimate.'));
@@ -29,19 +32,20 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecove
  const actions=el('div');actions.className='estimate-actions';root.append(actions);
  const saveButton=button('Review estimate',()=>review(false,false)),printButton=button('Review estimate & print',()=>review(true,false)),emailButton=button('Review estimate & email',()=>review(false,true)),bothButton=button('Review, print & email',()=>review(true,true));
  const invoiceButton=button('Review draft invoice',()=>review(false,false,'Invoice'));invoiceButton.hidden=!allowDraftInvoice;
+ if(invoiceOnly)for(const b of [saveButton,printButton,emailButton,bothButton])b.hidden=true;
  const reviewButtons=[saveButton,printButton,emailButton,bothButton,invoiceButton];
  const disableReview=on=>reviewButtons.forEach(b=>b.disabled=on);
- const editButton=button('Edit before approval',()=>{if(!allowed()||busy||attempted||saved)return;badge.value='';pin.value='';pending=null;heading.textContent='Custom estimate';kindLabel.textContent='ESTIMATE — NOT PAID';approval.hidden=confirmButton.hidden=editButton.hidden=true;disableReview(false);freeze(false);status.textContent='';preview()});
+ const editButton=button('Edit before approval',()=>{if(!allowed()||busy||attempted||saved)return;badge.value='';pin.value='';pending=null;heading.textContent=invoiceOnly?'Invoice management · create draft':'Custom estimate';kindLabel.textContent=invoiceOnly?'DRAFT INVOICE — NOT PAID':'ESTIMATE — NOT PAID';approval.hidden=confirmButton.hidden=editButton.hidden=true;disableReview(false);freeze(false);status.textContent='';preview()});
  const confirmButton=button('Owner: approve & save',()=>void submit());confirmButton.hidden=editButton.hidden=true;
  const close=button('Close',()=>{if(busy)return;if((attempted&&!saved)||recovery||saved){status.textContent='Resolve or acknowledge this estimate before closing. Locking the register remains available.';return}destroy();onClose()});
- const acknowledgeButton=button('Acknowledge saved estimate',()=>void acknowledge());acknowledgeButton.hidden=true;
+ const acknowledgeButton=button('Acknowledge saved document',()=>void acknowledge());acknowledgeButton.hidden=true;
  const recoveryButton=button('Check recovery status',()=>void checkRecovery());recoveryButton.hidden=true;
  actions.append(...reviewButtons,editButton,confirmButton,acknowledgeButton,recoveryButton,close);
  function freeze(on){for(const control of form.querySelectorAll('input,button'))control.disabled=on;}
  function review(print,email,kind='Estimate'){
   if(!allowed()||!recoveryReady||recovery||busy||pending||saved)return;
   try{
-   if(kind==='Invoice'&&!allowDraftInvoice)return;
+   if((kind==='Invoice'&&!allowDraftInvoice)||(invoiceOnly&&kind!=='Invoice'))return;
    pending={request_id:crypto.randomUUID(),estimate:read(),print,email,...(kind==='Invoice'?{document_kind:kind}:{})};
    heading.textContent=kind==='Invoice'?'Draft invoice':'Custom estimate';kindLabel.textContent=kind==='Invoice'?'DRAFT INVOICE — NOT PAID':'ESTIMATE — NOT PAID';
    freeze(true);disableReview(true);

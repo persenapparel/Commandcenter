@@ -909,3 +909,11 @@ body[data-cashier-stage="handoff"] #external-approval-panel{display:none!importa
  #employee-home .employee-home-actions,#employee-home .employee-home-settings-actions{grid-template-columns:1fr}
  :root[data-pos-season="christmas"] #employee-home .employee-home-brand{grid-template-columns:52px minmax(0,1fr)}
 }
+
+/* Cashier-only showroom container. Keep forms within iPad viewport and make the lock accessible. */
+#employee-home-showroom-host{min-width:0;width:100%;max-width:100%;overflow-wrap:anywhere}
+#employee-home-showroom-toolbar{display:flex;justify-content:flex-end;gap:12px;margin:0 0 12px}
+#employee-home-showroom-toolbar button{min-height:44px}
+#employee-home-showroom-host input,#employee-home-showroom-host select,#employee-home-showroom-host button{min-height:44px;max-width:100%}
+#employee-home-showroom-host .estimate-grid{min-width:0}
+#employee-home-showroom-host .estimate-grid>*{min-width:0}

@@ -1,0 +1,19 @@
+# Cashier frontend mount handoff — December 4, 2026
+
+Review only. Branch based on combined PR #295 at ef2a30fbf5682abf29bda1409cf79fede3a04e7c (verified still current immediately before handoff). The earlier isolated mount branch was reconciled by carrying only blob-identical nonoverlapping changes onto the newer candidate and adapting its latest QA navigation/recovery code. No parent/sibling writes, merge, deployment, production data or physical stock changes.
+
+## Implemented
+- Actual register.html loads the existing canonical cashier navigation and estimate stylesheet. Existing cashier build allowlist already includes both. Employee Home mounts one canonical private navigation instance, stable closures for existing authenticated bridge save/status/acknowledge, and a boolean cart-clear guard. No shift proof or contact data introduced to global state, URLs, storage or guest. Dedicated estimate, invoice and preorder tiles stay disabled by frozen release defaults; no production or URL feature override.
+- Invoice-specific view reuses owner-approved existing editor; exact Invoice request/response type enforced and print/email disallowed for unsigned draft. Estimate path retains existing behavior. Acknowledgment stays bound to the original request and returned number. Existing invoice listing/editing, conversion, signatures, sending and payment are not exposed by verified register endpoints; view explicitly directs staff to Command Center. No invented endpoint or browser-side payment.
+- Preorder tile uses existing checkout view mount contract, with null adapter (price preview only if separately reviewed/enabled). No inquiry or paid handoff enabled; never forwards arbitrary payment adapter.
+- Synchronously destroys private showroom view on idle/manual lock, customer handoff, next-sale lock and leaving Employee Home. Local active/recovery latch blocks competing retail entry/handoff and other home actions; lock remains available. Existing original badge reauthentication and 30-second boundary retained. This is not a server-wide or cross-restart recovery guarantee.
+- Scoped iPad layout with minimum 44px controls, constrained width, visible lock toolbar; actual physical iPad/browser test still required.
+
+## Verification
+Executed exact reconciled committed source in isolated JavaScript with mocked DOM/transport and Node assert/test equivalents: 36/36 targeted cases, 355 assertions, across combined employee home, canonical navigation lifecycle, estimate navigation recovery, final security, and idle-lock/mount regression tests. Syntax parsed register.js, swivel-mode.js and canonical navigation. Native Node, real Safari/iPad, hosted guest isolation, database/Edge, actual print/email and full build not run here. Earlier isolated branch is superseded; do not cherry-pick both.
+
+## Reconciled commits
+f62d36d (tablet CSS), d127c80 (cashier HTML assets), e687ebd (cart/retail guard), c76e22a (invoice editor), bd724fa (mount/lifecycle), ef8642f (employee home tests), dcd14e3 (idle/mount tests), 9397506 (latest canonical invoice mode), 97aaddb (lifecycle regression).
+
+## Blocking gates / owner handoff
+Keep all expanded feature gates OFF. Verify native CI and real iPad guest/cashier pairing. Backend needs durable register-wide recovery enforcement and confirmed estimate transport, authenticated invoice list/conversion/management routes, and dedicated preorder guest/payment/shared reservation and receipt wiring. No invoice signature bypass, unverified payments, or shadow stock. A UI latch is not authorization. Existing retail remains on its original paths; no real sales performed in testing. Integrator should review only this reconciled branch against #295, run native tests and verify server gates before enabling any feature. No independent deployment or merge.
