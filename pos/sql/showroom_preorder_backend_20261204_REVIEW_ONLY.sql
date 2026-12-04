@@ -44,6 +44,7 @@ create table pos_internal.showroom_incoming_reservations (
  channel text not null check(channel in ('online','pos')),
  request_id uuid not null,
  qty integer not null check(qty between 1 and 88),
+ released_at timestamptz,
  created_at timestamptz not null default now(),
  unique(channel,request_id,allocation_id)
 );
@@ -67,6 +68,7 @@ begin
  select * into v_existing from pos_internal.showroom_incoming_reservations
  where allocation_id=p_allocation and channel=p_channel and request_id=p_request;
  if found then
+  if v_existing.released_at is not null then raise exception 'Reservation already released'; end if;
   if v_existing.qty<>p_qty then raise exception 'Reservation request conflict'; end if;
   return v_existing.id;
  end if;
