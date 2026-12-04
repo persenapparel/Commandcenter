@@ -11,7 +11,7 @@ async function suite(B,I,M){
  const line={family:'hoodie',color:'red',size:'M',qty:2},customer={name:'Fixture',email:'fixture@example.invalid',phone:''};
  const req={request_id:requestId,items:[line],customer,fulfillment:'shipping',payment_policy:'full_upfront',delayed_fulfillment_ack:true};
  const response={inquiry_id:inquiryId,status:'nonbinding_inquiry',paid:false,reserved:false,subtotal_cents:9000,shipping_cents:895,estimated_total_cents:9895};
- function fixture(){
+ function fixture(showroomMockEnabled=true){
   const calls=[],vis=[];let resolveInquiry,resolveEstimate,deferInquiry=false,deferEstimate=false;
   const client={rpc:async(name,args)=>{
    calls.push([name,args]);switch(name){
@@ -30,11 +30,12 @@ async function suite(B,I,M){
     default:throw Error('Unexpected RPC '+name);
    }
   },invokeEstimate:args=>{calls.push(['estimate',args]);return deferEstimate?new Promise(resolve=>{resolveEstimate=resolve}):Promise.resolve({data:{document_type:'Estimate',invoice_number:'FIXTURE',total_cents:100}})}};
-  const bridge=B.createStagingHandoffBridge({client,getRegisterId:()=>register,getStaffCheckoutRequest:()=>({registerId:register,items:[{stock_id:id(8),qty:1,unit_cents:1000}],eventId:event}),lockAndVerifyCashier:async()=>{vis.push('lock');return true},openGuest:async p=>{vis.push('guest');eq(p.checkoutId,checkout);eq(p.capability,cap);eq(Object.hasOwn(p,'shiftSecret'),false)},restoreCashier:async()=>{vis.push('resume')},unlockRegisterForNextSale:async()=>true,finishAuthoritativeSale:async()=>{vis.push('finish')},clearGuest:async()=>{vis.push('clear')},showHome:async()=>{vis.push('home')}});
+  const bridge=B.createStagingHandoffBridge({client,showroomMockEnabled,getRegisterId:()=>register,getStaffCheckoutRequest:()=>({registerId:register,items:[{stock_id:id(8),qty:1,unit_cents:1000}],eventId:event}),lockAndVerifyCashier:async()=>{vis.push('lock');return true},openGuest:async p=>{vis.push('guest');eq(p.checkoutId,checkout);eq(p.capability,cap);eq(Object.hasOwn(p,'shiftSecret'),false)},restoreCashier:async()=>{vis.push('resume')},unlockRegisterForNextSale:async()=>true,finishAuthoritativeSale:async()=>{vis.push('finish')},clearGuest:async()=>{vis.push('clear')},showHome:async()=>{vis.push('home')}});
   return {bridge,calls,vis,start:()=>bridge.startShift({badge:'correct-badge',pin:'123456'}),holdInquiry(){deferInquiry=true},releaseInquiry(){resolveInquiry({data:response})},holdEstimate(){deferEstimate=true},releaseEstimate(){resolveEstimate({data:{document_type:'Estimate'}})}};
  }
  eq(I.statusAllowed(status),true);for(const patch of [{paid_enabled:true},{inquiry_enabled:false},{unit_cents:4000},{free_shipping_at_cents:8500}])eq(I.statusAllowed({...status,...patch}),false);
  const args=I.requestArgs({...req,customer:{...customer,shipping:{address1:'fixture address'}}});eq(Object.keys(args).sort().join(','),'p_email,p_fulfillment,p_items,p_name,p_phone,p_request_id');eq(I.resultOf(response,req).payment_status,'not_paid');throws(()=>I.resultOf({...response,paid:true},req));throws(()=>I.resultOf({...response,estimated_total_cents:9000},req));throws(()=>I.requestArgs({...req,items:[{...line,qty:39}]}));
+ let disabled=fixture(false);await disabled.start();await rejects(()=>disabled.bridge.submitPreorderInquiry(args,event));eq(disabled.calls.some(x=>x[0]==='pos_showroom_submit_inquiry'),false);eq(disabled.bridge.showroomBusy(),false);
  let h=fixture(),b=h.bridge;await rejects(()=>b.preorderStatus(event));await rejects(()=>b.submitPreorderInquiry(args,event));eq(h.calls.length,0);await h.start();eq(JSON.stringify(b.state()).includes(secret),false);
  const isAuthorized=()=>!b.state().locked&&b.state().checkout.phase==='cashier';
  const adapter=I.adapter({status:()=>b.preorderStatus(event),submit:a=>b.submitPreorderInquiry({...a,p_shift_secret:'forged'},event),isAuthorized});
