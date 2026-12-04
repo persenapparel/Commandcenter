@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 node pos/tests/showroom-preorder-backend-static.test.cjs
 node pos/tests/showroom-preorder-batch-static.test.cjs
+node pos/tests/showroom-preorder-pos-payment-static.test.cjs
 command -v docker >/dev/null || { echo "Docker unavailable; SQL tests not run" >&2; exit 1; }
 # Do not accept an external database URL, remote Docker context or image override.
 [[ "$(docker context show)" == "default" && -z "${DOCKER_HOST:-}" && -z "${DOCKER_CONTEXT:-}" ]] || {
@@ -37,7 +38,9 @@ for f in pos/sql/staging_staff_shift_auth_draft.sql pos/sql/staging_checkout_han
  pos/sql/staging_owner_badge_enrollment_draft.sql pos/tests/staging-owner-self-enrollment-sql-test.sql \
  pos/tests/staging-staff-authorized-begin-sql-test.sql pos/tests/staging-register-scoped-resume-sql-test.sql \
  pos/sql/showroom_preorder_backend_20261204_REVIEW_ONLY.sql pos/tests/showroom-preorder-backend-sql-test.sql \
- pos/sql/showroom_preorder_batch_20261204_REVIEW_ONLY.sql pos/tests/showroom-preorder-batch-sql-test.sql; do psql_local -f "$f"; done
+ pos/sql/showroom_preorder_batch_20261204_REVIEW_ONLY.sql pos/tests/showroom-preorder-batch-sql-test.sql \
+ pos/sql/staging_owner_verified_external_payments_20261118.sql \
+ pos/sql/showroom_preorder_pos_payment_20261204_REVIEW_ONLY.sql pos/tests/showroom-preorder-pos-payment-sql-test.sql; do psql_local -f "$f"; done
 # Two independent sessions race for the one remaining FAKE incoming unit.
 # All data stays inside the throwaway container; no stock_items mutation.
 psql_local -c "insert into pos_internal.showroom_incoming_allocations(canonical_variant_id,family,color,size,verified_quantity,verified_by,verified_at,evidence_ref) values('eeeeeeee-1111-4111-8111-eeeeeeeeeeee','hoodie','RACE TEST','RACE TEST',1,'11111111-1111-4111-8111-111111111111',now(),'CI ONLY')"
