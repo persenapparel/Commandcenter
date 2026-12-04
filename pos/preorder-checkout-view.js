@@ -9,7 +9,7 @@
   if(host.childElementCount)throw Error('Checkout host must be empty.');
   if((typeof adapter?.inquiry==='function'||typeof adapter?.handoff==='function')&&typeof onRecoveryRequired!=='function')throw Error('Owner recovery handler is required for submitting requests.');
   const previewOnly=typeof adapter?.inquiry!=='function'&&typeof adapter?.handoff!=='function';
-  const inquiryOnly=previewOnly||adapter?.inquiryOnly===true;
+  const inquiryOnly=typeof adapter?.handoff!=='function'||adapter?.inquiryOnly===true;
   const ctrl=M.createController({isAuthorized,adapter,newId:()=>root.crypto.randomUUID(),inquiryOnly});
   let lines=[],destroyed=false,working=false,terminal=false,uncertain=false,recoveryReported=false;
   const section=document.createElement('section');section.className='preorder-checkout';host.append(section);
