@@ -6,6 +6,7 @@ node pos/tests/showroom-preorder-backend-static.test.cjs
 node pos/tests/showroom-inquiry-recovery-static.test.cjs
 node pos/tests/showroom-preorder-batch-static.test.cjs
 node pos/tests/showroom-preorder-pos-payment-static.test.cjs
+node pos/tests/showroom-paid-integration-static.test.cjs
 command -v docker >/dev/null || { echo "Docker unavailable; SQL tests not run" >&2; exit 1; }
 # Do not accept an external database URL, remote Docker context or image override.
 [[ "$(docker context show)" == "default" && -z "${DOCKER_HOST:-}" && -z "${DOCKER_CONTEXT:-}" ]] || {
