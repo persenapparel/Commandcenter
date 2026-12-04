@@ -56,7 +56,7 @@ function createStagingHandoffBridge({
    adjustmentCall=(args)=>call('pos_manual_adjustment',{...args,p_shift:auth.shift_id,p_secret:auth.shift_secret,p_register:registerId});
    // Estimate transport alone receives the original shift proof, never the DOM or guest.
    if(typeof client.invokeEstimate==='function')estimateCall=(request)=>client.invokeEstimate({
-    request_id:request.request_id,estimate:request.estimate,print:request.print,
+    action:request.action,request_id:request.request_id,invoice_number:request.invoice_number,estimate:request.estimate,print:request.print,email:request.email,
     owner_badge:request.owner_badge,owner_pin:request.owner_pin,
     shift_id:auth.shift_id,shift_secret:auth.shift_secret,register_id:registerId
    });
@@ -226,7 +226,7 @@ function createStagingHandoffBridge({
   const current=coordinator.state();
   if(!estimateCall||locked||preparing||estimatePending||current.phase!=='cashier'||current.pending)
    throw Error('Unlock the employee estimate register first.');
-  if(!request||!UUID.test(request.request_id||'')||typeof request.print!=='boolean'||!request.estimate||
+  if(!request||!UUID.test(request.request_id||'')||typeof request.print!=='boolean'||(request.email!==undefined&&typeof request.email!=='boolean')||!request.estimate||
      typeof request.owner_badge!=='string'||request.owner_badge.trim().length<8||request.owner_badge.length>256||
      typeof request.owner_pin!=='string'||request.owner_pin.length<6||request.owner_pin.length>128)
    throw Error('Invalid estimate request');
@@ -241,11 +241,37 @@ function createStagingHandoffBridge({
     throw Error('Estimate save not confirmed');
    assertReady();
    if(locked||epoch!==estimateEpoch||coordinator.state().phase!=='cashier')throw Error('Register locked during estimate; reconcile the original request');
-   estimateRecoveryId=null;
+   // Confirmation must be explicitly acknowledged after the operator sees it.
    return result.data;
   }finally{estimatePending=false}
  }
- return Object.freeze({saveEstimate,manualAdjustment,startShift,handToCustomer,confirmCustomerCompleted,
+ async function estimateRecoveryStatus(){
+  assertReady();const current=coordinator.state(),epoch=estimateEpoch;
+  if(!estimateCall||locked||preparing||estimatePending||current.pending||current.phase!=='cashier')throw Error('Unlock employee estimate register first');
+  const result=await estimateCall({action:'status'});
+  assertReady();if(locked||epoch!==estimateEpoch||coordinator.state().phase!=='cashier')throw Error('Register locked during estimate recovery');
+  const data=result?.data;
+  if(result?.error||!data||!['clear','owner_required','uncertain','confirmed'].includes(data.state))throw Error('Estimate recovery unavailable');
+  if(data.state==='owner_required'){estimateRecoveryId=estimateRecoveryId||'owner_required';return {state:'owner_required'}}
+  if(data.state==='clear')return estimateRecoveryId?{state:'uncertain',request_id:estimateRecoveryId}:{state:'clear'};
+  if(!UUID.test(data.request_id||'')||!/^EST-POS-[A-F0-9]{48}$/.test(data.invoice_number||''))throw Error('Estimate recovery unavailable');
+  if(estimateRecoveryId&&estimateRecoveryId!=='owner_required'&&estimateRecoveryId!==data.request_id)throw Error('Estimate recovery identity changed');
+  estimateRecoveryId=data.request_id;
+  return {state:data.state,request_id:data.request_id,invoice_number:data.invoice_number,same_shift:data.same_shift===true};
+ }
+ async function acknowledgeEstimate(request){
+  assertReady();const current=coordinator.state(),epoch=estimateEpoch;
+  if(!estimateCall||locked||preparing||estimatePending||current.pending||current.phase!=='cashier'||!request||!UUID.test(request.request_id||'')||!/^EST-POS-[A-F0-9]{48}$/.test(request.invoice_number||'')||estimateRecoveryId!==request.request_id)
+   throw Error('Estimate acknowledgement unavailable');
+  estimatePending=true;
+  try{
+   const result=await estimateCall({action:'acknowledge',request_id:request.request_id,invoice_number:request.invoice_number});
+   assertReady();
+   if(result?.error||result?.data?.acknowledged!==true||locked||epoch!==estimateEpoch||coordinator.state().phase!=='cashier')throw Error('Estimate acknowledgement not confirmed');
+   estimateRecoveryId=null;return true;
+  }finally{estimatePending=false}
+ }
+ return Object.freeze({saveEstimate,estimateRecoveryStatus,acknowledgeEstimate,manualAdjustment,startShift,handToCustomer,confirmCustomerCompleted,
   requireBadge,resumeWithBadge,recordCash,finishSale,unlockNextSale,lockForIdle,unlockIdle,state});
 }
 module.exports={createStagingHandoffBridge};
