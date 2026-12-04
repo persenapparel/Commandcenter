@@ -23,6 +23,11 @@ async function suite(model,source){
  let reports=[],resolve;h=fixture({inquiryOnly:true,inquiry:()=>new Promise(r=>{resolve=r})},id=>reports.push(id));
  h.form.elements.name.value='Fixture';h.form.elements.email.value='test@example.invalid';h.form.elements.ack.checked=true;
  await h.click('add');await h.click('review');eq(h.node('[data-action="inquiry"]').disabled,false);h.click('inquiry');eq(typeof resolve,'function');h.lock();h.view.dispose();eq(reports.length,1);eq(reports[0].request_id,req);eq(Object.keys(reports[0]).sort().join(','),'operation,request_id');eq(h.form.elements.name.value,'');resolve({kind:'christmas_preorder_inquiry',request_id:req,saved:true,inquiry_id:req,payment_status:'not_paid',fulfillment_status:'not_reserved'});for(let i=0;i<20;i++)await Promise.resolve();eq(reports.length,1);eq(h.removed(),true);
+ // The sibling navigation can omit inquiryOnly; without a handoff the view
+ // still must not collect a shipping address or claim payment is due.
+ let delivered=[];h=fixture({inquiry:async()=>({kind:'christmas_preorder_inquiry',request_id:req,saved:true,inquiry_id:req,payment_status:'not_paid',fulfillment_status:'not_reserved',requires_acknowledgment:true})},id=>delivered.push(id));
+ h.form.elements.name.value='Fixture';h.form.elements.email.value='fixture@example.invalid';h.form.elements.ack.checked=true;
+ await h.click('add');eq(h.node('[data-address]').hidden,true);eq(h.node('[data-total]').textContent,'Estimated total $53.95');await h.click('review');h.click('inquiry');for(let i=0;i<20;i++)await Promise.resolve();eq(delivered.length,1);eq(delivered[0].request_id,req);eq(h.node('[data-status]').textContent.includes('Acknowledge'),true);h.view.dispose();eq(delivered.length,1);
  return n;
 }
 suite(M,fs.readFileSync(path.join(__dirname,'preorder-checkout-view.js'),'utf8')).then(n=>console.log(n+' preview/recovery assertions passed')).catch(e=>{console.error(e);process.exitCode=1});
