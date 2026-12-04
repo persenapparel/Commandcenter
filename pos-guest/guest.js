@@ -36,7 +36,8 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
   if (here.protocol !== 'https:' || cashier.protocol !== 'https:' || here.origin === cashier.origin)
     throw Error('Isolated HTTPS customer origin required');
 
-  const steps = ['review', 'phone', 'email', 'payment', 'confirm'];
+  let steps = ['review', 'phone', 'email', 'payment', 'confirm'];
+  let preorder = null;
   const paymentNames = Object.freeze({cash:'Cash', venmo:'Venmo', applecash:'Apple Cash'});
   const answers = {phone:'', email:'', payment:'', marketing:false};
   let phase = 'loading', snapshot = null, stepIndex = 0, busy = false;
@@ -182,6 +183,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
     }
     progress(panel);
     const name = steps[stepIndex];
+    if (preorder) line(panel, 'p', 'CHRISTMAS PREORDER · Full payment upfront; no deposits. Delayed fulfillment; no delivery date guaranteed.', 'guest-notice');
     if (stepIndex > 0) {
       const totalBar = line(panel, 'div', undefined, 'guest-total-strip');
       line(totalBar, 'span', 'Your total');
@@ -191,6 +193,11 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       line(panel, 'div', '01 · YOUR ORDER', 'guest-section-tag');
       line(panel, 'h1', 'Here is your total.');
       line(panel, 'p', 'Review your items before continuing.', 'guest-muted');
+      if (preorder) {
+        line(panel, 'p', 'Subtotal ' + preorder.subtotal + ' · Shipping ' + preorder.shipping, 'guest-muted');
+        line(panel, 'p', preorder.fulfillment === 'pickup' ? 'Free local pickup' : 'Shipping to your supplied address', 'guest-muted');
+        line(panel, 'p', 'Payment: not paid · Full amount due: ' + preorder.amountDue + ' · Incoming stock reserved; fulfillment delayed.', 'guest-muted');
+      }
       line(panel, 'div', snapshot.total, 'guest-grand-total');
       const items = line(panel, 'ul', undefined, 'guest-items');
       snapshot.items.forEach(item => {
@@ -265,7 +272,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
         ['venmo', 'V', 'Venmo', 'Your cashier will confirm the transfer'],
         ['applecash', '●', 'Apple Cash', 'Your cashier will confirm the transfer']
       ];
-      choices.forEach(choice => {
+      choices.filter(choice => !preorder || preorder.methods.includes(choice[0])).forEach(choice => {
         const label = line(options, 'label', undefined, 'guest-payment-option');
         const input = el('input');
         input.type = 'radio';
@@ -287,8 +294,8 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       });
       line(panel, 'p', 'Selecting a method does not send money or charge your account.', 'guest-notice');
       navigation(panel, 'Next →', () => {
-        if (!answers.payment) return 'Please select Cash, Venmo, or Apple Cash.';
-        setStep(4);
+        if (!answers.payment || (preorder && !preorder.methods.includes(answers.payment))) return preorder ? 'Choose an available payment method.' : 'Please select Cash, Venmo, or Apple Cash.';
+        setStep(steps.length - 1);
         return '';
       }, false);
     } else if (name === 'confirm') {
@@ -301,7 +308,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       // No typed-signature substitute: the current staging backend does not
       // support storing authentic finger-drawn strokes. Remove signature
       // collection until real private drawing storage is implemented.
-      line(panel, 'p', 'No signature is needed for this test. Your cashier will verify payment and finish the sale.', 'guest-notice');
+      line(panel, 'p', preorder ? 'Your cashier must independently verify payment. Your preorder is not available for immediate pickup or shipment.' : 'No signature is needed for this test. Your cashier will verify payment and finish the sale.', 'guest-notice');
       const marketingLabel = line(panel, 'label', undefined, 'guest-check-row');
       const marketing = el('input');
       marketing.type = 'checkbox';
@@ -311,6 +318,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       line(marketingLabel, 'span', 'Optional: I agree to receive Persen Apparel promotional messages.');
       const errors = navigation(panel, 'Submit & return to cashier →', () => {
         if (busy) return '';
+        if (preorder && !preorder.methods.includes(answers.payment)) return 'Payment option is unavailable. Ask your cashier.';
         answers.marketing = marketing.checked;
         busy = true;
         const submitButton = panel.querySelector ? panel.querySelector('.guest-next') : null;
@@ -325,6 +333,12 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
           paymentPreference: answers.payment==='venmo'?'venmo_info':
             answers.payment==='applecash'?'apple_cash_info':'cash'
         };
+        if (preorder) {
+          delete payload.phone; delete payload.email;
+          payload.kind = 'christmas_preorder';
+          payload.delayedFulfillmentAcknowledged = true;
+          payload.paymentPolicy = 'full_upfront';
+        }
         // Never send a client-selected tender as if it were an authorized payment.
         Promise.resolve().then(() => guestApi.submit(payload)).then(result => {
           if (!result || result.accepted !== true) throw Error('Guest submit rejected');
@@ -346,7 +360,14 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
   async function start() {
     draw();
     try {
-      const data = await guestApi.view();
+      let data = await guestApi.view();
+      if (data?.kind === 'christmas_preorder') {
+        if (!window.PersenPOSGuestPreorder) throw Error('Preorder summary unavailable');
+        preorder = window.PersenPOSGuestPreorder.snapshot(data, data.checkoutId);
+        if (!preorder.methods.length || preorder.paymentStatus !== 'not_paid') throw Error('Preorder payment unavailable');
+        steps = ['review', 'payment', 'confirm'];
+        data = {...data, items:preorder.items, total:preorder.total};
+      } else if (data?.kind && data.kind !== 'retail') throw Error('Unsupported checkout');
       if (!data || typeof data.checkoutId !== 'string' ||
           !Array.isArray(data.items) || typeof data.total !== 'string' ||
           data.items.some(item => typeof item.name !== 'string' ||
@@ -362,6 +383,8 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
   return { start };
 }
 if (typeof module !== 'undefined') module.exports = { createCustomerCheckout };
+
+
 
  return module.exports.createCustomerCheckout;
 })();

@@ -1,12 +1,12 @@
 // Standalone estimate editor. The register owner must mount it only inside its authenticated cashier view.
 import {normalizeEstimate,parseMoney} from './showroom-estimate-model.mjs';
-export function mountEstimateEditor(host,{canUseRegister,saveEstimate,onClose=()=>{}}){
- if(!(host instanceof HTMLElement)||typeof canUseRegister!=='function'||typeof saveEstimate!=='function'||!canUseRegister())throw Error('Unlocked employee register required');
+export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecovery,acknowledgeEstimate,onClose=()=>{}}){
+ if(!(host instanceof HTMLElement)||typeof canUseRegister!=='function'||typeof saveEstimate!=='function'||typeof loadRecovery!=='function'||typeof acknowledgeEstimate!=='function'||!canUseRegister())throw Error('Unlocked employee register required');
  const root=document.createElement('section');root.className='showroom-estimate';host.replaceChildren(root);
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node};
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.addEventListener('click',fn);return b};
  const field=(parent,label,type='text',value='',max=300)=>{const l=el('label',label),i=el('input');i.type=type;i.value=value;i.maxLength=max;if(type==='text'&&label.includes('$'))i.inputMode='decimal';l.append(i);parent.append(l);return i};
- let closed=false,busy=false,pending=null,saved=null,attempted=false;
+ let closed=false,busy=false,pending=null,saved=null,attempted=false,recoveryReady=false,recovery=null;
  const head=el('div');head.className='estimate-head';head.append(el('h2','Custom estimate'),el('strong','ESTIMATE — NOT PAID'));root.append(head);
  const form=el('form');form.addEventListener('submit',e=>e.preventDefault());root.append(form);
  const contact=el('div');contact.className='estimate-grid';form.append(contact);
@@ -27,20 +27,24 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,onClose=()
  approval.append(el('p','Owner: review the customer, every item, shipping and total before approving. Approval is not reused for another estimate.'));
  root.append(approval);
  const actions=el('div');actions.className='estimate-actions';root.append(actions);
- const saveButton=button('Review estimate',()=>review(false)),printButton=button('Review estimate & print',()=>review(true));
- const editButton=button('Edit before approval',()=>{if(!allowed()||busy||attempted||saved)return;badge.value='';pin.value='';pending=null;approval.hidden=confirmButton.hidden=editButton.hidden=true;saveButton.disabled=printButton.disabled=false;freeze(false);status.textContent='';preview()});
+ const saveButton=button('Review estimate',()=>review(false,false)),printButton=button('Review estimate & print',()=>review(true,false)),emailButton=button('Review estimate & email',()=>review(false,true)),bothButton=button('Review, print & email',()=>review(true,true));
+ const reviewButtons=[saveButton,printButton,emailButton,bothButton];
+ const disableReview=on=>reviewButtons.forEach(b=>b.disabled=on);
+ const editButton=button('Edit before approval',()=>{if(!allowed()||busy||attempted||saved)return;badge.value='';pin.value='';pending=null;approval.hidden=confirmButton.hidden=editButton.hidden=true;disableReview(false);freeze(false);status.textContent='';preview()});
  const confirmButton=button('Owner: approve & save',()=>void submit());confirmButton.hidden=editButton.hidden=true;
- const close=button('Close',()=>{if(busy)return;if(attempted&&!saved){status.textContent='Save outcome is uncertain. Retry this exact estimate with fresh owner approval or lock the register and request owner reconciliation. Closing cannot discard an unresolved save.';return}destroy();onClose()});
- actions.append(saveButton,printButton,editButton,confirmButton,close);
+ const close=button('Close',()=>{if(busy)return;if((attempted&&!saved)||recovery||saved){status.textContent='Resolve or acknowledge this estimate before closing. Locking the register remains available.';return}destroy();onClose()});
+ const acknowledgeButton=button('Acknowledge saved estimate',()=>void acknowledge());acknowledgeButton.hidden=true;
+ const recoveryButton=button('Check recovery status',()=>void checkRecovery());recoveryButton.hidden=true;
+ actions.append(...reviewButtons,editButton,confirmButton,acknowledgeButton,recoveryButton,close);
  function freeze(on){for(const control of form.querySelectorAll('input,button'))control.disabled=on;}
- function review(print){
-  if(!allowed()||busy||pending||saved)return;
+ function review(print,email){
+  if(!allowed()||!recoveryReady||recovery||busy||pending||saved)return;
   try{
-   pending={request_id:crypto.randomUUID(),estimate:read(),print};
-   freeze(true);saveButton.disabled=printButton.disabled=true;
+   pending={request_id:crypto.randomUUID(),estimate:read(),print,email};
+   freeze(true);disableReview(true);
    badge.value='';pin.value='';approval.hidden=confirmButton.hidden=editButton.hidden=false;
    total.textContent='Total: $'+(pending.estimate.total_cents/100).toFixed(2);
-   confirmButton.textContent=print?'Owner: approve, save & queue print':'Owner: approve & save';
+   confirmButton.textContent=print&&email?'Owner: approve, save, print & email':email?'Owner: approve, save & email':print?'Owner: approve, save & queue print':'Owner: approve & save';
    status.textContent='Details locked for owner review. Confirm customer, items, shipping and total.';
    badge.focus();
   }catch{pending=null;status.textContent='Check the customer details and item amounts.'}
@@ -55,11 +59,35 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,onClose=()
    const answer=await promise;
    if(!allowed())return;
    if(!answer||answer.document_type!=='Estimate'||typeof answer.invoice_number!=='string'||!answer.invoice_number||answer.total_cents!==pending.estimate.total_cents)throw Error('Save not confirmed');
-   saved=answer;status.textContent='Saved '+answer.invoice_number+(pending.print?(answer.print_queued?' · Print queued (not physically verified)':' · Print not queued; use Command Center / authorized retry'):'')+' · NOT PAID';
+   saved=answer;acknowledgeButton.hidden=false;status.textContent='Saved '+answer.invoice_number+(pending.print?(answer.print_queued?' · Print queued':' · Print not confirmed'):'')+(pending.email?(answer.email_submitted?' · Email submitted (delivery not verified)':' · Email not confirmed; check Command Center before resending'):'')+' · NOT PAID · Track at https://persenapparel.com/track-estimate';
   }catch{if(!closed){status.textContent=pending?'Approval or save not confirmed. Re-enter owner badge and PIN, retry the same action; do not create a second estimate.':'Check the customer details and item amounts.'}}
   finally{owner_badge=owner_pin='';busy=false;if(!closed){confirmButton.disabled=badge.disabled=pin.disabled=!!saved;close.disabled=false;}}
  }
+ async function checkRecovery(){
+  if(!allowed()||busy||pending||saved)return;
+  busy=true;recoveryReady=false;disableReview(true);freeze(true);status.textContent='Checking unresolved estimates…';recoveryButton.disabled=true;
+  try{
+   const r=await loadRecovery();if(!allowed())return;
+   if(!r||!['clear','owner_required','uncertain','confirmed'].includes(r.state))throw Error('Recovery unavailable');
+   recovery=r.state==='clear'?null:r;
+   recoveryReady=!recovery;recoveryButton.hidden=!recovery;acknowledgeButton.hidden=r.state!=='confirmed';
+   if(recovery)status.textContent=r.state==='confirmed'?'Recovered saved estimate '+r.invoice_number+' — acknowledge before continuing.':r.state==='owner_required'?'An earlier estimate requires owner reconciliation.':'Unresolved estimate '+(r.invoice_number||r.request_id||'')+' — do not create another; owner reconciliation required.';
+   else{status.textContent='';freeze(false);disableReview(false);preview();}
+  }catch{if(!closed){status.textContent='Recovery check failed. New estimates remain blocked.';recoveryButton.hidden=false;}}
+  finally{busy=false;recoveryButton.disabled=false;}
+ }
+ async function acknowledge(){
+  if(!allowed()||busy)return;
+  const r=saved?{request_id:pending.request_id,invoice_number:saved.invoice_number}:recovery;
+  if(!r||(!saved&&r.state!=='confirmed'))return;
+  busy=true;acknowledgeButton.disabled=true;
+  try{
+   if(await acknowledgeEstimate({request_id:r.request_id,invoice_number:r.invoice_number})!==true)throw Error('Not confirmed');
+   if(!allowed())return;destroy();onClose();
+  }catch{if(!closed){status.textContent='Acknowledgement not confirmed. Retry; do not create a duplicate estimate.';}}
+  finally{busy=false;acknowledgeButton.disabled=false;}
+ }
  function destroy(){if(closed)return;closed=true;clearInterval(timer);badge.value='';pin.value='';for(const control of form.querySelectorAll('input'))control.value='';root.replaceChildren();root.remove();items=[];pending=null;saved=null;}
- form.addEventListener('input',preview);const timer=setInterval(()=>{if(!canUseRegister())destroy()},100);add();
+ form.addEventListener('input',preview);const timer=setInterval(()=>{if(!canUseRegister())destroy()},100);add();void checkRecovery();
  return Object.freeze({destroy});
 }

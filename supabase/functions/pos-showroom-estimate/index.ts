@@ -3,6 +3,7 @@
 // The Command Center service credential is server-only; never expose this
 // endpoint to the guest origin or pass through arbitrary table names/payloads.
 import { normalizeEstimate, commandCenterEstimate } from "../_shared/showroom-estimate-model.mjs";
+import { estimateEmail } from "../_shared/showroom-estimate-email.mjs";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SECRET=/^[0-9a-f]{64}$/i;
 const POS="https://naaqcspvbntzdtwuchrr.supabase.co";
@@ -42,7 +43,19 @@ Deno.serve(async req=>{
  if(!/^Bearer [A-Za-z0-9._-]+$/.test(auth))return reply(401,{error:"Authentication required"});
  let body;
  try{const raw=await req.text();if(raw.length>65000)return reply(413,{error:"Request too large"});body=JSON.parse(raw)}catch{return reply(400,{error:"Invalid request"})}
- if(!body||!UUID.test(body.request_id||"")||!UUID.test(body.shift_id||"")||!UUID.test(body.register_id||"")||!SECRET.test(body.shift_secret||"")||typeof body.print!=="boolean")return reply(400,{error:"Invalid request"});
+ if(!body||!UUID.test(body.shift_id||"")||!UUID.test(body.register_id||"")||!SECRET.test(body.shift_secret||""))return reply(400,{error:"Invalid request"});
+ const proof={p_shift:body.shift_id,p_secret:body.shift_secret,p_register:body.register_id};
+ const staffRPC=(name:string,args:unknown)=>request(POS+"/rest/v1/rpc/"+name,{method:"POST",headers:apiHeaders(posKey,auth.slice(7)),body:JSON.stringify(args)});
+ if(body.action==="status"||body.action==="acknowledge"){
+  try{
+   if(body.action==="status")return reply(200,await staffRPC("pos_estimate_recovery_status",proof));
+   if(!UUID.test(body.request_id||"")||!/^EST-POS-[A-F0-9]{48}$/.test(body.invoice_number||""))return reply(400,{error:"Invalid recovery request"});
+   if(await staffRPC("pos_estimate_acknowledge",{...proof,p_request:body.request_id,p_number:body.invoice_number})!==true)return reply(409,{error:"Estimate recovery not confirmed"});
+   return reply(200,{acknowledged:true});
+  }catch{return reply(503,{error:"Estimate recovery unavailable"});}
+ }
+ if((body.action!==undefined&&body.action!=="save")||!UUID.test(body.request_id||"")||typeof body.print!=="boolean"||(body.email!==undefined&&typeof body.email!=="boolean"))return reply(400,{error:"Invalid request"});
+ const emailRequested=body.email===true;
  let normalized,record;
  try{normalized=normalizeEstimate(body.estimate);record=commandCenterEstimate(normalized)}catch{return reply(400,{error:"Invalid estimate details"})}
  if(typeof body.owner_badge!=="string"||body.owner_badge.trim().length<8||body.owner_badge.length>256||
@@ -50,7 +63,7 @@ Deno.serve(async req=>{
   return reply(403,{error:"Owner badge and PIN required for this estimate"});
  // The trusted server, not the employee browser, hashes the exact normalized
  // estimate, request, shift, register and print choice before verifying both factors.
- const details=await approvalDigest({version:1,request_id:body.request_id,shift_id:body.shift_id,register_id:body.register_id,estimate:normalized,print:body.print});
+ const details=await approvalDigest({version:1,request_id:body.request_id,shift_id:body.shift_id,register_id:body.register_id,estimate:normalized,print:body.print,email:emailRequested});
  let staff;
  try{staff=await request(POS+"/rest/v1/rpc/pos_estimate_approve",{method:"POST",headers:apiHeaders(posKey,auth.slice(7)),body:JSON.stringify({p_shift:body.shift_id,p_secret:body.shift_secret,p_register:body.register_id,p_request:body.request_id,p_details_sha256:details,p_owner_badge:body.owner_badge,p_owner_pin:body.owner_pin})});
  if(staff?.approved!==true||staff.request_id!==body.request_id||staff.details_sha256!==details||!UUID.test(staff.staff_id||"")||!UUID.test(staff.owner_id||"")||staff.register_id!==body.register_id||!["owner","cashier"].includes(staff.role))throw Error("denied");
@@ -69,6 +82,12 @@ Deno.serve(async req=>{
   const same=Object.entries(record).every(([k,v])=>canonical(saved[k])===canonical(v));
   if(!same||!UUID.test(saved.id||"")||saved.invoice_number!==number)return reply(409,{error:"Estimate request conflicts with existing document"});
  }catch{return reply(503,{error:"Estimate save not confirmed; retry same request"})}
+ // Persist confirmation before returning success; otherwise keep the durable
+ // unresolved approval and require reconciliation. Never acknowledge here.
+ try{
+  const confirmed=await request(POS+"/rest/v1/rpc/pos_estimate_mark_confirmed",{method:"POST",headers:apiHeaders(posService),body:JSON.stringify({p_staff:staff.staff_id,p_register:staff.register_id,p_request:body.request_id,p_details_sha256:details,p_number:number})});
+  if(confirmed!==true)throw Error("Confirmation not persisted");
+ }catch{return reply(503,{error:"Estimate recovery not confirmed; retry the original request"});}
  let printQueued=false;
  if(body.print){
   try{
@@ -81,5 +100,25 @@ Deno.serve(async req=>{
    printQueued=Array.isArray(rows)&&rows.length===1&&["queued","claimed","submitted"].includes(rows[0].state);
   }catch{/* saved estimate remains valid; do not fabricate a print confirmation */}
  }
- return reply(200,{document_type:"Estimate",invoice_number:number,total_cents:normalized.total_cents,print_queued:printQueued});
+ let emailSubmitted=false;
+ if(emailRequested&&env("POS_ESTIMATE_EMAIL_ENABLED")==="YES"&&env("RESEND_API_KEY")&&env("POS_ESTIMATE_EMAIL_FROM")){
+  try{
+   const again=await staffRPC("pos_estimate_authorize",proof);
+   if(again.staff_id!==staff.staff_id||again.owner_id!==staff.owner_id||again.register_id!==staff.register_id)throw Error("denied");
+   const jobs=POS+"/rest/v1/pos_estimate_email_jobs";
+   const key="?estimate_number=eq."+encodeURIComponent(number)+"&owner_id=eq."+staff.owner_id+"&register_id=eq."+staff.register_id;
+   const payload=estimateEmail(normalized,number,env("POS_ESTIMATE_EMAIL_FROM"));
+   const claimed=await request(jobs+"?on_conflict=estimate_number",{method:"POST",headers:{...apiHeaders(posService),Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify({estimate_number:number,owner_id:staff.owner_id,register_id:staff.register_id})});
+   // Only the invocation that inserted the claim may send. No automatic resend
+   // after an ambiguous provider response or an interrupted delivery.
+   if(Array.isArray(claimed)&&claimed.length===1&&claimed[0].estimate_number===number&&claimed[0].state==="claimed"){
+    const sent=await request("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env("RESEND_API_KEY"),"Content-Type":"application/json","Idempotency-Key":"persen-estimate-"+number},body:JSON.stringify(payload)});
+    if(typeof sent.id!=="string"||!sent.id)throw Error("Provider response unconfirmed");
+    await request(jobs+key+"&state=eq.claimed",{method:"PATCH",headers:{...apiHeaders(posService),Prefer:"return=representation"},body:JSON.stringify({state:"submitted",provider_id:sent.id,finished_at:new Date().toISOString()})});
+   }
+   const rows=await request(jobs+key+"&select=state",{headers:apiHeaders(posService)});
+   emailSubmitted=Array.isArray(rows)&&rows.length===1&&rows[0].state==="submitted";
+  }catch{/* The estimate is saved. Do not claim email delivery or retry blindly. */}
+ }
+ return reply(200,{document_type:"Estimate",invoice_number:number,total_cents:normalized.total_cents,print_queued:printQueued,email_submitted:emailSubmitted,tracking_url:"https://persenapparel.com/track-estimate"});
 });

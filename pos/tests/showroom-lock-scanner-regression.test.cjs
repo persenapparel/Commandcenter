@@ -10,13 +10,13 @@ test('estimate save survives neither an idle lock nor subsequent original-badge 
  await b.startShift({badge:'correct-badge',pin:'123456'});
  const pending=b.saveEstimate(req);assert.equal(b.state().estimatePending,true);
  await assert.rejects(b.handToCustomer());assert.ok(!calls.includes('retail preparation'));
- assert.equal(b.lockForIdle(),true);assert.equal(b.state().estimateInterrupted,true);
+ assert.equal(b.lockForIdle(),true);assert.equal(b.state().estimateRecoveryRequired,true);
  await b.unlockIdle('correct-badge');assert.equal(b.state().locked,false);
  await assert.rejects(b.handToCustomer());assert.ok(!calls.includes('retail preparation'));
- resolve({data:{document_type:'Estimate'}});await assert.rejects(pending);
- assert.equal(b.state().estimatePending,false);assert.equal(b.state().estimateInterrupted,true);
- await assert.rejects(b.saveEstimate(req));assert.equal(calls.filter(x=>x==='estimate').length,1);
- await assert.rejects(b.handToCustomer());assert.ok(calls.includes('retail preparation'));
+ resolve({data:{document_type:'Estimate',invoice_number:'EST-POS-'+'A'.repeat(48),total_cents:1}});await assert.rejects(pending);
+ assert.equal(b.state().estimatePending,false);assert.equal(b.state().estimateRecoveryRequired,true);
+ await assert.rejects(b.saveEstimate({...req,request_id:REGISTER}));assert.equal(calls.filter(x=>x==='estimate').length,1);
+ await assert.rejects(b.handToCustomer());assert.ok(!calls.includes('retail preparation'));
 });
 test('HID wedge accepts retail and inventory scans only in authenticated register modes',()=>{
  const src=fs.readFileSync('pos/register.js','utf8');const begin=src.indexOf("let wedgeBuffer="),end=src.indexOf('function labelCsvCell',begin);

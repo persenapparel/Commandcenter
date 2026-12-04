@@ -11,7 +11,7 @@ const SECRET=/^[0-9a-f]{64}$/i;
 function createStagingHandoffBridge({
  client, getRegisterId, getStaffCheckoutRequest, lockAndVerifyCashier, openGuest,
  restoreCashier, unlockRegisterForNextSale,
- finishAuthoritativeSale, clearGuest, showHome
+ finishAuthoritativeSale, clearGuest, showHome, showroomMockEnabled=false
 }) {
  if(!client || typeof client.rpc!=='function')throw Error('Authenticated RPC client required');
  const tasks={getRegisterId,getStaffCheckoutRequest,lockAndVerifyCashier,openGuest,
@@ -23,6 +23,7 @@ function createStagingHandoffBridge({
  let idleLocked=false,unlocking=false,paymentPending=false,nextSaleUnlocking=false;
  let adjustmentCall=null;
  let estimateCall=null,estimatePending=false,estimateRecoveryId=null,estimateEpoch=0;
+ let inquiryCall=null,inquiryPending=false,inquiryRecovery=null;
  let preparing=false,preparedRequest=null;
  const call=async(name,args)=>{
   const result=await client.rpc(name,args);
@@ -54,9 +55,9 @@ function createStagingHandoffBridge({
     client,shiftId:auth.shift_id,shiftSecret:auth.shift_secret,registerId
    });
    adjustmentCall=(args)=>call('pos_manual_adjustment',{...args,p_shift:auth.shift_id,p_secret:auth.shift_secret,p_register:registerId});
-   // Estimate transport alone receives the original shift proof, never the DOM or guest.
+   if(showroomMockEnabled===true)inquiryCall=(name,args,eventId)=>call(name,{...args,p_shift_id:auth.shift_id,p_shift_secret:auth.shift_secret,p_register:registerId,p_event:eventId});
    if(typeof client.invokeEstimate==='function')estimateCall=(request)=>client.invokeEstimate({
-    request_id:request.request_id,estimate:request.estimate,print:request.print,
+    action:request.action,request_id:request.request_id,invoice_number:request.invoice_number,estimate:request.estimate,print:request.print,email:request.email,
     owner_badge:request.owner_badge,owner_pin:request.owner_pin,
     shift_id:auth.shift_id,shift_secret:auth.shift_secret,register_id:registerId
    });
@@ -105,7 +106,7 @@ function createStagingHandoffBridge({
  async function handToCustomer(){
   assertReady();if(locked)throw Error('Scan staff badge to unlock register');
   const current=coordinator.state();
-  if(preparing||estimatePending||estimateRecoveryId||current.pending||current.phase!=='cashier')throw Error('Checkout is not ready; resolve any estimate first');
+  if(preparing||inquiryPending||inquiryRecovery||estimatePending||estimateRecoveryId||current.pending||current.phase!=='cashier')throw Error('Checkout is not ready; resolve any estimate first');
   // Reject local cart validation errors before any server request or lock.
   // Network/claim failures inside the coordinator still fail closed.
   preparing=true;
@@ -224,9 +225,9 @@ function createStagingHandoffBridge({
  async function saveEstimate(request){
   assertReady();
   const current=coordinator.state();
-  if(!estimateCall||locked||preparing||estimatePending||current.phase!=='cashier'||current.pending)
+  if(!estimateCall||locked||preparing||inquiryPending||inquiryRecovery||estimatePending||current.phase!=='cashier'||current.pending)
    throw Error('Unlock the employee estimate register first.');
-  if(!request||!UUID.test(request.request_id||'')||typeof request.print!=='boolean'||!request.estimate||
+  if(!request||!UUID.test(request.request_id||'')||typeof request.print!=='boolean'||(request.email!==undefined&&typeof request.email!=='boolean')||!request.estimate||
      typeof request.owner_badge!=='string'||request.owner_badge.trim().length<8||request.owner_badge.length>256||
      typeof request.owner_pin!=='string'||request.owner_pin.length<6||request.owner_pin.length>128)
    throw Error('Invalid estimate request');
@@ -241,11 +242,53 @@ function createStagingHandoffBridge({
     throw Error('Estimate save not confirmed');
    assertReady();
    if(locked||epoch!==estimateEpoch||coordinator.state().phase!=='cashier')throw Error('Register locked during estimate; reconcile the original request');
-   estimateRecoveryId=null;
+   // Confirmation must be explicitly acknowledged after the operator sees it.
    return result.data;
   }finally{estimatePending=false}
  }
- return Object.freeze({saveEstimate,manualAdjustment,startShift,handToCustomer,confirmCustomerCompleted,
+ async function estimateRecoveryStatus(){
+  assertReady();const current=coordinator.state(),epoch=estimateEpoch;
+  if(!estimateCall||locked||preparing||inquiryPending||inquiryRecovery||estimatePending||current.pending||current.phase!=='cashier')throw Error('Unlock employee estimate register first');
+  const result=await estimateCall({action:'status'});
+  assertReady();if(locked||epoch!==estimateEpoch||coordinator.state().phase!=='cashier')throw Error('Register locked during estimate recovery');
+  const data=result?.data;
+  if(result?.error||!data||!['clear','owner_required','uncertain','confirmed'].includes(data.state))throw Error('Estimate recovery unavailable');
+  if(data.state==='owner_required'){estimateRecoveryId=estimateRecoveryId||'owner_required';return {state:'owner_required'}}
+  if(data.state==='clear')return estimateRecoveryId?{state:'uncertain',request_id:estimateRecoveryId}:{state:'clear'};
+  if(!UUID.test(data.request_id||'')||!/^EST-POS-[A-F0-9]{48}$/.test(data.invoice_number||''))throw Error('Estimate recovery unavailable');
+  if(estimateRecoveryId&&estimateRecoveryId!=='owner_required'&&estimateRecoveryId!==data.request_id)throw Error('Estimate recovery identity changed');
+  estimateRecoveryId=data.request_id;
+  return {state:data.state,request_id:data.request_id,invoice_number:data.invoice_number,same_shift:data.same_shift===true};
+ }
+ async function acknowledgeEstimate(request){
+  assertReady();const current=coordinator.state(),epoch=estimateEpoch;
+  if(!estimateCall||locked||preparing||inquiryPending||inquiryRecovery||estimatePending||current.pending||current.phase!=='cashier'||!request||!UUID.test(request.request_id||'')||!/^EST-POS-[A-F0-9]{48}$/.test(request.invoice_number||'')||estimateRecoveryId!==request.request_id)
+   throw Error('Estimate acknowledgement unavailable');
+  estimatePending=true;
+  try{
+   const result=await estimateCall({action:'acknowledge',request_id:request.request_id,invoice_number:request.invoice_number});
+   assertReady();
+   if(result?.error||result?.data?.acknowledged!==true||locked||epoch!==estimateEpoch||coordinator.state().phase!=='cashier')throw Error('Estimate acknowledgement not confirmed');
+   estimateRecoveryId=null;return true;
+  }finally{estimatePending=false}
+ }
+ function showroomReady(){assertReady();const current=coordinator.state();if(!inquiryCall||locked||preparing||estimatePending||estimateRecoveryId||inquiryPending||inquiryRecovery||current.phase!=='cashier'||current.pending)throw Error('Showroom inquiry unavailable');}
+ async function preorderStatus(eventId){showroomReady();const epoch=estimateEpoch;const result=await inquiryCall('pos_showroom_preorder_status',{},eventId);showroomReady();if(epoch!==estimateEpoch)throw Error('Register locked');return result}
+ async function submitPreorderInquiry(args,eventId){
+  showroomReady();
+  if(showroomMockEnabled!==true)throw Error('Inquiry submission disabled until durable recovery is verified');
+  if(!args||typeof args.p_request_id!=='string'||!UUID.test(args.p_request_id)||!Array.isArray(args.p_items)||!['pickup','shipping'].includes(args.p_fulfillment))throw Error('Invalid inquiry');
+  const input={p_request_id:args.p_request_id,p_items:args.p_items,p_fulfillment:args.p_fulfillment,p_name:args.p_name,p_email:args.p_email,p_phone:args.p_phone};
+  const epoch=estimateEpoch;inquiryPending=true;
+  try{
+   const result=await inquiryCall('pos_showroom_submit_inquiry',input,eventId);
+   assertReady();if(locked||epoch!==estimateEpoch||coordinator.state().phase!=='cashier'||result.status!=='nonbinding_inquiry'||result.paid!==false||result.reserved!==false)throw Error('Inquiry not verified');
+   return result;
+  }catch{inquiryRecovery=Object.freeze({request_id:input.p_request_id,operation:'inquiry'});throw Error('Inquiry result unverified; owner recovery required')}
+  finally{inquiryPending=false}
+ }
+ function requireInquiryRecovery(identity){if(identity?.operation==='inquiry'&&UUID.test(identity.request_id||''))inquiryRecovery=Object.freeze({request_id:identity.request_id,operation:'inquiry'});}
+ return Object.freeze({preorderStatus,submitPreorderInquiry,requireInquiryRecovery,showroomBusy:()=>!!(estimatePending||estimateRecoveryId||inquiryPending||inquiryRecovery),inquiryRecovery:()=>inquiryRecovery,saveEstimate,estimateRecoveryStatus,acknowledgeEstimate,manualAdjustment,startShift,handToCustomer,confirmCustomerCompleted,
   requireBadge,resumeWithBadge,recordCash,finishSale,unlockNextSale,lockForIdle,unlockIdle,state});
 }
 module.exports={createStagingHandoffBridge};

@@ -17,7 +17,10 @@ test('direct retail mode and checkout deny closed, locked or wrong-mode actions'
  assert.match(r,/function scanSku\(input\)\{[\s\S]*?!authorizedEmployeeMode\('sales'\)/);
  assert.match(r,/function checkInventorySku\(input\)\{[\s\S]*?!authorizedEmployeeMode\('inventory'\)&&!authorizedEmployeeMode\('sales'\)/);
  for(const handler of ['qty.onchange','price.onchange','service.onchange','remove.onclick'])assert.ok(r.includes(handler+"=()=>{if(!authorizedEmployeeMode('sales')"));
- assert.match(s,/const exit=\(\)=>\{if\(epoch!==showroomEpoch\)return;/);
- assert.match(s,/if\(view&&employeeHome\)\{employeeHome\.querySelector\('#employee-home-menu'\)\.hidden=false/);
- assert.match(s,/if\(state\(\)\?\.phase==='cashier'&&document\.body\.dataset\.employeeHome==='true'\)showEmployeeHome\(\)/);
+ // The canonical module owns stale exits and restores the menu through onView.
+ const nav=fs.readFileSync('pos/showroom-navigation.js','utf8');
+ assert.ok(nav.includes('if(current===entry)close()'));
+ assert.ok(s.includes('globalThis.PersenPOSShowroomNavigation.create('));
+ assert.ok(s.includes("home.querySelector('#employee-home-menu').hidden=!!kind"));
+ assert.ok(s.includes("function renderIdleLock(reason='idle'){\n  showroom?.close"));
 });

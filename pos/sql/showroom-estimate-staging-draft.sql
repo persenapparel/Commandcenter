@@ -166,6 +166,21 @@ revoke all on function public.pos_estimate_recovery_status(uuid,text,uuid),publi
 grant execute on function public.pos_estimate_recovery_status(uuid,text,uuid),public.pos_estimate_acknowledge(uuid,text,uuid,uuid,text) to authenticated;
 grant execute on function public.pos_estimate_mark_confirmed(uuid,uuid,uuid,text,text) to service_role;
 
+-- Service-only delivery ledger. A claimed email with unknown provider outcome
+-- is never automatically sent again, including after a browser reload.
+create table if not exists public.pos_estimate_email_jobs (
+ estimate_number text primary key check(estimate_number ~ '^EST-POS-[A-F0-9]{48}$'),
+ owner_id uuid not null references auth.users(id),
+ register_id uuid not null references public.pos_registers(id),
+ state text not null default 'claimed' check(state in ('claimed','submitted','failed')),
+ provider_id text,
+ created_at timestamptz not null default now(),
+ finished_at timestamptz
+);
+alter table public.pos_estimate_email_jobs enable row level security;
+revoke all on public.pos_estimate_email_jobs from public,anon,authenticated;
+grant select,insert,update on public.pos_estimate_email_jobs to service_role;
+
 -- No sale foreign key, no POS receipt or cash drawer trigger. Only the trusted
 -- bridge can insert a server-verified estimate snapshot.
 create table if not exists public.pos_estimate_print_jobs (

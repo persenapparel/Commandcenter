@@ -39,6 +39,7 @@
  }
  let cashier=null,entry=null,bridge=null,guestFrame=null,transition=false;
  let lastActivity=Date.now();
+ let showroom=null;
  let employeeHome=null,employeeHomeClock=null;
  const cashierSurfaces=Array.from(document.querySelectorAll('body > main, body > header'));
  function coverCashier(covered){
@@ -72,6 +73,7 @@
     </div>
     <div class="employee-home-footer"><button id="employee-home-lock" type="button">🔒 Lock Register</button></div>
    </div>
+   <section id="showroom-host" hidden></section>
    <section id="employee-home-settings-panel" class="employee-home-settings-panel" hidden aria-label="Register settings">
     <h3>Register Settings</h3><p id="employee-home-shift-details"></p><p>Automatic lock: 30 seconds. The original staff badge is required to unlock during a verified shift.</p>
     <div class="employee-home-settings-actions"><button id="employee-home-settings-back" type="button">← Employee Home</button>
@@ -235,11 +237,27 @@
   bind('employee-home-settings-lock',lockHome);
   bind('employee-home-badge-setup',()=>api.openEmployeeBadgeSetup(),{ownerOnly:true});
   bind('employee-home-recover',()=>api.openUnpaidRecoveryDialog(),{ownerOnly:true});
+  const host=home.querySelector('#showroom-host');
+  if(host&&globalThis.PersenPOSShowroomNavigation){
+   showroom=globalThis.PersenPOSShowroomNavigation.create({
+    host,isAuthorized:()=>!home.hidden&&document.body.dataset.employeeHome==='true'&&!transition&&canUseRegister(),
+    isCartClear:()=>api.showroomCartClear()===true,
+    getEstimateSave:()=>request=>bridge.saveEstimate(request),
+    getPreorderAdapter:()=>null,
+    onView:kind=>{home.querySelector('#employee-home-menu').hidden=!!kind},
+    onNotice:message
+   });
+   for(const kind of ['estimate','preorder']){
+    const button=home.querySelector('#employee-home-'+kind);
+    button.onclick=()=>showroom.open(kind);
+   }
+  }
   employeeHome=home;employeeHomeClock=home.querySelector('#employee-home-clock');
   updateEmployeeHomeClock();
   return home;
  }
  function hideEmployeeHome(){
+  showroom?.close({silent:true});
   if(employeeHome){employeeHome.hidden=true;employeeHome.querySelector('#employee-home-settings-panel').hidden=true;employeeHome.querySelector('#employee-home-menu').hidden=false;}
   delete document.body.dataset.employeeHome;
  }
@@ -268,6 +286,7 @@
    :'Ready for your next action.';
   document.body.dataset.employeeHome='true';
   document.body.dataset.staffRole=employee.role||'cashier';
+  if(showroom)for(const kind of ['estimate','preorder'])home.querySelector('#employee-home-'+kind).disabled=!showroom.available(kind);
   updateEmployeeHomeClock();lastActivity=Date.now();
   return true;
  }
@@ -319,6 +338,7 @@
   returnBadge.focus();
  }
  function renderIdleLock(reason='idle'){
+  showroom?.close({silent:true});
   // Close top-layer cashier dialogs before covering the page; a modal
   // dialog otherwise remains above even the highest z-index overlay.
   for(const dialog of document.querySelectorAll('main dialog[open]'))dialog.close();
@@ -607,6 +627,14 @@
   saveEstimate:request=>{
    if(!canUseRegister()||!bridge)throw Error('Unlock employee register first');
    return bridge.saveEstimate(request);
+  },
+  estimateRecoveryStatus:()=>{
+   if(!canUseRegister()||!bridge)throw Error('Unlock employee register first');
+   return bridge.estimateRecoveryStatus();
+  },
+  acknowledgeEstimate:request=>{
+   if(!canUseRegister()||!bridge)throw Error('Unlock employee register first');
+   return bridge.acknowledgeEstimate(request);
   },
   employee:()=>bridge?.state?.().employee||null,
   showEmployeeHome:()=>showEmployeeHome(),

@@ -523,6 +523,7 @@ window.PersenPOSRegister=Object.freeze({
  openEmployeeMode,
  closeEmployeeSalesViewForHome,
  prepareEmployeeHomeAfterShift:()=>closeEmployeeSalesViewForHome({preserveUnfinishedCart:true}),
+ showroomCartClear:()=>!cart.length&&!employeeHomeBlocker(),
  employeeHomeBlocker,
  openUnpaidRecoveryDialog:()=>openUnpaidRecoveryDialog(),
  openEmployeeBadgeSetup:ownerOpenEmployeeBadgeSetup,
