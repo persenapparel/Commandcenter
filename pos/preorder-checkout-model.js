@@ -71,7 +71,7 @@
      guard();if(r?.kind!=='christmas_preorder_inquiry'||r.request_id!==id||r.saved!==true||r.payment_status!=='not_paid'||r.fulfillment_status!=='not_reserved'||typeof r.inquiry_id!=='string'||!r.inquiry_id)throw Error('Inquiry not verified.');
      state='inquiry_saved';
     }
-    request=null;quote=null;recovery=null;return state;
+    request=null;quote=null;if(paid||r.requires_acknowledgment!==true)recovery=null;return state;
    }catch{state='uncertain';request=null;quote=null;throw Error('Result unverified. Owner must recover the request before another submission.')}
    finally{pending=false}
   }
