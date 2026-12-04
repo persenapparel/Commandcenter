@@ -9,7 +9,7 @@ function harness(){
  const save=()=>{called++;return new Promise((r,j)=>{resolve=r;reject=j})};
  const host={hidden:true,replaceChildren(){}};
  const nav=create({host,isAuthorized:()=>authorized,isCartClear:()=>true,
-  getEstimateSave:()=>save,getPreorderAdapter:()=>null,
+  getEstimateSave:()=>save,getEstimateRecovery:()=>async()=>({state:'clear'}),getEstimateAcknowledge:()=>async()=>true,getPreorderAdapter:()=>null,
   onEstimateRecoveryRequired:id=>ids.push(id),features:{estimate:true,preorder:true},
   loadEstimate:async()=>({mountEstimateEditor(h,a){args=a;return{destroy(){}}}})});
  return {nav,host,editor:()=>args,resolve:v=>resolve(v),reject:()=>reject(Error('uncertain')),
@@ -17,27 +17,28 @@ function harness(){
 }
 test('uncertain rejection and close block all showroom entry, report only request identity',async()=>{
  const h=harness();assert.equal(await h.nav.open('estimate'),true);
- const p=h.editor().saveEstimate(request);h.reject();await assert.rejects(p);
+ await h.editor().loadRecovery();const p=h.editor().saveEstimate(request);h.reject();await assert.rejects(p);
  await assert.rejects(h.editor().saveEstimate({...request,request_id:'different'}));
  assert.equal(h.called(),1);h.editor().onClose();
  assert.equal(h.nav.estimateInterrupted(),true);assert.equal(h.nav.recoveryBlocked(),true);
  assert.equal(h.nav.available('estimate'),false);assert.equal(h.nav.available('preorder'),false);
  assert.deepEqual(h.ids,['fixture']);assert.equal(h.host.hidden,true);
 });
-test('confirmed retry of original request clears in-view uncertainty',async()=>{
+test('confirmed retry requires explicit acknowledgement to clear uncertainty',async()=>{
  const h=harness();await h.nav.open('estimate');
- let p=h.editor().saveEstimate(request);h.reject();await assert.rejects(p);
+ await h.editor().loadRecovery();let p=h.editor().saveEstimate(request);h.reject();await assert.rejects(p);
  p=h.editor().saveEstimate(request);h.resolve(answer);assert.deepEqual(await p,answer);
+ assert.equal(await h.editor().acknowledgeEstimate({request_id:'fixture',invoice_number:'E-1'}),true);
  h.editor().onClose();assert.equal(h.nav.recoveryBlocked(),false);assert.equal(h.nav.available('estimate'),true);
 });
 test('malformed or mismatched result is not accepted as confirmed',async()=>{
  for(const result of [null,{...answer,total_cents:1},{...answer,invoice_number:''},{...answer,document_type:'Invoice'}]){
-  const h=harness();await h.nav.open('estimate');const p=h.editor().saveEstimate(request);h.resolve(result);
+  const h=harness();await h.nav.open('estimate');await h.editor().loadRecovery();const p=h.editor().saveEstimate(request);h.resolve(result);
   await assert.rejects(p,/not confirmed/);h.nav.close();assert.equal(h.nav.recoveryBlocked(),true);
  }
 });
 test('lock and re-unlock cannot resurrect result or bypass recovery',async()=>{
- const h=harness();await h.nav.open('estimate');const p=h.editor().saveEstimate(request);
+ const h=harness();await h.nav.open('estimate');await h.editor().loadRecovery();const p=h.editor().saveEstimate(request);
  h.lock();h.unlock();h.resolve(answer);await assert.rejects(p,/unverified after lock/);
  assert.equal(h.nav.available('estimate'),false);assert.equal(h.nav.available('preorder'),false);
  assert.deepEqual(h.ids,['fixture']);assert.equal(h.host.hidden,true);
