@@ -13,13 +13,13 @@ create or replace function public.guard_pos_estimate_conversion()
 returns trigger language plpgsql security definer set search_path='' as $$
 declare d public.business_invoices%rowtype;
 begin
- if new.source_estimate_id is null then return new; end if;
  if tg_op='UPDATE' then
   if new.source_estimate_id is distinct from old.source_estimate_id then
    raise exception 'Source estimate cannot be reassigned' using errcode='23514';
   end if;
   return new;
  end if;
+ if new.source_estimate_id is null then return new; end if;
  select * into d from public.business_invoices where id=new.source_estimate_id for update;
  if not found or d.document_type<>'Estimate' then
   raise exception 'Source estimate unavailable' using errcode='23514';
