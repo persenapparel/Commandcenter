@@ -154,6 +154,8 @@ begin
   -- payload, and one remote order cannot represent two independent sales.
   select p.payload into strict source_payload from pos_internal.showroom_pending_paid_orders(100) p
   where p.request_id=req and p.sale_id=sale;
+  if exists(select 1 from pos_internal.showroom_acknowledged_receipt(req))
+  then raise exception 'Receipt available before destination acknowledgment'; end if;
   remote_order:=gen_random_uuid();
   begin
    perform pos_internal.showroom_ack_paid_order(req,sale,remote_order,source_payload||jsonb_build_object('paid_cents',0));
@@ -174,6 +176,20 @@ begin
   exception when others then if sqlerrm<>'Paid order acknowledgment conflict' then raise; end if; end;
   if exists(select 1 from pos_internal.showroom_pending_paid_orders(100) p where p.request_id=req)
   then raise exception 'Acknowledged order returned as pending'; end if;
+  if (select count(*) from pos_internal.showroom_acknowledged_receipt(req))<>1
+  or not exists(select 1 from pos_internal.showroom_acknowledged_receipt(req) r
+    where r.order_id=remote_order
+    and r.order_number='CP-'||upper(remote_order::text)
+    and r.receipt_id='CPR-'||upper(sale::text)
+    and r.payload=source_payload and r.created_at is not null)
+  then raise exception 'Acknowledged receipt identity mismatch'; end if;
+  if exists(select 1 from pos_internal.showroom_acknowledged_receipt(gen_random_uuid()))
+  then raise exception 'Unknown request has receipt'; end if;
+  -- A corrupt or mismatched outbox must never project a receipt.
+  update pos_internal.showroom_paid_order_outbox o set payload=source_payload||jsonb_build_object('paid_cents',1) where o.request_id=req;
+  if exists(select 1 from pos_internal.showroom_acknowledged_receipt(req))
+  then raise exception 'Mismatched receipt evidence accepted'; end if;
+  update pos_internal.showroom_paid_order_outbox o set payload=source_payload where o.request_id=req;
   previous_remote:=remote_order;
   begin
    perform pos_internal.showroom_release_batch('pos',req,'cancelled');
@@ -204,6 +220,9 @@ begin
  or has_function_privilege('authenticated','pos_internal.showroom_ack_paid_order(uuid,uuid,uuid,jsonb)','execute')
  or has_function_privilege('service_role','pos_internal.showroom_pending_paid_orders(integer)','execute')
  or has_table_privilege('anon','pos_internal.showroom_paid_order_sync_ack','select')
+ or has_function_privilege('anon','pos_internal.showroom_acknowledged_receipt(uuid)','execute')
+ or has_function_privilege('authenticated','pos_internal.showroom_acknowledged_receipt(uuid)','execute')
+ or has_function_privilege('service_role','pos_internal.showroom_acknowledged_receipt(uuid)','execute')
  then raise exception 'Unexpected payment adapter grants'; end if;
 end $test$;
 -- Force the deferred checks before fixture rollback; a rollback alone would
