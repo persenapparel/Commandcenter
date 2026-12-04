@@ -41,7 +41,7 @@
   }
   async function open(kind){
    if(current||!available(kind)){onNotice('This action is unavailable. Verify the shift, clear the retail cart, and check integration readiness.');return false}
-   const entry={kind,view:null,pending:false,uncertain:false,awaitingAck:false,requestId:null,invoiceNumber:null,recoveryChecked:false};current=entry;host.hidden=false;onView(kind);
+   const entry={kind,view:null,pending:false,uncertain:false,awaitingAck:false,requestId:null,invoiceNumber:null,recoveryChecked:false,saveAttempted:false};current=entry;host.hidden=false;onView(kind);
    const authorized=()=>current===entry&&canOpen();
    const exit=()=>{if(current===entry)close()};
    try{
@@ -51,9 +51,11 @@
      if(typeof module?.mountEstimateEditor!=='function')throw Error('Estimate module unavailable');
      entry.view=module.mountEstimateEditor(host,{canUseRegister:authorized,onClose:exit,
       loadRecovery:async()=>{
-       if(!authorized()||!available(kind)||entry.pending||entry.awaitingAck||entry.uncertain)throw Error('Verified estimate recovery session required');
-       entry.recoveryChecked=false;
-       const load=getEstimateRecovery();const result=await load();
+       if(!authorized()||!available(kind)||entry.pending||entry.awaitingAck||entry.saveAttempted)throw Error('Verified estimate recovery session required');
+       entry.recoveryChecked=false;entry.pending=true;
+       const load=getEstimateRecovery();
+       try{
+       const result=await load();
        if(!authorized()||getEstimateRecovery()!==load)throw Error('Stale estimate recovery response');
        if(!['clear','owner_required','uncertain','confirmed'].includes(result?.state))throw Error('Estimate recovery not verified');
        if(result.state!=='clear'){
@@ -61,8 +63,9 @@
         if(result.state==='confirmed'&&entry.requestId&&typeof result.invoice_number==='string'&&result.invoice_number){
          entry.awaitingAck=true;entry.invoiceNumber=result.invoice_number;
         }
-       }else entry.recoveryChecked=true;
+       }else{entry.uncertain=false;entry.requestId=null;entry.invoiceNumber=null;entry.recoveryChecked=true;}
        return result;
+       }finally{entry.pending=false}
       },
       acknowledgeEstimate:async request=>{
        if(!authorized()||!available(kind)||entry.pending||!entry.awaitingAck||request?.request_id!==entry.requestId||request?.invoice_number!==entry.invoiceNumber)throw Error('Verified estimate acknowledgement required');
@@ -78,7 +81,7 @@
       const requestId=request?.request_id;
       if(typeof requestId!=='string'||!requestId||requestId.length>128)throw Error('Estimate request identity required');
       if(entry.uncertain&&entry.requestId!==requestId)throw Error('Reconcile the original estimate before starting another');
-      const save=getEstimateSave();entry.requestId=requestId;entry.pending=true;entry.uncertain=true;
+      const save=getEstimateSave();entry.saveAttempted=true;entry.requestId=requestId;entry.pending=true;entry.uncertain=true;
       try{
        const result=await save(request);
        if(!authorized()||getEstimateSave()!==save)throw Error('Estimate result unverified after lock; reconcile before retrying');
