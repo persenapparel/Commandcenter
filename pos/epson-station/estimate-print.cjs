@@ -16,7 +16,7 @@ function estimateText(e){
   lines.push(...wrap(qty+' x '+money(unit)+' = '+money(line)),'');
  }
  if(subtotal!==e.subtotal_cents||int(subtotal+int(e.shipping_cents,0,100000000),0,100000000)!==e.total_cents)throw Error('Incorrect estimate total');
- lines.push('------------------------------------------','Subtotal: '+money(subtotal),'Shipping: '+money(e.shipping_cents),'TOTAL ESTIMATE: '+money(e.total_cents),'','ESTIMATE - NOT PAID','No payment has been collected.','Verify your email to track this estimate.',...wrap('https://persenapparel.com/track-estimate'),'Scan QR or enter estimate number.','','');
+ lines.push('------------------------------------------','Subtotal: '+money(subtotal),'Shipping: '+money(e.shipping_cents),'TOTAL ESTIMATE: '+money(e.total_cents),'','ESTIMATE - NOT PAID','No payment has been collected.','Track with email verification:',...wrap('https://persenapparel.com/track-estimate'),'Scan QR or enter estimate number.','','');
  return lines.join('\n');
 }
 function createEstimateProcessor({rpc,raw,encode,logger=()=>{}}){
