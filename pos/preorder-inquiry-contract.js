@@ -28,5 +28,34 @@
    return resultOf(response,r);
   }});
  }
- return Object.freeze({statusAllowed,requestArgs,resultOf,adapter});
+ // The new backend recovery client owns prepare/commit/status/resolve. Never
+ // bypass it by calling the superseded direct submit RPC in a durable adapter.
+ function durableAdapter({status,recovery,isAuthorized,onRecoveryRequired}){
+  if(typeof status!=='function'||typeof isAuthorized!=='function'||typeof recovery?.submit!=='function'||typeof recovery?.inspect!=='function'||typeof recovery?.reconcile!=='function'||typeof onRecoveryRequired!=='function')throw Error('Durable inquiry transport incomplete');
+  const guard=()=>{if(isAuthorized()!==true)throw Error('Employee register locked')};
+  let pending=false,unresolved=null;
+  function requireRecovery(identity){
+   if(!identity||identity.operation!=='inquiry'||!uuid.test(identity.request_id||''))throw Error('Invalid recovery identity');
+   if(unresolved&&unresolved.request_id!==identity.request_id)throw Error('Existing inquiry requires recovery');
+   unresolved=Object.freeze({request_id:identity.request_id,operation:'inquiry'});
+   return onRecoveryRequired(unresolved);
+  }
+  async function inquiry(r){
+   guard();if(pending||unresolved)throw Error('Existing inquiry requires recovery');
+   const args=requestArgs(r);pending=true;
+   try{
+    if(!statusAllowed(await status()))throw Error('Inquiry service unavailable');
+    guard();
+    if((await recovery.inspect())?.blocked!==false)throw Error('Existing inquiry requires recovery');
+    guard();
+    // Latch the opaque identity before starting any mutation, not after response.
+    unresolved=Object.freeze({request_id:r.request_id,operation:'inquiry'});
+    const response=await recovery.submit(args);guard();
+    if(response?.request_id!==r.request_id||response.recovery_state!=='saved')throw Error('Durable inquiry result unverified');
+    return Object.freeze({...resultOf(response,r),requires_acknowledgment:true});
+   }finally{pending=false}
+  }
+  return Object.freeze({inquiryOnly:true,inquiry,requireRecovery,blockedLocally:()=>pending||!!unresolved,identity:()=>unresolved});
+ }
+ return Object.freeze({statusAllowed,requestArgs,resultOf,adapter,durableAdapter});
 });
