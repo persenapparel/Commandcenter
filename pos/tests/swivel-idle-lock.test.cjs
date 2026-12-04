@@ -18,8 +18,8 @@ function harness(){
   addEventListener(type,fn){events[type]=fn},
   body:{dataset:{},classList:{add(){},remove(){}}}};
  const bridge={
-  state:()=>({employee:{firstName:'Alex'},locked,idleLocked,checkout:{phase}}),
-  startShift:async()=>({firstName:'Alex'}),handToCustomer:async()=>{phase='guest'},
+  state:()=>({employee:{firstName:'Alex',role:'cashier',expiresAt:new TestDate(3600000).toISOString()},locked,idleLocked,checkout:{phase}}),
+  startShift:async()=>({firstName:'Alex',role:'cashier',expiresAt:new TestDate(3600000).toISOString()}),handToCustomer:async()=>{phase='guest'},
   lockForIdle(){if(locked||!['cashier','payment'].includes(phase))return false;locked=true;idleLocked=true;return true},
   async unlockIdle(badge){if(badge!=='correct')throw Error('denied');locked=false;idleLocked=false;return {firstName:'Alex'}}
  };
@@ -39,7 +39,7 @@ function harness(){
  };
 }
 test('30-second idle gate closes top-layer dialogs and makes underlying cashier inert',async()=>{
- const h=harness();await h.start();h.dialog.open=true;
+ const h=harness();await h.start();assert.equal(h.document.body.dataset.employeeHome,'true');h.dialog.open=true;
  h.time(29999);h.tick();assert.equal(h.bridge.state().locked,false);
  h.time(30000);h.tick();assert.equal(h.bridge.state().locked,true);
  assert.equal(h.main.inert,true);assert.equal(h.header.inert,true);assert.equal(h.dialog.open,false);
