@@ -189,8 +189,14 @@ const state=p=>p.evaluate(()=>__POS_TEST_DB.get());
  });
  await step('Epson Center remains read-only and no legacy printer route is deployed',async()=>{
   await visible(admin,'#print-center');
-  await txt(admin,'#epson-monitor-status','Showing staging queue history');
-  assert.ok(await admin.locator('#epson-refresh').isEnabled());
+  await txt(admin,'#epson-monitor-status','Receipt history: 0 failed, 0 held over 24h');
+  await txt(admin,'#epson-monitor-status','Refresh only updates statuses; retry requires owner confirmation.');
+  await txt(admin,'#epson-receipt-queue','0 recent queued');
+  await txt(admin,'#epson-drawer-queue','0 recent queued');
+  assert.equal(await admin.locator('.epson-retry').count(),0,'Empty queues must expose no retry controls');
+  await admin.locator('#epson-refresh').click();
+  await txt(admin,'#epson-monitor-status','Receipt history: 0 failed, 0 held over 24h');
+  await admin.waitForFunction(()=>!document.querySelector('#epson-refresh').disabled);
   assert.equal((await ctx.request.get(localUrl+'print-station.html')).status(),404,'Legacy browser printer route must not exist in the local CI artifact');
   const snapshot=await state(admin);
   assert.equal(snapshot.tables.pos_print_jobs.length,0);
