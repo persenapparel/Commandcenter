@@ -45,7 +45,7 @@ function createHandoffCoordinator({
           typeof grant.revoke!=='function') throw Error('Invalid scoped guest grant');
       guestRevoker=grant.revoke;
       phase='guest';
-      await openIsolatedGuest({checkoutId,capability:grant.capability});
+      await openIsolatedGuest({checkoutId,capability:grant.capability,...(grant.expiresAt?{expiresAt:grant.expiresAt}:{})});
       return {phase};
     } catch(e) {
       // Once the cashier has locked, never silently restore cashier controls.
