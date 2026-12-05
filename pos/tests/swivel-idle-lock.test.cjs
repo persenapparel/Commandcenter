@@ -92,6 +92,8 @@ test('one-shot timer follows the precise activity deadline independently of the 
 
 test('idle lock invalidates pending document availability and unlock refreshes it from the server',async()=>{
  const requests=[];
+ // Drain cross-realm Promise adoption in Node's vm before asserting UI state.
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
  const h=harness({mountShowroom:true,documentAvailability:()=>new Promise(resolve=>requests.push(resolve))});
  await h.start();
  assert.equal(requests.length,1);
@@ -100,16 +102,16 @@ test('idle lock invalidates pending document availability and unlock refreshes i
  assert.equal(h.element('employee-home-estimate').disabled,true);
  h.element('swivel-return-badge').value='correct';await h.submit();
  assert.equal(requests.length,2);
- requests[1]({estimate:true,invoice:true});await Promise.resolve();
+ requests[1]({estimate:true,invoice:true});await flush();
  assert.equal(h.element('employee-home-estimate').disabled,false);
  assert.equal(h.element('employee-home-invoice').disabled,false);
- requests[0]({estimate:false,invoice:false});await Promise.resolve();
+ requests[0]({estimate:false,invoice:false});await flush();
  assert.equal(h.element('employee-home-estimate').disabled,false);
  h.time(60000);h.fireDeadline();
  assert.equal(h.element('employee-home-estimate').disabled,true);
  h.element('swivel-return-badge').value='correct';await h.submit();
  assert.equal(requests.length,3);
- requests[2]({estimate:false,invoice:false});await Promise.resolve();
+ requests[2]({estimate:false,invoice:false});await flush();
  assert.equal(h.element('employee-home-estimate').disabled,true);
  assert.equal(h.element('employee-home-invoice').disabled,true);
 });
