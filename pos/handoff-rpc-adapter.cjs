@@ -65,6 +65,7 @@ function createHandoffRpcAdapter({client,shiftId,shiftSecret,registerId}) {
    throw Error('Invalid guest authorization');
   return Object.freeze({
    checkoutId,capability:result.capability,
+   ...(typeof result.expiresAt==='string'&&Number.isFinite(Date.parse(result.expiresAt))?{expiresAt:result.expiresAt}:{}),
    revoke:async()=>{await revoke(checkoutId)}
   });
  }
