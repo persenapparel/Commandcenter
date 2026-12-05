@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeEstimate} from '../../supabase/functions/_shared/showroom-estimate-model.mjs';
+import {estimateEmail,TRACKING_URL} from '../../supabase/functions/_shared/showroom-estimate-email.mjs';
+test('estimate email contains approved item details and escapes customer-facing text',()=>{
+ const e=normalizeEstimate({customer_name:'Fixture',customer_email:'fixture@example.invalid',customer_phone:'555-010-1234',shipping_cents:895,items:[{name:'Custom hoodie',qty:2,unit_cents:4500,size:'L',description:'Front & back',design:'<script>alert(1)</script>'},{name:'Plain tee',qty:1,unit_cents:2000}]});
+ const number='EST-POS-'+'A'.repeat(48);
+ const payload=estimateEmail(e,number,'Persen Apparel <fixture@example.invalid>');
+ assert.deepEqual(payload.to,['fixture@example.invalid']);
+ assert.ok(payload.text.includes('Description: Front & back'));
+ assert.ok(payload.text.includes('Design: <script>alert(1)</script>'));
+ assert.ok(payload.html.includes('Description: Front &amp; back'));
+ assert.ok(payload.html.includes('Design: &lt;script&gt;alert(1)&lt;/script&gt;'));
+ assert.ok(!payload.html.includes('<script>'));
+ assert.equal((payload.text.match(/Description:/g)||[]).length,1);
+ assert.equal((payload.text.match(/Design:/g)||[]).length,1);
+ assert.ok(payload.text.includes('Total: $118.95'));
+ assert.ok(payload.text.includes('ESTIMATE — NOT PAID'));
+ assert.ok(payload.text.includes(TRACKING_URL));
+ assert.ok(payload.html.includes('cid:estimate-tracking'));
+ assert.equal(payload.attachments[0].content_id,'estimate-tracking');
+ assert.ok(!payload.text.includes(e.customer_phone));
+ assert.throws(()=>estimateEmail(e,'INV-POS-'+'A'.repeat(48),'fixture@example.invalid'));
+});
