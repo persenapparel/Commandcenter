@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-function harness({mountShowroom=false}={}){
+function harness({mountShowroom=false,documentAvailability}={}){
  let now=0,tick,deadlineTimer=null,deadlineId=0,phase='cashier',locked=false,idleLocked=false,navOptions,navActive=false,closedViews=0;
  const TestDate=class extends Date{constructor(...args){super(...(args.length?args:[now]))}static now(){return now}};
  const elements=new Map(),events={};
@@ -18,6 +18,7 @@ function harness({mountShowroom=false}={}){
   addEventListener(type,fn){events[type]=fn},
   body:{dataset:{},classList:{add(){},remove(){}}}};
  const bridge={
+  documentAvailability,
   state:()=>({employee:{firstName:'Alex',role:'cashier',expiresAt:new TestDate(3600000).toISOString()},locked,idleLocked,checkout:{phase}}),
   startShift:async()=>({firstName:'Alex',role:'cashier',expiresAt:new TestDate(3600000).toISOString()}),handToCustomer:async()=>{phase='guest'},
   lockForIdle(){if(locked||!['cashier','payment'].includes(phase))return false;locked=true;idleLocked=true;return true},
@@ -26,7 +27,7 @@ function harness({mountShowroom=false}={}){
  const window={addEventListener(type,fn){events[type]=fn},
   setTimeout(fn,ms){deadlineTimer={fn,at:now+ms,id:++deadlineId};return deadlineId},
   clearTimeout(id){if(deadlineTimer?.id===id)deadlineTimer=null},
-  PersenPOSShowroomNavigation:mountShowroom?{release:Object.freeze({estimate:false,invoice:false,preorder:false,paidPreorder:false}),create(options){navOptions=options;return {available:()=>false,active:()=>navActive,recoveryBlocked:()=>false,open:async()=>false,close(){if(navActive){closedViews++;navActive=false;options.onView(null)}options.host.replaceChildren();options.host.hidden=true}}}}:undefined,
+  PersenPOSShowroomNavigation:mountShowroom?{release:Object.freeze({estimate:false,invoice:false,preorder:false,paidPreorder:false}),create(options){navOptions=options;return {available:kind=>options.isAuthorized()&&options.isCartClear()&&options.features[kind]===true,active:()=>navActive,recoveryBlocked:()=>false,open:async()=>false,close(){if(navActive){closedViews++;navActive=false;options.onView(null)}options.host.replaceChildren();options.host.hidden=true}}}}:undefined,
   PersenPOSRegister:{isShowroomCartClear:()=>true,employeeHomeBlocker:()=>null,prepareEmployeeHomeAfterShift:()=>({unfinishedCart:false}),ready:()=>true,notice(){},openEmployeeMode(){return true}},
   PersenPOSHandoffConfig:{guestEntryUrl:'https://commandcenter-4yg.pages.dev/pos-guest/'},
   PersenPOSSecureHandoff:{createStagingHandoffBridge:()=>bridge,createIsolatedGuestFrame:()=>({})}};
@@ -86,4 +87,31 @@ test('one-shot timer follows the precise activity deadline independently of the 
  h.time(42345);h.fireDeadline();assert.equal(h.bridge.state().locked,true);assert.equal(h.main.inert,true);
  h.element('swivel-return-badge').value='correct';await h.submit();assert.equal(h.deadline(),72345);
  h.time(72345);h.fireDeadline();assert.equal(h.bridge.state().locked,true);
+});
+
+
+test('idle lock invalidates pending document availability and unlock refreshes it from the server',async()=>{
+ const requests=[];
+ const h=harness({mountShowroom:true,documentAvailability:()=>new Promise(resolve=>requests.push(resolve))});
+ await h.start();
+ assert.equal(requests.length,1);
+ assert.equal(h.element('employee-home-estimate').disabled,true);
+ h.time(30000);h.fireDeadline();
+ assert.equal(h.element('employee-home-estimate').disabled,true);
+ h.element('swivel-return-badge').value='correct';await h.submit();
+ assert.equal(requests.length,2);
+ // The register runs in a separate vm realm; drain the cross-realm promise
+ // assimilation and continuations before asserting rendered state.
+ requests[1]({estimate:true,invoice:true});await new Promise(setImmediate);
+ assert.equal(h.element('employee-home-estimate').disabled,false);
+ assert.equal(h.element('employee-home-invoice').disabled,false);
+ requests[0]({estimate:false,invoice:false});await new Promise(setImmediate);
+ assert.equal(h.element('employee-home-estimate').disabled,false);
+ h.time(60000);h.fireDeadline();
+ assert.equal(h.element('employee-home-estimate').disabled,true);
+ h.element('swivel-return-badge').value='correct';await h.submit();
+ assert.equal(requests.length,3);
+ requests[2]({estimate:false,invoice:false});await new Promise(setImmediate);
+ assert.equal(h.element('employee-home-estimate').disabled,true);
+ assert.equal(h.element('employee-home-invoice').disabled,true);
 });
