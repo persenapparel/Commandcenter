@@ -44,6 +44,22 @@
  // storage or mutable build toggle grants access to unverified endpoints.
  const showroomBlocked=()=>showroom?.recoveryBlocked()===true||bridge?.state?.().estimateRecoveryRequired===true||bridge?.state?.().estimatePending===true;
  const closeShowroom=()=>showroom?.close({silent:true});
+ const documentFeatures={estimate:false,invoice:false,preorder:false,paidPreorder:false};
+ let documentCheck=0;
+ async function checkDocuments(){
+  const check=++documentCheck;
+  documentFeatures.estimate=documentFeatures.invoice=false;
+  refreshShowroomTiles();
+  let flags;
+  try{flags=await bridge?.documentAvailability?.()}catch{flags=null}
+  if(check!==documentCheck||!employeeHome||employeeHome.hidden||!canUseRegister())return;
+  for(const kind of ['estimate','invoice']){
+   documentFeatures[kind]=flags?.[kind]===true;
+   const label=employeeHome.querySelector('#employee-home-'+kind)?.querySelector?.('small');
+   if(label)label.textContent=documentFeatures[kind]?(kind==='estimate'?'Create a custom estimate':'Create an unsigned invoice draft'):'Document service unavailable or recovery required';
+  }
+  refreshShowroomTiles();
+ }
  function refreshShowroomTiles(){
   if(!employeeHome)return;
   for(const kind of ['estimate','invoice','preorder'])employeeHome.querySelector('#employee-home-'+kind).disabled=showroom?.available(kind)!==true;
@@ -104,7 +120,7 @@
     isCartClear:()=>api.isShowroomCartClear?.()===true,
     getEstimateSave:()=>methodsAvailable()?save:null,getEstimateRecovery:()=>methodsAvailable()?recover:null,getEstimateAcknowledge:()=>methodsAvailable()?ack:null,
     getPreorderAdapter:()=>null, // Existing checkout view is preview-only until paid/inquiry server routing is verified.
-    features:navigation.release,
+    features:documentFeatures,
     onView:kind=>{home.querySelector('#employee-home-menu').hidden=!!kind;home.querySelector('#employee-home-showroom-toolbar').hidden=!kind;refreshShowroomTiles();},
     onNotice:msg=>{status.textContent=msg;},
     onEstimateRecoveryRequired:()=>{status.textContent='Document recovery required. Ask the owner to reconcile before another transaction.';},
@@ -300,7 +316,7 @@
    :'Ready for your next action.';
   document.body.dataset.employeeHome='true';
   document.body.dataset.staffRole=employee.role||'cashier';
-  refreshShowroomTiles();
+  void checkDocuments();
   updateEmployeeHomeClock();lastActivity=Date.now();
   return true;
  }

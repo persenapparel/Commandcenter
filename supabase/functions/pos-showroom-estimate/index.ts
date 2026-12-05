@@ -48,7 +48,12 @@ Deno.serve(async req=>{
  const staffRPC=(name:string,args:unknown)=>request(POS+"/rest/v1/rpc/"+name,{method:"POST",headers:apiHeaders(posKey,auth.slice(7)),body:JSON.stringify(args)});
  if(body.action==="status"||body.action==="acknowledge"){
   try{
-   if(body.action==="status")return reply(200,await staffRPC("pos_estimate_recovery_status",proof));
+   if(body.action==="status"){
+    const status=await staffRPC("pos_estimate_recovery_status",proof);
+    if(!status||typeof status!=="object"||Array.isArray(status))throw Error("Invalid recovery status");
+    const enabled=status.state==="clear" && await staffRPC("pos_estimate_register_enabled",proof).catch(()=>false)===true;
+    return reply(200,{...status,register_features:{estimate:enabled,invoice:enabled&&env("POS_DRAFT_INVOICES_ENABLED")==="YES"}});
+   }
    if(!UUID.test(body.request_id||"")||!/^(EST|INV)-POS-[A-F0-9]{48}$/.test(body.invoice_number||""))return reply(400,{error:"Invalid recovery request"});
    if(await staffRPC("pos_estimate_acknowledge",{...proof,p_request:body.request_id,p_number:body.invoice_number})!==true)return reply(409,{error:"Estimate recovery not confirmed"});
    return reply(200,{acknowledged:true});

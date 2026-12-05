@@ -67,7 +67,7 @@ test('backgrounding locks cashier immediately and never interrupts customer entr
 
 test('actual cashier mounts navigation with all release gates off and synchronously clears private view on idle lock',async()=>{
  const h=harness({mountShowroom:true});await h.start();const n=h.nav();assert.ok(n);
- assert.deepEqual(n.features,{estimate:false,invoice:false,preorder:false,paidPreorder:false});
+ assert.deepEqual({...n.features},{estimate:false,invoice:false,preorder:false,paidPreorder:false});
  assert.equal(n.isAuthorized(),true);assert.equal(n.isCartClear(),true);assert.equal(n.getPreorderAdapter(),null);
  assert.equal(h.element('employee-home-invoice').disabled,true);assert.equal(h.element('employee-home-estimate').disabled,true);assert.equal(h.element('employee-home-preorder').disabled,true);
  h.simulatePrivateView();h.time(29999);h.tick();assert.equal(h.closedViews(),0);

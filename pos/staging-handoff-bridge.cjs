@@ -245,6 +245,16 @@ function createStagingHandoffBridge({
    return result.data;
   }finally{estimatePending=false}
  }
+ async function documentAvailability(){
+  assertReady();
+  const epoch=estimateEpoch,call=estimateCall;
+  const ready=()=>call&&call===estimateCall&&epoch===estimateEpoch&&!locked&&!preparing&&!estimatePending&&!coordinator.state().pending&&coordinator.state().phase==='cashier';
+  if(!ready())return {};
+  const result=await call({action:'status'});
+  if(!ready()||result?.error||result?.data?.state!=='clear')return {};
+  const flags=result.data.register_features;
+  return {estimate:flags?.estimate===true,invoice:flags?.estimate===true&&flags?.invoice===true};
+ }
  async function estimateRecoveryStatus(){
   assertReady();const current=coordinator.state(),epoch=estimateEpoch;
   if(!estimateCall||locked||preparing||estimatePending||current.pending||current.phase!=='cashier')throw Error('Unlock employee estimate register first');
@@ -271,7 +281,7 @@ function createStagingHandoffBridge({
    estimateRecoveryId=null;return true;
   }finally{estimatePending=false}
  }
- return Object.freeze({saveEstimate,estimateRecoveryStatus,acknowledgeEstimate,manualAdjustment,startShift,handToCustomer,confirmCustomerCompleted,
+ return Object.freeze({documentAvailability,saveEstimate,estimateRecoveryStatus,acknowledgeEstimate,manualAdjustment,startShift,handToCustomer,confirmCustomerCompleted,
   requireBadge,resumeWithBadge,recordCash,finishSale,unlockNextSale,lockForIdle,unlockIdle,state});
 }
 module.exports={createStagingHandoffBridge};
