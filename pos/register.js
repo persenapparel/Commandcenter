@@ -1178,7 +1178,7 @@ function validEan8(data){
 }
 by('generate-staff-badge').onclick=()=>{
  const output=by('staff-badge-setup-message');
- if(employeeSlotStatus?.reserved)return output.textContent='Employee slot already has an active badge. Choose the other slot.';
+ if(employeeSlotStatus?.reserved)return output.textContent='Employee slot already has an active badge. Choose another available slot.';
  if(!window.crypto?.getRandomValues)return output.textContent='Secure badge generation is unavailable.';
  const numbers=new Uint32Array(2);crypto.getRandomValues(numbers);
  const firstSeven=String(((numbers[0]^numbers[1])>>>0)%10000000).padStart(7,'0');
@@ -1216,7 +1216,7 @@ by('staff-badge-setup-form').addEventListener('submit',async event=>{
     owner_auth:'Owner badge or owner PIN not recognized. Nothing was saved.',
     locked:'Too many failed owner PIN attempts. Try after the lockout.',
     badge_taken:'That barcode is already assigned. Generate another.',
-    slot_taken:'This employee slot already has a badge. Select the other slot.',
+    slot_taken:'This employee slot already has a badge. Select another available slot.',
     enrollment_conflict:'The employee badge could not be saved because of a database conflict. No employee was activated; contact the owner to review staging.'
    };
    output.textContent=reasons[result?.reason]||'Badge was not saved. Check your owner credentials and retry.';
