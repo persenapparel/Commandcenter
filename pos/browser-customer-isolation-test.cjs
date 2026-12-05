@@ -14,7 +14,7 @@ assert.match(guest,/credentials:'omit'/);
 assert.match(guest,/referrerPolicy:'no-referrer'/);
 assert.match(guest,/event\.source!==window\.parent/);
 assert.match(guest,/cashierOrigin\(event\.origin\)/);
-assert.match(guest,/window\.parent\.postMessage\(\{type:'persen:checkout-ready:v1'\}/);
+assert.match(guest,/window\.parent\.postMessage\(\{type:'persen:checkout-ready:v1',preorderCheckout:!!window\.PersenPOSGuestPreorder\}/);
 assert.doesNotMatch(guest,/localStorage|sessionStorage|document\.cookie|service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY/i,
  'Guest source must not persist or contain cashier/server credentials');
 assert.match(headers,/Cache-Control: no-store/);
