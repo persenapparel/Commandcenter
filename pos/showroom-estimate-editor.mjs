@@ -1,5 +1,19 @@
 // Standalone estimate editor. The register owner must mount it only inside its authenticated cashier view.
 import {normalizeEstimate,parseMoney} from './showroom-estimate-model.mjs';
+
+// A manual customer-facing copy only after the server confirms an Estimate.
+// Never include approval credentials or invoke payment, drawer or queue RPCs.
+export function formatConfirmedEstimateCopy(estimate,answer){
+ const e=normalizeEstimate(estimate);
+ if(answer?.document_type!=='Estimate'||!/^EST-POS-[A-F0-9]{48}$/.test(answer.invoice_number||'')||answer.total_cents!==e.total_cents)throw Error('Confirmed estimate required');
+ const money=n=>'$'+(n/100).toFixed(2);
+ return ['PERSEN APPAREL','ESTIMATE — NOT PAID',answer.invoice_number,'persenapparel.com','',
+ e.customer_name,e.customer_email,e.customer_phone,'',
+ ...e.items.flatMap(i=>[i.name,...(i.description?[i.description]:[]),...(i.size?['Size: '+i.size]:[]),...(i.design?['Design: '+i.design]:[]),i.qty+' × '+money(i.unit_cents)+' = '+money(i.line_cents),'']),
+ 'Subtotal: '+money(e.subtotal_cents),'Shipping: '+money(e.shipping_cents),'TOTAL ESTIMATE: '+money(e.total_cents),'',
+ 'No payment has been collected.','Track with email verification:','https://persenapparel.com/track-estimate'].join('\n');
+}
+
 export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecovery,acknowledgeEstimate,onClose=()=>{},allowDraftInvoice=false,documentKind='Estimate'}){
  if(!(host instanceof HTMLElement)||typeof canUseRegister!=='function'||typeof saveEstimate!=='function'||typeof loadRecovery!=='function'||typeof acknowledgeEstimate!=='function'||!canUseRegister())throw Error('Unlocked employee register required');
  const invoiceOnly=documentKind==='Invoice';
@@ -8,7 +22,7 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecove
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node};
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.addEventListener('click',fn);return b};
  const field=(parent,label,type='text',value='',max=300)=>{const l=el('label',label),i=el('input');i.type=type;i.value=value;i.maxLength=max;if(type==='text'&&label.includes('$'))i.inputMode='decimal';l.append(i);parent.append(l);return i};
- let closed=false,busy=false,pending=null,saved=null,attempted=false,recoveryReady=false,recovery=null;
+ let closed=false,busy=false,pending=null,saved=null,attempted=false,recoveryReady=false,recovery=null,printWindow=null;
  const head=el('div');head.className='estimate-head';const heading=el('h2',invoiceOnly?'Invoice management · create draft':'Custom estimate'),kindLabel=el('strong',invoiceOnly?'DRAFT INVOICE — NOT PAID':'ESTIMATE — NOT PAID');head.append(heading,kindLabel);root.append(head);
  if(invoiceOnly)root.append(el('p','Create an unsigned invoice draft. Existing invoice lookup, conversion, signatures, sending and payments must be handled in Command Center until verified register management is available.'));
  const form=el('form');form.addEventListener('submit',e=>e.preventDefault());root.append(form);
@@ -39,8 +53,9 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecove
  const confirmButton=button('Owner: approve & save',()=>void submit());confirmButton.hidden=editButton.hidden=true;
  const close=button('Close',()=>{if(busy)return;if((attempted&&!saved)||recovery||saved){status.textContent='Resolve or acknowledge this estimate before closing. Locking the register remains available.';return}destroy();onClose()});
  const acknowledgeButton=button('Acknowledge saved document',()=>void acknowledge());acknowledgeButton.hidden=true;
+ const copyButton=button('Print saved estimate copy',printCopy);copyButton.hidden=true;
  const recoveryButton=button('Check recovery status',()=>void checkRecovery());recoveryButton.hidden=true;
- actions.append(...reviewButtons,editButton,confirmButton,acknowledgeButton,recoveryButton,close);
+ actions.append(...reviewButtons,editButton,confirmButton,copyButton,acknowledgeButton,recoveryButton,close);
  function freeze(on){for(const control of form.querySelectorAll('input,button'))control.disabled=on;}
  function review(print,email,kind='Estimate'){
   if(!allowed()||!recoveryReady||recovery||busy||pending||saved)return;
@@ -66,9 +81,29 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecove
    const answer=await promise;
    if(!allowed())return;
    if(!answer||answer.document_type!==(pending.document_kind||'Estimate')||typeof answer.invoice_number!=='string'||!answer.invoice_number||answer.total_cents!==pending.estimate.total_cents)throw Error('Save not confirmed');
-   saved=answer;acknowledgeButton.hidden=false;status.textContent='Saved '+answer.invoice_number+(pending.print?(answer.print_queued?' · Print queued':' · Print not confirmed'):'')+(pending.email?(answer.email_submitted?' · Email submitted (delivery not verified)':' · Email not confirmed; check Command Center before resending'):'')+(answer.document_type==='Invoice'?' · DRAFT — NOT PAID. Complete both agreement signatures in Command Center before sending or payment.':' · NOT PAID · Track at https://persenapparel.com/track-estimate');
+   saved=answer;acknowledgeButton.hidden=false;copyButton.hidden=answer.document_type!=='Estimate';status.textContent='Saved '+answer.invoice_number+(pending.print?(answer.print_queued?' · Print queued':' · Print not confirmed; check printer queue before printing a copy'):'')+(pending.email?(answer.email_submitted?' · Email submitted (delivery not verified)':' · Email not confirmed; check Command Center before resending'):'')+(answer.document_type==='Invoice'?' · DRAFT — NOT PAID. Complete both agreement signatures in Command Center before sending or payment.':' · NOT PAID · Track at https://persenapparel.com/track-estimate');
   }catch{if(!closed){status.textContent=pending?'Approval or save not confirmed. Re-enter owner badge and PIN, retry the same action; do not create a second estimate.':'Check the customer details and item amounts.'}}
   finally{owner_badge=owner_pin='';busy=false;if(!closed){confirmButton.disabled=badge.disabled=pin.disabled=!!saved;close.disabled=false;}}
+ }
+ function closePrintWindow(){if(printWindow){try{printWindow.close()}catch{}printWindow=null;}}
+ function printCopy(){
+  if(!allowed()||busy||!pending||saved?.document_type!=='Estimate')return;
+  if(pending.print&&!window.confirm('Check the Epson printer and queue first. Print a separate copy only if needed?'))return;
+  try{
+   const content=formatConfirmedEstimateCopy(pending.estimate,saved);
+   closePrintWindow();
+   const popup=window.open('','_blank','popup');
+   if(!popup)throw Error('Print window blocked');
+   printWindow=popup;popup.opener=null;
+   popup.document.title='Persen Apparel estimate';
+   const paper=popup.document.createElement('pre');
+   paper.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font:14px monospace;color:#000;background:#fff;margin:12px';
+   paper.textContent=content;
+   popup.document.body.replaceChildren(paper);
+   popup.addEventListener('afterprint',()=>{if(printWindow===popup)closePrintWindow()},{once:true});
+   if(!allowed()){closePrintWindow();return;}
+   popup.focus();popup.print();
+  }catch{closePrintWindow();if(!closed)status.textContent='Saved '+saved.invoice_number+' · Browser print unavailable. Locate this estimate in Command Center and print there. Do not create another estimate.';}
  }
  async function checkRecovery(){
   if(!allowed()||busy||pending||saved)return;
@@ -94,7 +129,7 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecove
   }catch{if(!closed){status.textContent='Acknowledgement not confirmed. Retry; do not create a duplicate estimate.';}}
   finally{busy=false;acknowledgeButton.disabled=false;}
  }
- function destroy(){if(closed)return;closed=true;clearInterval(timer);badge.value='';pin.value='';for(const control of form.querySelectorAll('input'))control.value='';root.replaceChildren();root.remove();items=[];pending=null;saved=null;}
+ function destroy(){if(closed)return;closed=true;closePrintWindow();clearInterval(timer);badge.value='';pin.value='';for(const control of form.querySelectorAll('input'))control.value='';root.replaceChildren();root.remove();items=[];pending=null;saved=null;}
  form.addEventListener('input',preview);const timer=setInterval(()=>{if(!canUseRegister())destroy()},100);add();void checkRecovery();
  return Object.freeze({destroy});
 }
