@@ -131,6 +131,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -d showroom_destination_test -f pos/tests/showroom-paid-destination-sql-test.sql
       - name: Run disposable preorder backend and shared incoming reservation race
         run: bash pos/tests/run-showroom-preorder-disposable.sh
+      - name: Test hosted guest pairing gate against synthetic responses
+        run: node pos/verify-hosted-guest-pairing.mjs --self-test
       - name: Build separate credential-free customer-origin project (CI placeholders only)
         run: |
           node pos/build-guest-pages.mjs
