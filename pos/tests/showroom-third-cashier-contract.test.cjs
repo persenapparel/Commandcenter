@@ -13,3 +13,11 @@ assert.ok(sql.includes('p_register_id for update;'));
 assert.ok(sql.includes('REVOKE ALL ON FUNCTION public.pos_owner_enroll_badge(integer,text,text,text,text,text)'));
 assert.ok(!/create or replace function public\.pos_owner_set_badge_register_access/i.test(sql));
 });
+
+test('employee enrollment copy reflects all three supported slots',()=>{
+const html=read('register.html');
+assert.ok(html.includes('Set up employee badges'));
+assert.ok(html.includes('each employee (up to three slots)'));
+assert.ok(!html.includes('Set up two employee badges'));
+assert.ok(!html.includes('each of your two employees'));
+});
