@@ -4,12 +4,16 @@ const root=document.getElementById('checkout');
 const validId=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(value);
 const validToken=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 function cashierOrigin(value){try{const u=new URL(value),h=u.hostname.toLowerCase();return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname==='/'&&(u.origin==='https://pos.persenapparel.com'||h==='persen-pos-staging.pages.dev'||h.endsWith('.persen-pos-staging.pages.dev'));}catch(_){return false}}
-let token='',checkoutId='',started=false,submitted=false,busy=false,authorizedCashierOrigin='',expectedKind='retail';
+let token='',checkoutId='',started=false,submitted=false,busy=false,authorizedCashierOrigin='',expectedKind='retail',expiresAt=null,expiryTimer=null;
 const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node};
-function unavailable(){root.replaceChildren(el('main'));const panel=root.firstChild;panel.append(el('h1','Checkout is temporarily unavailable'),el('p','Please return the iPad to your cashier. No sale was completed.'))}
+function unavailable(expired=false){root.replaceChildren(el('main'));const panel=root.firstChild;panel.append(el('h1',expired?'Checkout session expired':'Checkout is temporarily unavailable'),el('p',expired?'Return the iPad to your cashier. The owner must review this unfinished checkout before starting another. No payment was taken by this screen.':'Please return the iPad to your cashier. No sale was completed.'))}
+function expired(){return expiresAt!==null&&Date.now()>=expiresAt}
+function stopExpiry(){if(expiryTimer!==null){clearTimeout(expiryTimer);expiryTimer=null;}}
+function expireSession(){if(submitted)return;token='';stopExpiry();unavailable(true)}
+function armExpiry(value){if(value===undefined)return true;if(typeof value!=='string'||!Number.isFinite(Date.parse(value)))return false;expiresAt=Date.parse(value);if(expired()){expireSession();return false}expiryTimer=setTimeout(expireSession,Math.min(expiresAt-Date.now(),2147483647));return true}
 function loading(){root.replaceChildren(el('main'));root.firstChild.append(el('h1','Preparing your checkout'),el('p','Please wait while your order is loaded.'))}
 function controller(){const c=new AbortController(),timer=setTimeout(()=>c.abort(),8000);return{signal:c.signal,done:()=>clearTimeout(timer)}}
-async function request(action,body){if(!token||busy)throw Error('Checkout unavailable');busy=true;const abort=controller();try{const response=await fetch(BASE+'/guest-checkout/'+action,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:abort.signal,headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!response||!response.ok)throw Error('Checkout unavailable');const result=await response.json();if(!result||typeof result!=='object'||Array.isArray(result))throw Error('Checkout unavailable');return result;}finally{abort.done();busy=false}}
+async function request(action,body){if(expired()||!token||busy)throw Error('Checkout unavailable');busy=true;const abort=controller();try{const response=await fetch(BASE+'/guest-checkout/'+action,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:abort.signal,headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!response||!response.ok)throw Error('Checkout unavailable');const result=await response.json();if(action==='view'&&expired())throw Error('Checkout unavailable');if(!result||typeof result!=='object'||Array.isArray(result))throw Error('Checkout unavailable');return result;}finally{abort.done();busy=false}}
 function validSnapshot(value){return value&&value.checkoutId===checkoutId&&Array.isArray(value.items)&&value.items.length>0&&value.items.length<=80&&typeof value.total==='string'&&value.items.every(item=>item&&typeof item.name==='string'&&item.name.length<=120&&Number.isInteger(item.quantity)&&item.quantity>0&&typeof item.lineTotal==='string'&&item.lineTotal.length<=40)}
 
 /* The isolated, credential-free page embeds the SAME customer-screen
@@ -408,7 +412,8 @@ function createGuestApi(){
    },
    async submit(answers){
      if(submitted)throw Error('Checkout already submitted');
-     submitted=true;
+     if(expired()){expireSession();throw Error('Checkout session expired');}
+     submitted=true;stopExpiry();
      try{
        const payload={
          checkoutId,
@@ -438,9 +443,10 @@ async function begin(){
       cashierOrigin:authorizedCashierOrigin
    });
    await controller.start();
- }catch(_){token='';unavailable();}
+   if(expired()&&!submitted)expireSession();
+ }catch(_){token='';stopExpiry();unavailable(expired());}
 }
 
-function onMessage(event){if(started||event.source!==window.parent||event.data?.type!=='persen:checkout-bootstrap:v1'||!cashierOrigin(event.origin))return;const nextId=event.data.checkoutId,nextToken=event.data.capability,nextKind=event.data.checkoutKind??'retail';if(!validId(nextId)||!validToken(nextToken)||!['retail','christmas_preorder'].includes(nextKind))return;expectedKind=nextKind;started=true;window.removeEventListener('message',onMessage);checkoutId=nextId;token=nextToken;authorizedCashierOrigin=event.origin;void begin()}
+function onMessage(event){if(started||event.source!==window.parent||event.data?.type!=='persen:checkout-bootstrap:v1'||!cashierOrigin(event.origin))return;const nextId=event.data.checkoutId,nextToken=event.data.capability,nextKind=event.data.checkoutKind??'retail';if(!validId(nextId)||!validToken(nextToken)||!['retail','christmas_preorder'].includes(nextKind))return;expectedKind=nextKind;started=true;window.removeEventListener('message',onMessage);checkoutId=nextId;token=nextToken;authorizedCashierOrigin=event.origin;if(!armExpiry(event.data.expiresAt)){token='';unavailable(expired());return;}void begin()}
 window.addEventListener('message',onMessage);try{window.parent.postMessage({type:'persen:checkout-ready:v1',preorderCheckout:!!window.PersenPOSGuestPreorder},'*')}catch(_){unavailable()}
 })();
