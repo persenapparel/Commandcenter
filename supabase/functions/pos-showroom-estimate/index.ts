@@ -51,7 +51,8 @@ Deno.serve(async req=>{
    if(body.action==="status"){
     const status=await staffRPC("pos_estimate_recovery_status",proof);
     if(!status||typeof status!=="object"||Array.isArray(status))throw Error("Invalid recovery status");
-    return reply(200,{...status,register_features:{estimate:true,invoice:env("POS_DRAFT_INVOICES_ENABLED")==="YES"}});
+    const enabled=status.state==="clear" && await staffRPC("pos_estimate_register_enabled",proof).catch(()=>false)===true;
+    return reply(200,{...status,register_features:{estimate:enabled,invoice:enabled&&env("POS_DRAFT_INVOICES_ENABLED")==="YES"}});
    }
    if(!UUID.test(body.request_id||"")||!/^(EST|INV)-POS-[A-F0-9]{48}$/.test(body.invoice_number||""))return reply(400,{error:"Invalid recovery request"});
    if(await staffRPC("pos_estimate_acknowledge",{...proof,p_request:body.request_id,p_number:body.invoice_number})!==true)return reply(409,{error:"Estimate recovery not confirmed"});
