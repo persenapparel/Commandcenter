@@ -4,7 +4,7 @@ const root=document.getElementById('checkout');
 const validId=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(value);
 const validToken=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 function cashierOrigin(value){try{const u=new URL(value),h=u.hostname.toLowerCase();return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname==='/'&&(u.origin==='https://pos.persenapparel.com'||h==='persen-pos-staging.pages.dev'||h.endsWith('.persen-pos-staging.pages.dev'));}catch(_){return false}}
-let token='',checkoutId='',started=false,submitted=false,busy=false,authorizedCashierOrigin='';
+let token='',checkoutId='',started=false,submitted=false,busy=false,authorizedCashierOrigin='',expectedKind='retail';
 const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node};
 function unavailable(){root.replaceChildren(el('main'));const panel=root.firstChild;panel.append(el('h1','Checkout is temporarily unavailable'),el('p','Please return the iPad to your cashier. No sale was completed.'))}
 function loading(){root.replaceChildren(el('main'));root.firstChild.append(el('h1','Preparing your checkout'),el('p','Please wait while your order is loaded.'))}
@@ -36,7 +36,8 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
   if (here.protocol !== 'https:' || cashier.protocol !== 'https:' || here.origin === cashier.origin)
     throw Error('Isolated HTTPS customer origin required');
 
-  const steps = ['review', 'phone', 'email', 'payment', 'confirm'];
+  let steps = ['review', 'phone', 'email', 'payment', 'confirm'];
+  let preorder = null;
   const paymentNames = Object.freeze({cash:'Cash', venmo:'Venmo', applecash:'Apple Cash'});
   const answers = {phone:'', email:'', payment:'', marketing:false};
   let phase = 'loading', snapshot = null, stepIndex = 0, busy = false;
@@ -182,6 +183,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
     }
     progress(panel);
     const name = steps[stepIndex];
+    if (preorder) line(panel, 'p', 'CHRISTMAS PREORDER · Full payment upfront; no deposits. Delayed fulfillment; no delivery date guaranteed.', 'guest-notice');
     if (stepIndex > 0) {
       const totalBar = line(panel, 'div', undefined, 'guest-total-strip');
       line(totalBar, 'span', 'Your total');
@@ -191,6 +193,11 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       line(panel, 'div', '01 · YOUR ORDER', 'guest-section-tag');
       line(panel, 'h1', 'Here is your total.');
       line(panel, 'p', 'Review your items before continuing.', 'guest-muted');
+      if (preorder) {
+        line(panel, 'p', 'Subtotal ' + preorder.subtotal + ' · Shipping ' + preorder.shipping, 'guest-muted');
+        line(panel, 'p', preorder.fulfillment === 'pickup' ? 'Free local pickup' : 'Shipping to your supplied address', 'guest-muted');
+        line(panel, 'p', 'Payment: not paid · Full amount due: ' + preorder.amountDue + ' · Incoming stock reserved; fulfillment delayed.', 'guest-muted');
+      }
       line(panel, 'div', snapshot.total, 'guest-grand-total');
       const items = line(panel, 'ul', undefined, 'guest-items');
       snapshot.items.forEach(item => {
@@ -265,7 +272,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
         ['venmo', 'V', 'Venmo', 'Your cashier will confirm the transfer'],
         ['applecash', '●', 'Apple Cash', 'Your cashier will confirm the transfer']
       ];
-      choices.forEach(choice => {
+      choices.filter(choice => !preorder || preorder.methods.includes(choice[0])).forEach(choice => {
         const label = line(options, 'label', undefined, 'guest-payment-option');
         const input = el('input');
         input.type = 'radio';
@@ -287,8 +294,8 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       });
       line(panel, 'p', 'Selecting a method does not send money or charge your account.', 'guest-notice');
       navigation(panel, 'Next →', () => {
-        if (!answers.payment) return 'Please select Cash, Venmo, or Apple Cash.';
-        setStep(4);
+        if (!answers.payment || (preorder && !preorder.methods.includes(answers.payment))) return preorder ? 'Choose an available payment method.' : 'Please select Cash, Venmo, or Apple Cash.';
+        setStep(steps.length - 1);
         return '';
       }, false);
     } else if (name === 'confirm') {
@@ -301,7 +308,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       // No typed-signature substitute: the current staging backend does not
       // support storing authentic finger-drawn strokes. Remove signature
       // collection until real private drawing storage is implemented.
-      line(panel, 'p', 'No signature is needed for this test. Your cashier will verify payment and finish the sale.', 'guest-notice');
+      line(panel, 'p', preorder ? 'Your cashier must independently verify payment. Your preorder is not available for immediate pickup or shipment.' : 'No signature is needed for this test. Your cashier will verify payment and finish the sale.', 'guest-notice');
       const marketingLabel = line(panel, 'label', undefined, 'guest-check-row');
       const marketing = el('input');
       marketing.type = 'checkbox';
@@ -311,6 +318,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       line(marketingLabel, 'span', 'Optional: I agree to receive Persen Apparel promotional messages.');
       const errors = navigation(panel, 'Submit & return to cashier →', () => {
         if (busy) return '';
+        if (preorder && !preorder.methods.includes(answers.payment)) return 'Payment option is unavailable. Ask your cashier.';
         answers.marketing = marketing.checked;
         busy = true;
         const submitButton = panel.querySelector ? panel.querySelector('.guest-next') : null;
@@ -325,6 +333,12 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
           paymentPreference: answers.payment==='venmo'?'venmo_info':
             answers.payment==='applecash'?'apple_cash_info':'cash'
         };
+        if (preorder) {
+          delete payload.phone; delete payload.email;
+          payload.kind = 'christmas_preorder';
+          payload.delayedFulfillmentAcknowledged = true;
+          payload.paymentPolicy = 'full_upfront';
+        }
         // Never send a client-selected tender as if it were an authorized payment.
         Promise.resolve().then(() => guestApi.submit(payload)).then(result => {
           if (!result || result.accepted !== true) throw Error('Guest submit rejected');
@@ -346,7 +360,14 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
   async function start() {
     draw();
     try {
-      const data = await guestApi.view();
+      let data = await guestApi.view();
+      if (data?.kind === 'christmas_preorder') {
+        if (!window.PersenPOSGuestPreorder) throw Error('Preorder summary unavailable');
+        preorder = window.PersenPOSGuestPreorder.snapshot(data, data.checkoutId);
+        if (!preorder.methods.length || preorder.paymentStatus !== 'not_paid') throw Error('Preorder payment unavailable');
+        steps = ['review', 'payment', 'confirm'];
+        data = {...data, items:preorder.items, total:preorder.total};
+      } else if (data?.kind && data.kind !== 'retail') throw Error('Unsupported checkout');
       if (!data || typeof data.checkoutId !== 'string' ||
           !Array.isArray(data.items) || typeof data.total !== 'string' ||
           data.items.some(item => typeof item.name !== 'string' ||
@@ -368,12 +389,20 @@ if (typeof module !== 'undefined') module.exports = { createCustomerCheckout };
  return module.exports.createCustomerCheckout;
 })();
 function createGuestApi(){
+ let preorderMethods = null;
  return Object.freeze({
    async view(){
      if(submitted)throw Error('Checkout already submitted');
      try{
        const snapshot=await request('view',{checkoutId});
-       if(!validSnapshot(snapshot))throw Error('Invalid checkout snapshot');
+       if(expectedKind==='christmas_preorder'&&snapshot?.kind!=='christmas_preorder')throw Error('Preorder response unavailable');
+       if(expectedKind==='retail'&&snapshot?.kind==='christmas_preorder')throw Error('Unexpected preorder response');
+       if(snapshot?.kind==='christmas_preorder'){
+         if(!window.PersenPOSGuestPreorder)throw Error('Preorder unavailable');
+         const p=window.PersenPOSGuestPreorder.snapshot(snapshot,checkoutId);
+         if(!p.methods.length)throw Error('Preorder unavailable');
+         preorderMethods=p.methods;
+       }else if(!validSnapshot(snapshot)||(snapshot.kind&&snapshot.kind!=='retail'))throw Error('Invalid checkout snapshot');
        return snapshot;
      }catch(_){token='';throw Error('Checkout unavailable');}
    },
@@ -388,6 +417,12 @@ function createGuestApi(){
          marketingConsent:answers.marketingConsent===true,
          paymentPreference:['cash','venmo_info','apple_cash_info'].includes(answers.paymentPreference)?answers.paymentPreference:'cash'
        };
+       if(preorderMethods!==null){
+         const method=answers.paymentPreference==='venmo_info'?'venmo':answers.paymentPreference;
+         if(answers.kind!=='christmas_preorder'||answers.delayedFulfillmentAcknowledged!==true||answers.paymentPolicy!=='full_upfront'||!preorderMethods.includes(method))throw Error('Preorder unavailable');
+         delete payload.phone;delete payload.email;
+         payload.kind='christmas_preorder';payload.delayedFulfillmentAcknowledged=true;payload.paymentPolicy='full_upfront';
+       }
        const result=await request('submit',payload);
        if(result.accepted!==true)throw Error('Checkout unavailable');
        return {accepted:true};
@@ -406,6 +441,6 @@ async function begin(){
  }catch(_){token='';unavailable();}
 }
 
-function onMessage(event){if(started||event.source!==window.parent||event.data?.type!=='persen:checkout-bootstrap:v1'||!cashierOrigin(event.origin))return;const nextId=event.data.checkoutId,nextToken=event.data.capability;if(!validId(nextId)||!validToken(nextToken))return;started=true;window.removeEventListener('message',onMessage);checkoutId=nextId;token=nextToken;authorizedCashierOrigin=event.origin;void begin()}
-window.addEventListener('message',onMessage);try{window.parent.postMessage({type:'persen:checkout-ready:v1'},'*')}catch(_){unavailable()}
+function onMessage(event){if(started||event.source!==window.parent||event.data?.type!=='persen:checkout-bootstrap:v1'||!cashierOrigin(event.origin))return;const nextId=event.data.checkoutId,nextToken=event.data.capability,nextKind=event.data.checkoutKind??'retail';if(!validId(nextId)||!validToken(nextToken)||!['retail','christmas_preorder'].includes(nextKind))return;expectedKind=nextKind;started=true;window.removeEventListener('message',onMessage);checkoutId=nextId;token=nextToken;authorizedCashierOrigin=event.origin;void begin()}
+window.addEventListener('message',onMessage);try{window.parent.postMessage({type:'persen:checkout-ready:v1',preorderCheckout:!!window.PersenPOSGuestPreorder},'*')}catch(_){unavailable()}
 })();
