@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-function harness({mountShowroom=false}={}){
+function harness({mountShowroom=false,role='cashier'}={}){
  let now=0,tick,phase='cashier',locked=false,idleLocked=false,navOptions,navActive=false,closedViews=0;
  const TestDate=class extends Date{constructor(...args){super(...(args.length?args:[now]))}static now(){return now}};
  const elements=new Map(),events={};
@@ -17,9 +17,9 @@ function harness({mountShowroom=false}={}){
   querySelector:()=>null,querySelectorAll:selector=>selector==='body > main, body > header'?[main,header]:dialog.open?[dialog]:[],
   addEventListener(type,fn){events[type]=fn},
   body:{dataset:{},classList:{add(){},remove(){}}}};
- const bridge={
-  state:()=>({employee:{firstName:'Alex',role:'cashier',expiresAt:new TestDate(3600000).toISOString()},locked,idleLocked,checkout:{phase}}),
-  startShift:async()=>({firstName:'Alex',role:'cashier',expiresAt:new TestDate(3600000).toISOString()}),handToCustomer:async()=>{phase='guest'},
+ const bridge={manualAdjustment:async()=>({sales:[]}),
+  state:()=>({employee:{firstName:'Alex',role,expiresAt:new TestDate(3600000).toISOString()},locked,idleLocked,checkout:{phase}}),
+  startShift:async()=>({firstName:'Alex',role,expiresAt:new TestDate(3600000).toISOString()}),handToCustomer:async()=>{phase='guest'},
   lockForIdle(){if(locked||!['cashier','payment'].includes(phase))return false;locked=true;idleLocked=true;return true},
   async unlockIdle(badge){if(badge!=='correct')throw Error('denied');locked=false;idleLocked=false;return {firstName:'Alex'}}
  };
@@ -73,4 +73,15 @@ test('actual cashier mounts navigation with all release gates off and synchronou
  h.simulatePrivateView();h.time(29999);h.tick();assert.equal(h.closedViews(),0);
  h.time(30000);h.tick();assert.equal(h.closedViews(),1);assert.equal(n.host.hidden,true);assert.equal(h.main.inert,true);assert.equal(n.isAuthorized(),false);
  h.element('swivel-return-badge').value='correct';await h.submit();assert.equal(n.host.hidden,true);assert.equal(h.closedViews(),1);
+});
+
+test('only owner shifts get return and exchange controls',async()=>{
+ for(const role of ['owner','cashier']){
+  const h=harness({role});await h.start();
+  for(const id of ['returns','exchange']){
+   const tile=h.element('employee-home-'+id);
+   assert.equal(tile.disabled,role!=='owner');
+   assert.equal(typeof tile.listeners.click,'function');
+  }
+ }
 });
