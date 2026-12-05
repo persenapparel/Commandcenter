@@ -38,7 +38,23 @@
   return url;
  }
  let cashier=null,entry=null,bridge=null,guestFrame=null,transition=false;
- let lastActivity=Date.now();
+ let lastActivity=Date.now(),idleDeadlineTimer=null;
+ function armIdleDeadline(){
+  // The interval remains a fallback for Safari suspension and asynchronous
+  // transitions. A one-shot timer also locks at the actual activity deadline,
+  // rather than waiting for the next unrelated one-second polling tick.
+  if(typeof window.setTimeout!=='function'||typeof window.clearTimeout!=='function')return;
+  if(idleDeadlineTimer!==null)window.clearTimeout(idleDeadlineTimer);
+  idleDeadlineTimer=null;
+  if(!bridge?.state?.().employee)return;
+  const remaining=Math.max(0,30000-(Date.now()-lastActivity));
+  idleDeadlineTimer=window.setTimeout(()=>{
+   idleDeadlineTimer=null;
+   if(Date.now()-lastActivity<30000){armIdleDeadline();return;}
+   checkIdle();
+  },remaining);
+ }
+ function markActivity(){lastActivity=Date.now();armIdleDeadline();}
  let employeeHome=null,employeeHomeClock=null,showroom=null;
  // Local cashier-only lifecycle. The release object is frozen OFF; no URL,
  // storage or mutable build toggle grants access to unverified endpoints.
@@ -317,7 +333,7 @@
   document.body.dataset.employeeHome='true';
   document.body.dataset.staffRole=employee.role||'cashier';
   void checkDocuments();
-  updateEmployeeHomeClock();lastActivity=Date.now();
+  updateEmployeeHomeClock();markActivity();
   return true;
  }
  setInterval(updateEmployeeHomeClock,30000);
@@ -326,7 +342,7 @@
   overlay.hidden=true;
   document.body.classList.remove('swivel-customer-active');
   coverCashier(false);
-  lastActivity=Date.now();
+  markActivity();
  }
  function clearGuest({keepLocked=false}={}){
   try{guestFrame?.dispose?.()}catch(_){}
@@ -418,7 +434,7 @@
    if(checkIdle()){
     event.preventDefault();event.stopImmediatePropagation();return;
    }
-   if(!bridge?.state?.().locked)lastActivity=Date.now();
+   if(!bridge?.state?.().locked)markActivity();
   },true);
  }
  document.addEventListener('visibilitychange',()=>{
@@ -580,7 +596,7 @@
    }
    if(!showEmployeeHome(employee))throw Error('Employee home is unavailable');
    shiftDialog.close();
-   lastActivity=Date.now();
+   markActivity();
    message('Hello, '+employee.firstName+'! Choose your next register action.');
    transition=false;refreshShowroomTiles();
   }catch(error){
