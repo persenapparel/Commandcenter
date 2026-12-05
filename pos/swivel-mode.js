@@ -59,9 +59,14 @@
  // Local cashier-only lifecycle. The release object is frozen OFF; no URL,
  // storage or mutable build toggle grants access to unverified endpoints.
  const showroomBlocked=()=>showroom?.recoveryBlocked()===true||bridge?.state?.().estimateRecoveryRequired===true||bridge?.state?.().estimatePending===true;
- const closeShowroom=()=>showroom?.close({silent:true});
+ const closeShowroom=()=>{invalidateDocuments();showroom?.close({silent:true});};
  const documentFeatures={estimate:false,invoice:false,preorder:false,paidPreorder:false};
  let documentCheck=0;
+ function invalidateDocuments(){
+  documentCheck++;
+  documentFeatures.estimate=documentFeatures.invoice=false;
+  refreshShowroomTiles();
+ }
  async function checkDocuments(){
   const check=++documentCheck;
   documentFeatures.estimate=documentFeatures.invoice=false;
@@ -646,6 +651,8 @@
     returnBadge.value='';
     resetOverlay();
     api.refreshExternalApprovalUI?.();
+    // Recheck authenticated document availability after a register lock.
+    if(employeeHome&&!employeeHome.hidden&&document.body.dataset.employeeHome==='true'&&state()?.phase==='cashier')void checkDocuments();
     message('Hello, '+verified.firstName+'! Continue your current order.');
    }else if(state()?.phase==='home'&&bridge?.state?.().locked){
     const verified=await bridge.unlockNextSale(badge);
