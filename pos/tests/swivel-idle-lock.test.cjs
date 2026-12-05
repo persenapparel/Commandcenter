@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 function harness({mountShowroom=false}={}){
- let now=0,tick,phase='cashier',locked=false,idleLocked=false,navOptions,navActive=false,closedViews=0;
+ let now=0,tick,deadlineTimer=null,deadlineId=0,phase='cashier',locked=false,idleLocked=false,navOptions,navActive=false,closedViews=0;
  const TestDate=class extends Date{constructor(...args){super(...(args.length?args:[now]))}static now(){return now}};
  const elements=new Map(),events={};
  function element(id){
@@ -24,6 +24,8 @@ function harness({mountShowroom=false}={}){
   async unlockIdle(badge){if(badge!=='correct')throw Error('denied');locked=false;idleLocked=false;return {firstName:'Alex'}}
  };
  const window={addEventListener(type,fn){events[type]=fn},
+  setTimeout(fn,ms){deadlineTimer={fn,at:now+ms,id:++deadlineId};return deadlineId},
+  clearTimeout(id){if(deadlineTimer?.id===id)deadlineTimer=null},
   PersenPOSShowroomNavigation:mountShowroom?{release:Object.freeze({estimate:false,invoice:false,preorder:false,paidPreorder:false}),create(options){navOptions=options;return {available:()=>false,active:()=>navActive,recoveryBlocked:()=>false,open:async()=>false,close(){if(navActive){closedViews++;navActive=false;options.onView(null)}options.host.replaceChildren();options.host.hidden=true}}}}:undefined,
   PersenPOSRegister:{isShowroomCartClear:()=>true,employeeHomeBlocker:()=>null,prepareEmployeeHomeAfterShift:()=>({unfinishedCart:false}),ready:()=>true,notice(){},openEmployeeMode(){return true}},
   PersenPOSHandoffConfig:{guestEntryUrl:'https://commandcenter-4yg.pages.dev/pos-guest/'},
@@ -36,6 +38,8 @@ function harness({mountShowroom=false}={}){
  return {element,main,header,dialog,document,bridge,submit,nav:()=>navOptions,closedViews:()=>closedViews,simulatePrivateView:()=>{navActive=true;navOptions.onView('estimate');navOptions.host.hidden=false},
   async start(){element('swivel-badge').value='badge';element('swivel-pin').value='1234';await element('swivel-shift-form').listeners.submit({preventDefault(){}});phase='cashier'},
   time:value=>{now=value},tick:()=>tick(),phase:value=>{phase=value},
+  deadline:()=>deadlineTimer?.at,
+  fireDeadline(){if(!deadlineTimer)throw Error('No deadline timer scheduled');const timer=deadlineTimer;deadlineTimer=null;timer.fn()},
   event(type){let prevented=false,stopped=false;events[type]({preventDefault(){prevented=true},stopImmediatePropagation(){stopped=true}});return {prevented,stopped}}
  };
 }
@@ -73,4 +77,13 @@ test('actual cashier mounts navigation with all release gates off and synchronou
  h.simulatePrivateView();h.time(29999);h.tick();assert.equal(h.closedViews(),0);
  h.time(30000);h.tick();assert.equal(h.closedViews(),1);assert.equal(n.host.hidden,true);assert.equal(h.main.inert,true);assert.equal(n.isAuthorized(),false);
  h.element('swivel-return-badge').value='correct';await h.submit();assert.equal(n.host.hidden,true);assert.equal(h.closedViews(),1);
+});
+
+test('one-shot timer follows the precise activity deadline independently of the polling interval',async()=>{
+ const h=harness();await h.start();assert.equal(h.deadline(),30000);
+ h.time(12345);h.event('pointerdown');assert.equal(h.deadline(),42345);
+ h.time(42344);h.fireDeadline();assert.equal(h.bridge.state().locked,false);assert.equal(h.deadline(),42345);
+ h.time(42345);h.fireDeadline();assert.equal(h.bridge.state().locked,true);assert.equal(h.main.inert,true);
+ h.element('swivel-return-badge').value='correct';await h.submit();assert.equal(h.deadline(),72345);
+ h.time(72345);h.fireDeadline();assert.equal(h.bridge.state().locked,true);
 });
