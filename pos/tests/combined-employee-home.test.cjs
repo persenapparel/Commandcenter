@@ -41,7 +41,7 @@ test('unverified showroom tiles start disabled; handlers delegate only to guarde
  const h=harness();
  for(const id of ['preorder','estimate','invoice','returns','exchange'])assert.match(src,new RegExp('id="employee-home-'+id+'" type="button" disabled'));
  for(const id of ['preorder','estimate','invoice']){assert.equal(h.click(id),true);assert.equal(h.calls.at(-1),'showroom:'+id)}
- for(const id of ['returns','exchange'])assert.equal(h.handlers['#employee-home-'+id],undefined);
+ for(const id of ['returns','exchange'])assert.equal(h.click(id),false);
 });
 test('local pending recovery or active showroom blocks competing transactions but not locking',()=>{
  for(const opts of [{recovery:true},{active:true}]){
