@@ -1,0 +1,75 @@
+name: Holiday shipping SQL regression
+on:
+  pull_request:
+    paths:
+      - 'pos/sql/holiday_shipping_at_100_20261205_REVIEW_ONLY.sql'
+      - '.github/workflows/holiday-shipping-sql.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shipping-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: shipping_test
+          POSTGRES_PASSWORD: fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shipping_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: fixture_only
+      PGDATABASE: shipping_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create disposable legacy shipping fixture
+        run: |
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create role service_role nologin;
+          create schema holiday_shop;
+          create function holiday_shop.shipping_fee(p_subtotal integer, p_fulfillment text)
+          returns integer language sql immutable strict set search_path to ''
+          as $function$
+            SELECT CASE WHEN p_fulfillment = 'pickup' OR p_subtotal > 10000 THEN 0 ELSE 895 END
+          $function$;
+          revoke all on function holiday_shop.shipping_fee(integer,text) from public, anon, authenticated;
+          grant execute on function holiday_shop.shipping_fee(integer,text) to service_role;
+          SQL
+      - name: Apply exact reviewed SQL twice to test idempotency
+        run: |
+          for attempt in 1 2; do
+            psql -X -v ON_ERROR_STOP=1 -f pos/sql/holiday_shipping_at_100_20261205_REVIEW_ONLY.sql
+          done
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          do $test$
+          begin
+            if not has_function_privilege('service_role','holiday_shop.shipping_fee(integer,text)','EXECUTE')
+              or holiday_shop.shipping_fee(10000,'shipping') is distinct from 0 then
+              raise exception 'Shipping migration did not preserve service execution or boundary';
+            end if;
+          end $test$;
+          SQL
+      - name: Ensure changed source is refused
+        run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          create or replace function holiday_shop.shipping_fee(p_subtotal integer, p_fulfillment text)
+          returns integer language sql immutable strict set search_path to ''
+          as $function$ select 999 $function$;
+          SQL
+          if psql -X -v ON_ERROR_STOP=1 -f pos/sql/holiday_shipping_at_100_20261205_REVIEW_ONLY.sql; then
+            echo "Unexpectedly accepted changed function"; exit 1
+          fi
+          test "$(psql -X -Atc "select holiday_shop.shipping_fee(10000,'shipping')")" = 999
