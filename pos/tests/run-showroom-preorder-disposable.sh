@@ -40,6 +40,7 @@ if [[ "$mode" == --retail-only ]]; then
  psql_local -f inventory/inventory-hub-2026.sql
  psql_local -c 'create role service_role nologin; alter table public.stock_items enable row level security'
  bash pos/sql/render-retail-production-migration.sh | psql_local
+ psql_local -f pos/sql/retail-production-cash-only.sql
  blockers="$(psql_local -At -f pos/sql/retail-release-preflight.sql)"
  if [[ -n "$blockers" ]]; then
   printf '%s\n' "$blockers" >&2

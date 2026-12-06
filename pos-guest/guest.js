@@ -34,7 +34,7 @@ const createCustomerCheckout=(()=>{
  * tender. Cashier verification and server-authorized Finish Order are required.
  * Never mount this controller on the authenticated cashier origin.
  */
-function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
+function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnly = false }) {
   if (!root || typeof root.replaceChildren !== 'function') throw Error('Missing root');
   if (!guestApi || typeof guestApi.view !== 'function' || typeof guestApi.submit !== 'function')
     throw Error('Verified guest API required');
@@ -280,7 +280,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
         ['venmo', 'V', 'Venmo', 'Your cashier will confirm the transfer'],
         ['applecash', '●', 'Apple Cash', 'Your cashier will confirm the transfer']
       ];
-      choices.filter(choice => !preorder || preorder.methods.includes(choice[0])).forEach(choice => {
+      choices.filter(choice => preorder ? preorder.methods.includes(choice[0]) : (!cashOnly || choice[0]==='cash')).forEach(choice => {
         const label = line(options, 'label', undefined, 'guest-payment-option');
         const input = el('input');
         input.type = 'radio';
@@ -302,7 +302,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       });
       line(panel, 'p', 'Selecting a method does not send money or charge your account.', 'guest-notice');
       navigation(panel, 'Next →', () => {
-        if (!answers.payment || (preorder && !preorder.methods.includes(answers.payment))) return preorder ? 'Choose an available payment method.' : 'Please select Cash, Venmo, or Apple Cash.';
+        if (!answers.payment || (preorder && !preorder.methods.includes(answers.payment))) return preorder || cashOnly ? 'Choose an available payment method.' : 'Please select Cash, Venmo, or Apple Cash.';
         setStep(steps.length - 1);
         return '';
       }, false);
@@ -444,7 +444,7 @@ async function begin(){
    if(!cashierOrigin(authorizedCashierOrigin))throw Error('Invalid cashier origin');
    const controller=createCustomerCheckout({
       root, guestApi:createGuestApi(), origin:location.origin,
-      cashierOrigin:authorizedCashierOrigin
+      cashierOrigin:authorizedCashierOrigin, cashOnly:production
    });
    await controller.start();
    if(expired()&&!submitted)expireSession();
