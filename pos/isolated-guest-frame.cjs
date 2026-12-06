@@ -63,6 +63,10 @@ function createIsolatedGuestFrame({window,container,cashierOrigin,guestOrigin,gu
     if(settled||current!==frame||event.origin!==guest.origin||
        event.source!==frame.contentWindow||
        event.data?.type!=='persen:checkout-ready:v1')return;
+    // A slow iframe must not receive a capability that expired during READY.
+    if(expiresAt!==undefined&&Date.parse(expiresAt)<=Date.now()){
+     rejectLocked(Error('Guest checkout authorization expired'));return;
+    }
     if(checkoutKind==='christmas_preorder'&&event.data.preorderCheckout!==true){rejectLocked(Error('Customer checkout does not support preorders'));return;}
     settled=true;cleanup();
     try{
