@@ -62,3 +62,17 @@ else cat "$tmp/online" "$tmp/pos"; echo "Expected exactly one reservation winner
 [[ "$(psql_local -Atc "select reserved_quantity from pos_internal.showroom_incoming_allocations where canonical_variant_id='eeeeeeee-1111-4111-8111-eeeeeeeeeeee'")" == 1 ]]
 [[ "$(psql_local -Atc "select count(*) from pos_internal.showroom_preorder_batches where request_id in ('11111111-aaaa-4aaa-8aaa-111111111111','22222222-bbbb-4bbb-8bbb-222222222222')")" == 1 ]]
 echo "PASS: one shared incoming unit, exactly one winning channel"
+
+# Two independent cleanup workers race for ONE abandoned fake POS hold.
+# Exactly one may release the allocation; neither can create a sale.
+psql_local -c "insert into pos_internal.showroom_incoming_allocations(canonical_variant_id,family,color,size,verified_quantity,verified_by,verified_at,evidence_ref) values('eeeeeeee-2222-4222-8222-eeeeeeeeeeee','crewneck','EXPIRY RACE','TEST M',1,'11111111-1111-4111-8111-111111111111',now(),'CI ONLY')"
+psql_local -c "select pos_internal.showroom_reserve_batch('pos','33333333-cccc-4ccc-8ccc-333333333333','[{\"variant_id\":\"eeeeeeee-2222-4222-8222-eeeeeeeeeeee\",\"qty\":1}]'::jsonb,'pickup')"
+psql_local -c "update pos_internal.showroom_preorder_batches set expires_at=clock_timestamp()-interval '1 second' where channel='pos' and request_id='33333333-cccc-4ccc-8ccc-333333333333'"
+expire_one(){ psql_local -Atc 'select pos_internal.showroom_expire_one_unbound_pos_hold()'; }
+expire_one >"$tmp/expiry1" 2>&1 & ea=$!
+expire_one >"$tmp/expiry2" 2>&1 & eb=$!
+wait "$ea"; wait "$eb"
+[[ "$(cat "$tmp/expiry1" "$tmp/expiry2" | sort | tr -d '\n')" == ft ]]
+[[ "$(psql_local -Atc "select reserved_quantity from pos_internal.showroom_incoming_allocations where canonical_variant_id='eeeeeeee-2222-4222-8222-eeeeeeeeeeee'")" == 0 ]]
+[[ "$(psql_local -Atc "select state from pos_internal.showroom_preorder_batches where channel='pos' and request_id='33333333-cccc-4ccc-8ccc-333333333333'")" == expired ]]
+echo "PASS: competing cleanup workers release one abandoned hold exactly once"
