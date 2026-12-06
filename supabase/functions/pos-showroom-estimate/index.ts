@@ -1,13 +1,14 @@
-// DRAFT: POS staging Edge Function. No deployment or secrets configured.
 // Authenticates with the POS user JWT and the actual in-memory badge/PIN shift.
-// The Command Center service credential is server-only; never expose this
-// endpoint to the guest origin or pass through arbitrary table names/payloads.
+// Live estimates cross projects through a signed, estimate-only endpoint.
+// The cashier never receives a service credential or the signing key.
 import { normalizeEstimate, commandCenterEstimate } from "../_shared/showroom-estimate-model.mjs";
 import { estimateEmail } from "../_shared/showroom-estimate-email.mjs";
+import { destinationHeaders, destinationKey } from "../_shared/pos-estimate-destination.mjs";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SECRET=/^[0-9a-f]{64}$/i;
 const POS="https://naaqcspvbntzdtwuchrr.supabase.co";
 const LIVE_CC="https://icxeuhkqxxhdkfdappio.supabase.co";
+const LIVE_REGISTER="https://pos.persenapparel.com";
 const env=(name:string)=>Deno.env.get(name)||"";
 const apiHeaders=(key:string,token:string=key)=>({"apikey":key,"Authorization":"Bearer "+token,"Content-Type":"application/json"});
 const canonical=(v:unknown):string=>JSON.stringify(v,(_k,x)=>x&&typeof x==="object"&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
@@ -26,18 +27,18 @@ async function estimateNumber(staff:string,register:string,id:string,kind:string
 }
 Deno.serve(async req=>{
  const origin=req.headers.get("origin")||"";
- const allowedOrigin=env("POS_ESTIMATE_ALLOWED_ORIGIN");
+ const live=origin===LIVE_REGISTER;
+ const allowedOrigin=live?LIVE_REGISTER:env("POS_ESTIMATE_ALLOWED_ORIGIN");
  const headers:Record<string,string>={"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"};
  if(allowedOrigin&&origin===allowedOrigin){headers["Access-Control-Allow-Origin"]=origin;headers["Access-Control-Allow-Headers"]="authorization, apikey, content-type, x-client-info";headers["Access-Control-Allow-Methods"]="POST, OPTIONS";}
  const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers});
  if(!allowedOrigin||origin!==allowedOrigin)return reply(403,{error:"Origin denied"});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return reply(405,{error:"Method denied"});
- if(env("POS_ESTIMATES_ENABLED")!=="YES"||env("SUPABASE_URL")!==POS)return reply(503,{error:"Estimates are disabled"});
+ if((!live&&env("POS_ESTIMATES_ENABLED")!=="YES")||env("SUPABASE_URL")!==POS)return reply(503,{error:"Estimates are disabled"});
  const cc=env("COMMAND_CENTER_ESTIMATE_PROJECT_URL"),ccKey=env("COMMAND_CENTER_ESTIMATE_SERVICE_ROLE_KEY");
  const posKey=env("SUPABASE_ANON_KEY"),posService=env("SUPABASE_SERVICE_ROLE_KEY");
- if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cc)||cc===POS||!ccKey||!posKey||!posService||
-   (cc===LIVE_CC&&env("COMMAND_CENTER_LIVE_ESTIMATE_APPROVED")!=="YES"))
+ if(!posKey||!posService||(!live&&(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cc)||cc===POS||!ccKey||cc===LIVE_CC)))
   return reply(503,{error:"Estimate bridge not approved"});
  const auth=req.headers.get("authorization")||"";
  if(!/^Bearer [A-Za-z0-9._-]+$/.test(auth))return reply(401,{error:"Authentication required"});
@@ -46,13 +47,19 @@ Deno.serve(async req=>{
  if(!body||!UUID.test(body.shift_id||"")||!UUID.test(body.register_id||"")||!SECRET.test(body.shift_secret||""))return reply(400,{error:"Invalid request"});
  const proof={p_shift:body.shift_id,p_secret:body.shift_secret,p_register:body.register_id};
  const staffRPC=(name:string,args:unknown)=>request(POS+"/rest/v1/rpc/"+name,{method:"POST",headers:apiHeaders(posKey,auth.slice(7)),body:JSON.stringify(args)});
+ const liveDestination=async (payload:unknown)=>{
+  const body=JSON.stringify(payload);
+  const key=await destinationKey(POS,posService);
+  return request(LIVE_CC+"/functions/v1/pos-estimate-destination",{method:"POST",headers:await destinationHeaders(key,body),body});
+ };
  if(body.action==="status"||body.action==="acknowledge"){
   try{
    if(body.action==="status"){
     const status=await staffRPC("pos_estimate_recovery_status",proof);
     if(!status||typeof status!=="object"||Array.isArray(status))throw Error("Invalid recovery status");
     const enabled=status.state==="clear" && await staffRPC("pos_estimate_register_enabled",proof).catch(()=>false)===true;
-    return reply(200,{...status,register_features:{estimate:enabled,invoice:enabled&&env("POS_DRAFT_INVOICES_ENABLED")==="YES"}});
+    const estimate=enabled&&(!live||(await liveDestination({action:"status"}).catch(()=>null))?.ready===true);
+    return reply(200,{...status,register_features:{estimate,invoice:!live&&estimate&&env("POS_DRAFT_INVOICES_ENABLED")==="YES"}});
    }
    if(!UUID.test(body.request_id||"")||!/^(EST|INV)-POS-[A-F0-9]{48}$/.test(body.invoice_number||""))return reply(400,{error:"Invalid recovery request"});
    if(await staffRPC("pos_estimate_acknowledge",{...proof,p_request:body.request_id,p_number:body.invoice_number})!==true)return reply(409,{error:"Estimate recovery not confirmed"});
@@ -64,7 +71,7 @@ Deno.serve(async req=>{
  const kind=body.document_kind===undefined?'Estimate':body.document_kind;
  if(kind!=='Estimate'&&kind!=='Invoice')return reply(400,{error:'Invalid document type'});
  // Direct invoices remain draft-only and separately disabled until integration.
- if(kind==='Invoice'&&(env('POS_DRAFT_INVOICES_ENABLED')!=='YES'||body.print||emailRequested))return reply(403,{error:'Unsigned invoices cannot be sent or printed for customers'});
+ if(kind==='Invoice'&&(live||env('POS_DRAFT_INVOICES_ENABLED')!=='YES'||body.print||emailRequested))return reply(403,{error:'Unsigned invoices cannot be sent or printed for customers'});
  let normalized,record;
  try{normalized=normalizeEstimate(body.estimate);record={...commandCenterEstimate(normalized),document_type:kind}}catch{return reply(400,{error:"Invalid estimate details"})}
  if(typeof body.owner_badge!=="string"||body.owner_badge.trim().length<8||body.owner_badge.length>256||
@@ -84,10 +91,14 @@ Deno.serve(async req=>{
  const base=cc+"/rest/v1/business_invoices", h=apiHeaders(ccKey);
  let saved;
  try{
-  await request(base+"?on_conflict=invoice_number",{method:"POST",headers:{...h,Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify({...record,invoice_number:number})});
-  const rows=await request(base+"?invoice_number=eq."+encodeURIComponent(number)+"&select=id,invoice_number,document_type,status,customer_name,customer_email,customer_organization,line_items,subtotal,shipping,tax_amount,discount_type,discount_value,discount_amount,total,public_notes,created_at",{headers:h});
-  if(!Array.isArray(rows)||rows.length!==1)throw Error("No record");
-  saved=rows[0];
+  if(live) {
+   saved=await liveDestination({action:"save",invoice_number:number,estimate:normalized});
+  } else {
+   await request(base+"?on_conflict=invoice_number",{method:"POST",headers:{...h,Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify({...record,invoice_number:number})});
+   const rows=await request(base+"?invoice_number=eq."+encodeURIComponent(number)+"&select=id,invoice_number,document_type,status,customer_name,customer_email,customer_organization,line_items,subtotal,shipping,tax_amount,discount_type,discount_value,discount_amount,total,public_notes,created_at",{headers:h});
+   if(!Array.isArray(rows)||rows.length!==1)throw Error("No record");
+   saved=rows[0];
+  }
   const same=Object.entries(record).every(([k,v])=>canonical(saved[k])===canonical(v));
   if(!same||!UUID.test(saved.id||"")||saved.invoice_number!==number)return reply(409,{error:"Estimate request conflicts with existing document"});
  }catch{return reply(503,{error:"Estimate save not confirmed; retry same request"})}
