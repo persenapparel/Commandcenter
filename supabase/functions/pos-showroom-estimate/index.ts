@@ -1,4 +1,4 @@
-// DRAFT: POS staging Edge Function. No deployment or secrets configured.
+// POS documents Edge Function. Both deployment and database gates must be enabled.
 // Authenticates with the POS user JWT and the actual in-memory badge/PIN shift.
 // The Command Center service credential is server-only; never expose this
 // endpoint to the guest origin or pass through arbitrary table names/payloads.
@@ -6,7 +6,7 @@ import { normalizeEstimate, commandCenterEstimate } from "../_shared/showroom-es
 import { estimateEmail } from "../_shared/showroom-estimate-email.mjs";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SECRET=/^[0-9a-f]{64}$/i;
-const POS="https://naaqcspvbntzdtwuchrr.supabase.co";
+const STAGING_POS="https://naaqcspvbntzdtwuchrr.supabase.co";
 const LIVE_CC="https://icxeuhkqxxhdkfdappio.supabase.co";
 const env=(name:string)=>Deno.env.get(name)||"";
 const apiHeaders=(key:string,token:string=key)=>({"apikey":key,"Authorization":"Bearer "+token,"Content-Type":"application/json"});
@@ -26,17 +26,21 @@ async function estimateNumber(staff:string,register:string,id:string,kind:string
 }
 Deno.serve(async req=>{
  const origin=req.headers.get("origin")||"";
- const allowedOrigin=env("POS_ESTIMATE_ALLOWED_ORIGIN");
+ const POS=env("SUPABASE_URL");
+ const production=POS===LIVE_CC;
+ const configuredOrigin=env("POS_ESTIMATE_ALLOWED_ORIGIN");
+ const allowedOrigin=production&&configuredOrigin!=="https://pos.persenapparel.com"?"":configuredOrigin;
  const headers:Record<string,string>={"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"};
  if(allowedOrigin&&origin===allowedOrigin){headers["Access-Control-Allow-Origin"]=origin;headers["Access-Control-Allow-Headers"]="authorization, apikey, content-type, x-client-info";headers["Access-Control-Allow-Methods"]="POST, OPTIONS";}
  const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers});
  if(!allowedOrigin||origin!==allowedOrigin)return reply(403,{error:"Origin denied"});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return reply(405,{error:"Method denied"});
- if(env("POS_ESTIMATES_ENABLED")!=="YES"||env("SUPABASE_URL")!==POS)return reply(503,{error:"Estimates are disabled"});
- const cc=env("COMMAND_CENTER_ESTIMATE_PROJECT_URL"),ccKey=env("COMMAND_CENTER_ESTIMATE_SERVICE_ROLE_KEY");
+ if(env("POS_ESTIMATES_ENABLED")!=="YES"||(!production&&POS!==STAGING_POS))return reply(503,{error:"Estimates are disabled"});
  const posKey=env("SUPABASE_ANON_KEY"),posService=env("SUPABASE_SERVICE_ROLE_KEY");
- if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cc)||cc===POS||!ccKey||!posKey||!posService||
+ const cc=production?LIVE_CC:env("COMMAND_CENTER_ESTIMATE_PROJECT_URL");
+ const ccKey=production?posService:env("COMMAND_CENTER_ESTIMATE_SERVICE_ROLE_KEY");
+ if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cc)||(!production&&cc===POS)||!ccKey||!posKey||!posService||
    (cc===LIVE_CC&&env("COMMAND_CENTER_LIVE_ESTIMATE_APPROVED")!=="YES"))
   return reply(503,{error:"Estimate bridge not approved"});
  const auth=req.headers.get("authorization")||"";
