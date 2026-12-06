@@ -113,8 +113,8 @@
      <button id="employee-home-invoice" type="button" disabled><span aria-hidden="true">▧</span><strong>Invoice Management</strong><small>Not available · awaiting verified draft invoice integration</small></button>
      <button id="employee-home-inventory" type="button"><span aria-hidden="true">⌁</span><strong>Inventory Check</strong><small>Scan without adding to a sale</small></button>
      <button id="employee-home-settings" type="button"><span aria-hidden="true">⚙</span><strong>Register Settings</strong><small>Shift details and register controls</small></button>
-     <button id="employee-home-returns" type="button" disabled><span aria-hidden="true">↩</span><strong>Returns / Refunds</strong><small>Currently unavailable</small></button>
-     <button id="employee-home-exchange" type="button" disabled><span aria-hidden="true">↺</span><strong>Exchange</strong><small>Currently unavailable</small></button>
+     <button id="employee-home-returns" type="button" disabled><span aria-hidden="true">↩</span><strong>Returns / Refunds</strong><small>Owner shift required</small></button>
+     <button id="employee-home-exchange" type="button" disabled><span aria-hidden="true">↺</span><strong>Exchange</strong><small>Owner shift required</small></button>
     </div>
     <div class="employee-home-footer"><button id="employee-home-lock" type="button">🔒 Lock Register</button></div>
    </div>
@@ -125,7 +125,7 @@
     <div class="employee-home-settings-actions"><button id="employee-home-settings-back" type="button">← Employee Home</button>
      <button id="employee-home-settings-lock" type="button">🔒 Lock Register</button>
      <button id="employee-home-badge-setup" class="employee-home-badge-setup" type="button" hidden>Manage employee badges (owner only)</button>
-     <button id="employee-home-recover" class="employee-home-recover" type="button" hidden>Recover unfinished staging test checkout (owner only)</button>
+     <button id="employee-home-recover" class="employee-home-recover" type="button" hidden>Recover unfinished checkout (owner only)</button>
     </div>
    </section>
    <p id="employee-home-status" class="employee-home-status" role="status" aria-live="polite"></p>`;
@@ -142,18 +142,24 @@
     getEstimateSave:()=>methodsAvailable()?save:null,getEstimateRecovery:()=>methodsAvailable()?recover:null,getEstimateAcknowledge:()=>methodsAvailable()?ack:null,
     getPreorderAdapter:()=>null, // Existing checkout view is preview-only until paid/inquiry server routing is verified.
     features:documentFeatures,
-    onView:kind=>{home.querySelector('#employee-home-menu').hidden=!!kind;home.querySelector('#employee-home-showroom-toolbar').hidden=!kind;refreshShowroomTiles();},
+    onView:kind=>{if(kind)home.querySelector('.manual-adjustment')?.remove?.();home.querySelector('#employee-home-menu').hidden=!!kind;home.querySelector('#employee-home-showroom-toolbar').hidden=!kind;refreshShowroomTiles();},
     onNotice:msg=>{status.textContent=msg;},
     onEstimateRecoveryRequired:()=>{status.textContent='Document recovery required. Ask the owner to reconcile before another transaction.';},
     onRecoveryRequired:()=>{status.textContent='Preorder recovery required. Ask the owner to reconcile before another transaction.';}
    });
   }
+  function adjustmentAuthorized(){
+   return !home.hidden&&document.body.dataset.employeeHome==='true'&&!transition&&canUseRegister()&&
+    bridge?.state?.().employee?.role==='owner'&&typeof bridge.manualAdjustment==='function'&&
+    api.isShowroomCartClear?.()===true&&!showroomBlocked()&&!showroom?.active();
+  }
   async function openExchange(){
-   if(bridge?.state().employee?.role!=='owner'){status.textContent='Owner approval is required.';return}
+   if(!adjustmentAuthorized()){status.textContent='Unlock an owner shift and clear or reconcile the current order first.';return}
    home.querySelector('.manual-adjustment')?.remove();
    const form=document.createElement('form');form.className='manual-adjustment panel';
    form.innerHTML='<h3>Exchange one item</h3><label>Original sale <select name="sale" required></select></label><label>Item received <select name="original" required></select></label><label>Replacement <select name="replacement" required></select></label><label><input name="confirmed" type="checkbox" required> I received the original item in sellable condition and handed over the replacement.</label><button type="submit" disabled>Record exchange</button><button type="button">Cancel</button><p role="status"></p>';
-   home.append(form);
+   form.onsubmit=event=>event.preventDefault();
+   home.append(form);form.scrollIntoView?.({block:'start'});
    const fields=form.elements, submit=form.querySelector('[type=submit]'), feedback=form.querySelector('[role=status]');
    form.querySelector('[type=button]').onclick=()=>form.remove();
    const request=crypto.randomUUID();let revision=0;
@@ -180,7 +186,7 @@
     if(fields.sale.length)await selectSale();else feedback.textContent='No eligible recent sales.';
    }catch{feedback.textContent='Unable to load sales.'}
    form.onsubmit=async event=>{
-    event.preventDefault();if(submit.disabled||!fields.confirmed.checked)return;submit.disabled=true;
+    event.preventDefault();if(!form.isConnected||!adjustmentAuthorized()||submit.disabled||!fields.confirmed.checked)return;submit.disabled=true;
     try{
      const result=await bridge.manualAdjustment({p_action:'exchange',p_sale:fields.sale.value,p_original:fields.original.value,p_replacement:fields.replacement.value,p_request:request,p_confirmed:true});
      if(!result.ok)throw Error();
@@ -189,14 +195,14 @@
    };
   }
   async function openAdjustment(action){
-   if(bridge?.state().employee?.role!=='owner'){status.textContent='An owner shift is required.';return}
+   if(!adjustmentAuthorized()){status.textContent='Unlock an owner shift and clear or reconcile the current order first.';return}
    const refund=action==='refund';
    home.querySelector('.manual-adjustment')?.remove();
    const form=document.createElement('form');
    form.className='manual-adjustment panel';
    form.innerHTML='<h3></h3><label>Scan receipt barcode <input name="receiptCode" autocomplete="off" inputmode="none"></label><button type="button" name="findReceipt">Find receipt</button><label>Original sale <select name="sale" required></select></label><div class="refund-fields"><label>Refund amount ($) <input name="amount" type="number" step="0.01" min="0.01"></label><label>How was the customer repaid? <select name="method"><option value="cash">Cash</option><option value="venmo">Venmo</option><option value="apple_pay">Apple Pay</option></select></label></div><label>Reason <input name="reason" required maxlength="250"></label><label><input name="confirmed" type="checkbox" required> <span></span></label><button type="submit">Record</button> <button type="button">Cancel</button><p role="status"></p>';
    form.onsubmit=event=>event.preventDefault();
-   home.append(form);
+   home.append(form);form.scrollIntoView?.({block:'start'});
    const toggle=document.createElement('button');toggle.type='button';toggle.textContent=refund?'Switch to merchandise return':'Switch to manual refund';toggle.onclick=()=>openAdjustment(refund?'return':'refund');form.prepend(toggle);
    const fields=form.elements, feedback=form.querySelector('[role=status]');
    const money=cents=>(cents/100).toFixed(2);
@@ -205,7 +211,7 @@
    fields.amount.required=refund;
    const confirmLabel=()=>{fields.confirmed.checked=false;form.querySelector('span').textContent=!refund?'I received all merchandise from this sale.':fields.method.value==='cash'?'I took this amount from the cash drawer and handed it to the customer.':'I already sent this amount back via '+fields.method.selectedOptions[0].textContent+'.'};
    confirmLabel();fields.method.onchange=confirmLabel;fields.amount.oninput=confirmLabel;
-   form.querySelector('button[type=button]:last-of-type').onclick=()=>form.remove();
+   form.querySelector('button[type=submit] + button').onclick=()=>form.remove();
    const submit=form.querySelector('[type=submit]');submit.disabled=true;
    const eligible=s=>refund?s.available>0:!s.returned;
    function addSale(sale){
@@ -247,7 +253,7 @@
    fields.findReceipt.onclick=findReceipt;fields.receiptCode.focus();
    let request=crypto.randomUUID();
    form.onsubmit=async event=>{
-    event.preventDefault();if(submit.disabled||!fields.confirmed.checked)return;
+    event.preventDefault();if(!form.isConnected||!adjustmentAuthorized()||submit.disabled||!fields.confirmed.checked)return;
     submit.disabled=true;
     try{
      const result=await bridge.manualAdjustment({p_action:action,p_sale:fields.sale.value,p_request:request,p_amount:refund?Math.round(Number(fields.amount.value)*100):null,p_method:refund?fields.method.value:null,p_reason:fields.reason.value.trim(),p_confirmed:true});
@@ -274,6 +280,7 @@
    home.querySelector('#'+id).addEventListener('click',homeAction(action,options));
   }
   function settings(open){
+   home.querySelector('.manual-adjustment')?.remove?.();
    home.querySelector('#employee-home-menu').hidden=open;
    home.querySelector('#employee-home-settings-panel').hidden=!open;
    if(open){
@@ -292,6 +299,8 @@
   bind('employee-home-inventory',()=>{
    api.openEmployeeMode('inventory');hideEmployeeHome();message('Inventory Check is ready. Scan a product barcode; nothing will be added to a sale.');
   });
+  bind('employee-home-returns',()=>void openAdjustment('return'),{ownerOnly:true});
+  bind('employee-home-exchange',()=>void openExchange(),{ownerOnly:true});
   bind('employee-home-estimate',()=>{void showroom?.open('estimate')});
   bind('employee-home-invoice',()=>{void showroom?.open('invoice')});
   bind('employee-home-preorder',()=>{void showroom?.open('preorder')});
@@ -307,6 +316,7 @@
   return home;
  }
  function hideEmployeeHome(){
+  employeeHome?.querySelector('.manual-adjustment')?.remove?.();
   closeShowroom();
   if(employeeHome){employeeHome.hidden=true;employeeHome.querySelector('#employee-home-settings-panel').hidden=true;employeeHome.querySelector('#employee-home-menu').hidden=false;}
   delete document.body.dataset.employeeHome;
@@ -322,11 +332,17 @@
   }
   const home=ensureEmployeeHome();
   if(!home)return false;
+  home.querySelector('.manual-adjustment')?.remove?.();
   closeShowroom();
   home.querySelector('#employee-home-settings-panel').hidden=true;
   home.querySelector('#employee-home-menu').hidden=false;
   home.hidden=false;
   home.querySelector('#employee-home-greeting').textContent='Hello, '+employee.firstName+'!';
+  for(const [id,label] of [['returns','Record a return or an already issued refund'],['exchange','Exchange one item of equal value']]){
+   const tile=home.querySelector('#employee-home-'+id);
+   tile.disabled=employee.role!=='owner'||typeof bridge.manualAdjustment!=='function';
+   tile.querySelector('small').textContent=tile.disabled?'Owner shift required':label;
+  }
   home.querySelector('#employee-home-badge-setup').hidden=employee.role!=='owner';
   home.querySelector('#employee-home-recover').hidden=employee.role!=='owner';
   home.querySelector('#employee-home-role').textContent=employee.role==='owner'
@@ -362,6 +378,7 @@
   }
  }
  function renderCustomerLock(){
+  employeeHome?.querySelector('.manual-adjustment')?.remove?.();
   closeShowroom();
   coverCashier(true);
   keepCustomer.hidden=false;
@@ -375,6 +392,7 @@
   returnMessage.textContent='';
  }
  function renderNextSaleLock(){
+  employeeHome?.querySelector('.manual-adjustment')?.remove?.();
   closeShowroom();
   coverCashier(true);
   keepCustomer.hidden=true;
@@ -391,6 +409,7 @@
   returnBadge.focus();
  }
  function renderIdleLock(reason='idle'){
+  employeeHome?.querySelector('.manual-adjustment')?.remove?.();
   closeShowroom();
   // Close top-layer cashier dialogs before covering the page; a modal
   // dialog otherwise remains above even the highest z-index overlay.
