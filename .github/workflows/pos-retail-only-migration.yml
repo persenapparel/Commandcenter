@@ -1,0 +1,17 @@
+name: POS retail-only migration verification
+on:
+  pull_request:
+    paths:
+      - 'pos/**'
+      - 'inventory/inventory-hub-2026.sql'
+      - '.github/workflows/pos-retail-only-migration.yml'
+permissions:
+  contents: read
+jobs:
+  retail-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker pull postgres:17
+      - run: bash pos/tests/run-showroom-preorder-disposable.sh --retail-only

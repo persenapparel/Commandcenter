@@ -2,11 +2,18 @@
 # Only creates an ephemeral local PostgreSQL 17 Docker fixture, never hosted.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-node pos/tests/showroom-preorder-backend-static.test.cjs
-node pos/tests/showroom-inquiry-recovery-static.test.cjs
-node pos/tests/showroom-preorder-batch-static.test.cjs
-node pos/tests/showroom-preorder-pos-payment-static.test.cjs
-node pos/tests/showroom-paid-integration-static.test.cjs
+mode="${1:-full}"
+if [[ "$mode" != full && "$mode" != --retail-only ]]; then
+ echo "Expected --retail-only or no arguments" >&2
+ exit 2
+fi
+if [[ "$mode" == full ]]; then
+ node pos/tests/showroom-preorder-backend-static.test.cjs
+ node pos/tests/showroom-inquiry-recovery-static.test.cjs
+ node pos/tests/showroom-preorder-batch-static.test.cjs
+ node pos/tests/showroom-preorder-pos-payment-static.test.cjs
+ node pos/tests/showroom-paid-integration-static.test.cjs
+fi
 command -v docker >/dev/null || { echo "Docker unavailable; SQL tests not run" >&2; exit 1; }
 # Do not accept an external database URL, remote Docker context or image override.
 [[ "$(docker context show)" == "default" && -z "${DOCKER_HOST:-}" && -z "${DOCKER_CONTEXT:-}" ]] || {
@@ -38,7 +45,17 @@ for f in pos/sql/staging_staff_shift_auth_draft.sql pos/sql/staging_checkout_han
  pos/sql/staging_staff_authorized_begin_draft.sql pos/tests/staging-handoff-bridge-sql-test.sql \
  pos/sql/staging_staff_shift_checkout_followup_draft.sql pos/sql/staging_staff_cash_finish_draft.sql \
  pos/sql/staging_owner_badge_enrollment_draft.sql pos/tests/staging-owner-self-enrollment-sql-test.sql \
- pos/tests/staging-staff-authorized-begin-sql-test.sql pos/tests/staging-register-scoped-resume-sql-test.sql \
+ pos/tests/staging-staff-authorized-begin-sql-test.sql pos/tests/staging-register-scoped-resume-sql-test.sql; do psql_local -f "$f"; done
+if [[ "$mode" == --retail-only ]]; then
+ blockers="$(psql_local -At -f pos/sql/retail-release-preflight.sql)"
+ if [[ -n "$blockers" ]]; then
+  printf '%s\n' "$blockers" >&2
+  exit 1
+ fi
+ echo "PASS: retail schema and checkout grants are complete without preorder migrations"
+ exit 0
+fi
+for f in \
  pos/sql/showroom_preorder_backend_20261204_REVIEW_ONLY.sql pos/tests/showroom-preorder-backend-sql-test.sql \
  pos/sql/showroom_inquiry_recovery_20261204_REVIEW_ONLY.sql pos/tests/showroom-inquiry-recovery-sql-test.sql \
  pos/sql/showroom_preorder_batch_20261204_REVIEW_ONLY.sql pos/tests/showroom-preorder-batch-sql-test.sql \
