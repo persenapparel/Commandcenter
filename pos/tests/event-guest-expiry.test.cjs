@@ -25,13 +25,13 @@ test('iframe refuses expired authorization without creating a frame',async()=>{
 });
 function guestFixture(){
  const src=fs.readFileSync(require.resolve('../../pos-guest/guest.js'),'utf8');
- const prefix=src.slice(src.indexOf("const BASE="),src.indexOf('/* The isolated'));
+ const prefix=src.slice(src.indexOf("const production="),src.indexOf('/* The isolated'));
  const handler=src.slice(src.indexOf('function onMessage(event)'),src.indexOf("window.addEventListener('message',onMessage)"));
  let now=1700000000000,startedCalls=0,fetchCalls=0,timers=new Map(),next=0;
  const make=(tag)=>({tag,children:[],textContent:'',append(...xs){this.children.push(...xs)}});
  const root=make('root');root.replaceChildren=function(...xs){this.children=xs;this.firstChild=xs[0]};
  const parent={};
- const ctx=vm.createContext({URL,Date:{now:()=>now,parse:Date.parse},document:{getElementById:()=>root,createElement:make},window:{parent,removeEventListener(){}},setTimeout(fn,ms){const key=++next;timers.set(key,{fn,at:now+ms});return key},clearTimeout:key=>timers.delete(key),fetch:async()=>{fetchCalls++;throw Error('Unexpected network')},AbortController,begin:()=>{startedCalls++}});
+ const ctx=vm.createContext({URL,Date:{now:()=>now,parse:Date.parse},document:{getElementById:()=>root,createElement:make},window:{parent,location:{pathname:'/pos-guest/'},removeEventListener(){}},setTimeout(fn,ms){const key=++next;timers.set(key,{fn,at:now+ms});return key},clearTimeout:key=>timers.delete(key),fetch:async()=>{fetchCalls++;throw Error('Unexpected network')},AbortController,begin:()=>{startedCalls++}});
  vm.runInContext(prefix+'\n'+handler+'\n globalThis.testApi={onMessage,request,expired,stopExpiry};',ctx);
  const bootstrap=(expiresAt)=>ctx.testApi.onMessage({source:parent,origin:'https://pos.persenapparel.com',data:{type:'persen:checkout-bootstrap:v1',checkoutId:id,capability:secret,expiresAt}});
  function advance(ms){now+=ms;for(const [key,t] of [...timers])if(t.at<=now){timers.delete(key);t.fn()}}

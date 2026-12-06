@@ -1,10 +1,11 @@
-/* Staging dashboard configuration audit. Read-only; not proof of network,
+/* Dashboard configuration audit. Read-only; not proof of network,
    payment, employee badge or customer checkout operation. */
 (function(root){
  'use strict';
  function verify(manifest,client){
-  if(!manifest||manifest.environment!=='staging')
-   return {configured:false,detail:'Not a verified staging deployment manifest.'};
+  const environment=client?.environment||'staging';
+  if(!manifest||!['staging','production'].includes(environment)||manifest.environment!==environment)
+   return {configured:false,detail:'Not a verified POS deployment manifest.'};
   const url=manifest.guestEntryUrl;
   if(typeof url!=='string'||typeof client?.guestEntryUrl!=='string'||
      client.guestEntryUrl!==url)
@@ -13,12 +14,14 @@
   try{u=new URL(url)}catch(_){
    return {configured:false,detail:'Customer checkout URL is invalid.'};
   }
-  const host=u.hostname.toLowerCase();
+  const host=u.hostname.toLowerCase(),production=environment==='production';
+  const path=production?'/pos-guest-production/':'/pos-guest/';
+  const approved=production?/^[a-f0-9]{8}\.commandcenter-4yg\.pages\.dev$/.test(u.host):
+   host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev');
   if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||
-     u.pathname!=='/pos-guest/'||
-     !(host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev'))||
+     u.pathname!==path||!approved||
      manifest.guestOrigin!==u.origin){
-   return {configured:false,detail:'Customer origin is not an approved isolated staging origin.'};
+   return {configured:false,detail:'Customer origin is not an approved isolated origin for this environment.'};
   }
   const revision=typeof manifest.commit==='string'&&/^[a-f0-9]{40}$/i.test(manifest.commit)
    ?manifest.commit.slice(0,12):'not available';
@@ -32,7 +35,7 @@
   const revision=doc.getElementById('staging-readiness-commit');
   const customer=doc.getElementById('staging-readiness-guest');
   if(!status||!revision||!customer)return;
-  status.textContent='Checking this staging build’s configuration…';
+  status.textContent='Checking this build’s configuration…';
   try{
    const response=await fetcher('./deployment.json',{cache:'no-store',credentials:'same-origin'});
    if(!response?.ok)throw Error('manifest unavailable');

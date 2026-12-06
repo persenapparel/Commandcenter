@@ -16,7 +16,8 @@
  const workspace=$('workspace'),launch=$('register-launch');
  const api=window.PersenPOSRegister,secure=window.PersenPOSSecureHandoff;
  const config=window.PersenPOSHandoffConfig;
- const blocked='Customer handoff is unavailable until the isolated staging connection is verified. Do not turn this signed-in iPad toward a customer.';
+ const production=config?.environment==='production';
+ const blocked='Customer handoff is unavailable until the isolated checkout connection is verified. Do not turn this signed-in iPad toward a customer.';
  if(!start||!overlay||!host||!shiftDialog||!shiftForm||!shiftBadge||!shiftPin||
     !returnForm||!returnBadge||!lock||!manualLock||!api||!secure||!config)
   throw Error('Single-iPad POS needs the secured handoff layout.');
@@ -25,16 +26,19 @@
   const url=new URL(location.origin),host=url.hostname.toLowerCase();
   if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||
      url.pathname!=='/'||
-     !(host==='pos.persenapparel.com'||host==='persen-pos-staging.pages.dev'||host.endsWith('.persen-pos-staging.pages.dev')))
-   throw Error('Cashier must run on the protected staging Pages origin');
+     !(production?url.origin==='https://pos.persenapparel.com':
+       host==='pos.persenapparel.com'||host==='persen-pos-staging.pages.dev'||host.endsWith('.persen-pos-staging.pages.dev')))
+   throw Error('Cashier must run on the approved POS origin');
   return url.origin;
  }
  function guestEntry(value){
   const url=new URL(value),host=url.hostname.toLowerCase();
+  const path=production?'/pos-guest-production/':'/pos-guest/';
+  const approved=production?/^[a-f0-9]{8}\.commandcenter-4yg\.pages\.dev$/.test(url.host):
+   host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev');
   if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||
-     !['/pos-guest/','/pos-guest/index.html'].includes(url.pathname)||
-     !(host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev')))
-   throw Error('Customer frame must use the approved isolated staging origin');
+     ![path,path+'index.html'].includes(url.pathname)||!approved)
+   throw Error('Customer frame must use the approved isolated customer origin');
   return url;
  }
  let cashier=null,entry=null,bridge=null,guestFrame=null,transition=false;

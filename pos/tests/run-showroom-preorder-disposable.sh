@@ -2,11 +2,18 @@
 # Only creates an ephemeral local PostgreSQL 17 Docker fixture, never hosted.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-node pos/tests/showroom-preorder-backend-static.test.cjs
-node pos/tests/showroom-inquiry-recovery-static.test.cjs
-node pos/tests/showroom-preorder-batch-static.test.cjs
-node pos/tests/showroom-preorder-pos-payment-static.test.cjs
-node pos/tests/showroom-paid-integration-static.test.cjs
+mode="${1:-full}"
+if [[ "$mode" != full && "$mode" != --retail-only ]]; then
+ echo "Expected --retail-only or no arguments" >&2
+ exit 2
+fi
+if [[ "$mode" == full ]]; then
+ node pos/tests/showroom-preorder-backend-static.test.cjs
+ node pos/tests/showroom-inquiry-recovery-static.test.cjs
+ node pos/tests/showroom-preorder-batch-static.test.cjs
+ node pos/tests/showroom-preorder-pos-payment-static.test.cjs
+ node pos/tests/showroom-paid-integration-static.test.cjs
+fi
 command -v docker >/dev/null || { echo "Docker unavailable; SQL tests not run" >&2; exit 1; }
 # Do not accept an external database URL, remote Docker context or image override.
 [[ "$(docker context show)" == "default" && -z "${DOCKER_HOST:-}" && -z "${DOCKER_CONTEXT:-}" ]] || {
@@ -28,6 +35,23 @@ for _ in {1..60}; do
 done
 [[ "$ready" == 1 ]] || { echo "Disposable PostgreSQL startup failed" >&2; exit 1; }
 psql_local(){ docker exec -i -w /repo "$cid" psql -X -U postgres -d pos_test -v ON_ERROR_STOP=1 "$@"; }
+if [[ "$mode" == --retail-only ]]; then
+ psql_local -f pos/sql-integration-bootstrap.sql
+ psql_local -f inventory/inventory-hub-2026.sql
+ psql_local -c 'create role service_role nologin; alter table public.stock_items enable row level security'
+ bash pos/sql/render-retail-production-migration.sh | psql_local
+ psql_local -f pos/sql/retail-production-cash-only.sql
+ blockers="$(psql_local -At -f pos/sql/retail-release-preflight.sql)"
+ if [[ -n "$blockers" ]]; then
+  printf '%s\n' "$blockers" >&2
+  exit 1
+ fi
+ for test in pos/tests/staging-owner-self-enrollment-sql-test.sql \
+  pos/tests/staging-staff-authorized-begin-sql-test.sql \
+  pos/tests/staging-register-scoped-resume-sql-test.sql; do psql_local -f "$test"; done
+ echo "PASS: actual production retail migration and staff checkout tests without preorder migrations"
+ exit 0
+fi
 # Exact dependency order from existing POS development checks.
 for f in pos/sql-integration-bootstrap.sql inventory/inventory-hub-2026.sql \
  pos/pos-schema-review.sql pos/STAGING-DISPLAY-PAIRING.sql pos/square-live-cart-staging.sql \
@@ -38,7 +62,9 @@ for f in pos/sql/staging_staff_shift_auth_draft.sql pos/sql/staging_checkout_han
  pos/sql/staging_staff_authorized_begin_draft.sql pos/tests/staging-handoff-bridge-sql-test.sql \
  pos/sql/staging_staff_shift_checkout_followup_draft.sql pos/sql/staging_staff_cash_finish_draft.sql \
  pos/sql/staging_owner_badge_enrollment_draft.sql pos/tests/staging-owner-self-enrollment-sql-test.sql \
- pos/tests/staging-staff-authorized-begin-sql-test.sql pos/tests/staging-register-scoped-resume-sql-test.sql \
+ pos/tests/staging-staff-authorized-begin-sql-test.sql pos/tests/staging-register-scoped-resume-sql-test.sql; do psql_local -f "$f"; done
+
+for f in \
  pos/sql/showroom_preorder_backend_20261204_REVIEW_ONLY.sql pos/tests/showroom-preorder-backend-sql-test.sql \
  pos/sql/showroom_inquiry_recovery_20261204_REVIEW_ONLY.sql pos/tests/showroom-inquiry-recovery-sql-test.sql \
  pos/sql/showroom_preorder_batch_20261204_REVIEW_ONLY.sql pos/tests/showroom-preorder-batch-sql-test.sql \
