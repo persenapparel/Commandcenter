@@ -289,7 +289,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       // No typed-signature substitute: the current staging backend does not
       // support storing authentic finger-drawn strokes. Remove signature
       // collection until real private drawing storage is implemented.
-      line(panel, 'p', preorder ? 'Your cashier must independently verify payment. Your preorder is not available for immediate pickup or shipment.' : 'No signature is needed for this test. Your cashier will verify payment and finish the sale.', 'guest-notice');
+      line(panel, 'p', preorder ? 'Your cashier must independently verify payment. Your preorder is not available for immediate pickup or shipment.' : 'No signature is collected on this screen. Your cashier will verify payment and finish the sale.', 'guest-notice');
       const marketingLabel = line(panel, 'label', undefined, 'guest-check-row');
       const marketing = el('input');
       marketing.type = 'checkbox';
