@@ -153,8 +153,9 @@ test('guest submission failure fails closed without a paid confirmation', async 
   cash.checked=true; cash.trigger('change'); press(root);
   press(root);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(screen(root),'Checkout unavailable');
-  assert.match(root.querySelector('p').textContent,/return the iPad/i);
+  assert.equal(screen(root),'Checkout needs cashier review');
+  assert.match(root.querySelector('p').textContent,/return the iPad.*may have been received/i);
+  assert.ok(root.querySelectorAll('p').some(p=>/Do not pay again until your cashier verifies the order/i.test(p.textContent)));
 });
 
 test('iPad dialpad enters numeric values with delete and clear, without a keyboard',async()=>{

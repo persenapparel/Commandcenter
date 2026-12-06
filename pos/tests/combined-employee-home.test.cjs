@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const src=fs.readFileSync('pos/swivel-mode.js','utf8');
 const css=fs.readFileSync('pos/pos.css','utf8');
 const section=(a,b)=>{const start=src.indexOf(a),end=src.indexOf(b,start);assert.ok(start>=0&&end>start,a);return src.slice(start,end)};
-const build=new Function('home','document','status','bridge','api','hideEmployeeHome','message','renderIdleLock','transition','showroomBlocked','showroom',
+const build=new Function('home','document','status','bridge','api','hideEmployeeHome','message','renderIdleLock','transition','showroomBlocked','showroom','openAdjustment','openExchange',
  section(' function canUseRegister(){',' // An old checkout')+'\n'+section('  function homeAction(','  employeeHome=home;'));
 function harness({role='cashier',locked=false,expired=false,phase='cashier',pending=false,hidden=false,transition=false,employee=true,homeFlag='true',allowLock=true,recovery=false,active=false}={}){
  const calls=[],handlers={},nodes={};
@@ -13,7 +13,7 @@ function harness({role='cashier',locked=false,expired=false,phase='cashier',pend
  const status={textContent:''},document={body:{dataset:{employeeHome:homeFlag}}};
  const bridge={state:()=>session,lockForIdle(){calls.push('lock');if(allowLock)session.locked=true;return allowLock}};
  const api={openEmployeeMode:x=>calls.push(x),openEmployeeBadgeSetup:()=>calls.push('badge'),openUnpaidRecoveryDialog:()=>calls.push('recover')};
- build(home,document,status,bridge,api,()=>{home.hidden=true;calls.push('hide')},()=>{},x=>calls.push('overlay:'+x),transition,()=>recovery,{active:()=>active,open:kind=>{calls.push('showroom:'+kind);return false}});
+ build(home,document,status,bridge,api,()=>{home.hidden=true;calls.push('hide')},()=>{},x=>calls.push('overlay:'+x),transition,()=>recovery,{active:()=>active,open:kind=>{calls.push('showroom:'+kind);return false}},kind=>calls.push('adjustment:'+kind),()=>calls.push('exchange'));
  return {calls,handlers,nodes,status,session,click:id=>handlers['#employee-home-'+id]?.()};
 }
 test('retail and inventory retain existing register entry points',()=>{
@@ -22,7 +22,7 @@ test('retail and inventory retain existing register entry points',()=>{
 test('every active tile refuses unverified, expired, locked, busy, hidden, and customer states',()=>{
  for(const args of [{locked:true},{expired:true},{phase:'guest'},{pending:true},{hidden:true},{transition:true},{employee:false},{homeFlag:'false'}]){
   const h=harness(args);
-  for(const id of ['sales','inventory','settings','settings-back','lock','settings-lock','badge-setup','recover']){
+  for(const id of ['sales','inventory','settings','settings-back','lock','settings-lock','badge-setup','recover','returns','exchange']){
    assert.equal(h.click(id),false,JSON.stringify(args)+' '+id);assert.deepEqual(h.calls,[]);
   }
  }
@@ -41,12 +41,12 @@ test('unverified showroom tiles start disabled; handlers delegate only to guarde
  const h=harness();
  for(const id of ['preorder','estimate','invoice','returns','exchange'])assert.match(src,new RegExp('id="employee-home-'+id+'" type="button" disabled'));
  for(const id of ['preorder','estimate','invoice']){assert.equal(h.click(id),true);assert.equal(h.calls.at(-1),'showroom:'+id)}
- for(const id of ['returns','exchange'])assert.equal(h.handlers['#employee-home-'+id],undefined);
+ for(const id of ['returns','exchange'])assert.equal(h.click(id),false);
 });
 test('local pending recovery or active showroom blocks competing transactions but not locking',()=>{
  for(const opts of [{recovery:true},{active:true}]){
   const h=harness(opts);
-  for(const id of ['sales','inventory','estimate','invoice','preorder','badge-setup','recover'])assert.equal(h.click(id),false);
+  for(const id of ['sales','inventory','estimate','invoice','preorder','badge-setup','recover','returns','exchange'])assert.equal(h.click(id),false);
   assert.deepEqual(h.calls,[]);assert.equal(h.click('showroom-lock'),true);assert.deepEqual(h.calls,['lock','overlay:manual']);
  }
 });
@@ -54,4 +54,10 @@ test('layout scopes hidden and landscape rules to employee home; existing lock p
  assert.ok(css.includes('repeat(4,minmax(0,1fr))')&&css.includes('#employee-home [hidden]'));
  assert.ok(src.includes('Date.now()-lastActivity<30000')&&src.includes('await bridge.unlockNextSale(badge)')&&src.includes('coverCashier(true)'));
  assert.match(src,/state\(\)\?\.phase!=='cashier'\|\|!canUseRegister\(\)/);
+});
+
+test('owner adjustment handlers deny cashiers and locked owner shifts',()=>{
+ const cashier=harness();for(const id of ['returns','exchange'])assert.equal(cashier.click(id),false);assert.deepEqual(cashier.calls,[]);
+ const owner=harness({role:'owner'});assert.equal(owner.click('returns'),true);assert.equal(owner.click('exchange'),true);assert.deepEqual(owner.calls,['adjustment:return','exchange']);
+ const locked=harness({role:'owner',locked:true});for(const id of ['returns','exchange'])assert.equal(locked.click(id),false);assert.deepEqual(locked.calls,[]);
 });
