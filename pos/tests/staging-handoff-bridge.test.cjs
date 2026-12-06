@@ -14,14 +14,15 @@ const ORDER='22222222-2222-4222-8222-222222222222';
 const SHIFT='44444444-4444-4444-8444-444444444444';
 const TOKEN='b'.repeat(64);
 const SECRET='a'.repeat(64);
-function fake(overrides={}) {
+function fake(overrides={},role='owner') {
  let paid=false;
  const calls=[],rpcArgs=[],shift=()=>({ok:true,shift_id:SHIFT,shift_secret:SECRET,
-  first_name:'Alex',role:'owner',expires_at:'2099-01-01T00:00:00Z'});
+  first_name:'Alex',role,expires_at:'2099-01-01T00:00:00Z'});
  const client={rpc:async(name,args)=>{
   calls.push(name);rpcArgs.push({name,args});
   if(name==='pos_staff_begin_checkout')return {data:ORDER};
   if(name==='pos_staff_start_shift')return {data:shift()};
+  if(name==='pos_manual_adjustment')return {data:args.p_action==='list'?{sales:[{id:ORDER}]}:{ok:true}};
   if(name==='pos_handoff_claim')return {data:{ok:true,phase:'claimed',checkoutId:ORDER}};
   if(name==='pos_handoff_issue_guest')return {data:{checkoutId:ORDER,capability:TOKEN}};
   if(name==='pos_handoff_resume')return {data:{verified:args.p_badge==='correct-badge-value-123456',checkoutId:ORDER}};
@@ -356,4 +357,28 @@ test('local invalid cart stays editable and retry creates only one checkout',asy
  invalid=false;await h.bridge.handToCustomer();
  assert.equal(h.calls.filter(x=>x==='pos_staff_begin_checkout').length,1);
  assert.equal(h.bridge.state().checkout.phase,'guest');
+});
+
+test('owner adjustments go through the real register transport with the active shift proof',async()=>{
+ const {bridge,rpcArgs}=fake();
+ await bridge.startShift({badge:'12345678901234567890',pin:'123456'});
+ assert.deepEqual(await bridge.manualAdjustment({p_action:'list'}),{sales:[{id:ORDER}]});
+ for(const action of ['exchange_options','return','refund','exchange']){
+  await bridge.manualAdjustment({p_action:action,p_sale:ORDER});
+ }
+ const requests=rpcArgs.filter(entry=>entry.name==='pos_manual_adjustment');
+ assert.deepEqual(requests.map(({args})=>args.p_action),['list','exchange_options','return','refund','exchange']);
+ for(const {args} of requests){
+  assert.equal(args.p_register,ORDER);
+  assert.equal(args.p_shift,SHIFT);
+  assert.equal(args.p_secret,SECRET);
+ }
+ assert.equal(bridge.lockForIdle(),true);
+ await assert.rejects(bridge.manualAdjustment({p_action:'list'}),/Unlock an owner shift/);
+ assert.equal(rpcArgs.filter(entry=>entry.name==='pos_manual_adjustment').length,5);
+
+ const cashier=fake({},'cashier');
+ await cashier.bridge.startShift({badge:'12345678901234567890',pin:'123456'});
+ await assert.rejects(cashier.bridge.manualAdjustment({p_action:'list'}),/Unlock an owner shift/);
+ assert.equal(cashier.calls.includes('pos_manual_adjustment'),false);
 });
