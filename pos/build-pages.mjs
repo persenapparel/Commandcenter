@@ -17,7 +17,8 @@ if(!url||!key)throw Error('POS requires POS_SUPABASE_URL and POS_SUPABASE_PUBLIS
 if(ciDryRun)console.warn('CI DRY RUN ONLY: generated POS artifact is intentionally not connected to a database');
 const parsed=new URL(url);
 if(parsed.protocol!=='https:'||!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url))throw Error('Invalid POS Supabase URL');
-const expectedHost=production?'icxeuhkqxxhdkfdappio.supabase.co':'naaqcspvbntzdtwuchrr.supabase.co';
+// The live register still owns its credentials, retail stock and sales in the original POS project.
+const expectedHost='naaqcspvbntzdtwuchrr.supabase.co';
 if(!ciDryRun&&parsed.hostname!==expectedHost)throw Error('POS deployment environment and Supabase project do not match');
 if(!key.startsWith('sb_publishable_'))throw Error('Use a Supabase publishable key, never a secret or service_role key');
 // Validate deployment identity before creating any output files, so an invalid
@@ -39,7 +40,7 @@ if(!ciDryRun&&!process.env.POS_GUEST_ENTRY_URL)
  throw Error('Set POS_GUEST_ENTRY_URL to the verified isolated guest deployment');
 function secureGuestEntry(value){
  const entry=new URL(value),host=entry.hostname.toLowerCase();
- const path=production?'/pos-guest-production/':'/pos-guest/';
+ const path='/pos-guest/';
  const approved=production?/^[a-f0-9]{8}\.commandcenter-4yg\.pages\.dev$/.test(entry.host):
   host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev');
  if(entry.protocol!=='https:'||entry.username||entry.password||entry.search||entry.hash||
