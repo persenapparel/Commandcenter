@@ -50,3 +50,20 @@ test('guest expires while waiting and cannot submit stale capability',async()=>{
 test('malformed expiry fails closed before load',()=>{
  const f=guestFixture();f.bootstrap('not a date');assert.equal(f.startedCalls(),0);assert.equal(f.fetchCalls(),0);
 });
+
+test('iframe refuses to transfer capability that expires during READY handshake',async t=>{
+ const cashierOrigin='https://cashier.example.test',guestOrigin='https://guest.example.test';
+ let now=1700000000000,ready,posts=0,removed=0;
+ t.mock.method(Date,'now',()=>now);
+ const child={postMessage(){posts++}};
+ const frame={contentWindow:child,setAttribute(){},removeAttribute(){},remove(){removed++}};
+ const window={location:{origin:cashierOrigin},document:{createElement:()=>frame},
+  addEventListener(type,fn){ready=fn},removeEventListener(){},setTimeout(){return 1},clearTimeout(){}};
+ const guest=createIsolatedGuestFrame({window,container:{appendChild(){}},cashierOrigin,guestOrigin});
+ const pending=guest.open({checkoutId:id,capability:secret,expiresAt:new Date(now+1000).toISOString()});
+ const rejected=assert.rejects(pending,/expired/);
+ now+=1000;
+ ready({origin:guestOrigin,source:child,data:{type:'persen:checkout-ready:v1'}});
+ await rejected;
+ assert.equal(posts,0);assert.equal(removed,1);assert.equal(guest.active(),false);
+});
