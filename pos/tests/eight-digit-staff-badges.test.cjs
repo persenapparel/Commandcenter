@@ -23,3 +23,14 @@ test('PIN, server roles, rate limit and grants remain on staging badge enrollmen
  assert.ok(migration.includes('REVOKE ALL ON FUNCTION public.pos_staff_start_shift'));
  assert.ok(migration.includes('REVOKE ALL ON FUNCTION public.pos_staff_resume_shift'));
 });
+test('printable badge uses EAN-8 for new badges and Code 128 for older owner badges',()=>{
+ const {barcodeModules}=require('../staff-badge-print.js');
+ const quiet='0'.repeat(10);
+ const ean='101'+'0110001'+'0110001'+'0011001'+'0010011'+'01010'+'1000010'+'1011100'+'1001110'+'1000100'+'101';
+ assert.equal(barcodeModules('55123457'),quiet+ean+quiet);
+ const legacy=barcodeModules('A1B2C3D4E5F6');
+ assert.equal(legacy.length,11*(12+2)+13+20);
+ assert.equal(legacy.slice(10,21),'11010010000');
+ assert.equal(legacy.slice(-23,-10),'1100011101011');
+ assert.throws(()=>barcodeModules('bad\ncode'));
+});

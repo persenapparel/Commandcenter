@@ -1187,6 +1187,18 @@ by('generate-staff-badge').onclick=()=>{
  field.value=code;field.select();
  output.textContent='Generated EAN-8 badge '+code+'. Print the code or prepare a barcode tag before leaving this screen.';
 };
+function printScannedStaffBadge(owner){
+ const form=by('staff-badge-setup-form'),out=by('staff-badge-setup-message');
+ const code=form.elements[owner?'owner_badge':'badge'].value.trim();
+ const ownerShift=window.PersenPOSSwivel?.employee?.();
+ const ownerName=ownerShift?.role==='owner'?ownerShift.firstName:'';
+ const name=owner?(ownerName||'Owner'):(employeeSlotStatus?.firstName||form.elements.first_name.value.trim());
+ if(!name){out.textContent='Enter the employee name before printing.';return;}
+ try{window.PersenPOSStaffBadgePrint.print(name,code);}
+ catch(error){out.textContent=error.message;}
+}
+by('print-staff-badge').onclick=()=>printScannedStaffBadge(false);
+by('print-owner-staff-badge').onclick=()=>printScannedStaffBadge(true);
 by('staff-badge-setup-form').addEventListener('submit',async event=>{
  event.preventDefault();
  const form=event.currentTarget,f=new FormData(form),output=by('staff-badge-setup-message'),button=by('save-staff-badge');
