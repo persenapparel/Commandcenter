@@ -9,7 +9,11 @@ test('existing guest runtime can be framed only on preview hosts by staging cash
  assert.match(blocks[0],/^\/\*\n/);
  assert.match(blocks[0],/X-Frame-Options: DENY/);
  const scoped=blocks.filter(block=>block.includes('! X-Frame-Options'));
- assert.equal(scoped.length,1,'only one narrow framing exception');
+ assert.equal(scoped.length,2,'only the two explicit guest routes may be framed');
+ assert.match(scoped[1],/^https:\/\/:preview\.commandcenter-4yg\.pages\.dev\/pos-guest-production\/\*\n/);
+ assert.match(scoped[1],/connect-src https:\/\/icxeuhkqxxhdkfdappio\.supabase\.co;/);
+ assert.match(scoped[1],/frame-ancestors https:\/\/pos\.persenapparel\.com;/);
+ assert.doesNotMatch(scoped[1],/unsafe-inline|unsafe-eval|naaqcspvbntzdtwuchrr|persen-pos-staging/);
  assert.match(scoped[0],/^https:\/\/:preview\.commandcenter-4yg\.pages\.dev\/pos-guest\/\*\n/);
  const csp=scoped[0].split('\n').find(line=>line.includes('Content-Security-Policy:'));
  assert.ok(csp);

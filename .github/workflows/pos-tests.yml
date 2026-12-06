@@ -67,8 +67,17 @@ jobs:
         run: node pos/scan-confirmation-regression.cjs
       - name: Verify paired live cart, tiles and scanner integrations
         run: node pos/live-cart-structure-test.cjs
+      - name: Install pinned browser test dependencies
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
       - name: Run connected barcode and receipt-safety tests (offline)
         run: node --test pos/tests/*.test.cjs
+      - name: Run native showroom estimate and recovery tests (mock services only)
+        run: |
+          node --experimental-strip-types --test pos/tests/showroom-estimate-*.test.mjs
+          node pos/preorder-durable-recovery.test.cjs
+          node pos/preorder-view-recovery.test.cjs
       - name: Fail if a browser PIN is embedded in the staging home
         run: node pos/staging-access-guard.cjs
       - name: Test POS holiday and Simple Black appearance safeguards
@@ -114,6 +123,16 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f pos/tests/staging-owner-self-enrollment-sql-test.sql
           psql -v ON_ERROR_STOP=1 -f pos/tests/staging-staff-authorized-begin-sql-test.sql
           psql -v ON_ERROR_STOP=1 -f pos/tests/staging-register-scoped-resume-sql-test.sql
+          # Parse/install review-only estimate schema in disposable runner database, never hosted.
+          psql -v ON_ERROR_STOP=1 -f pos/sql/showroom-estimate-staging-draft.sql
+          psql -v ON_ERROR_STOP=1 -f pos/tests/showroom-estimate-authorization-sql-test.sql
+          # Destination is a separate empty local database, never the POS database.
+          psql -v ON_ERROR_STOP=1 -c 'create database showroom_destination_test'
+          psql -v ON_ERROR_STOP=1 -d showroom_destination_test -f pos/tests/showroom-paid-destination-sql-test.sql
+      - name: Run disposable preorder backend and shared incoming reservation race
+        run: bash pos/tests/run-showroom-preorder-disposable.sh
+      - name: Test hosted guest pairing gate against synthetic responses
+        run: node pos/verify-hosted-guest-pairing.mjs --self-test
       - name: Build separate credential-free customer-origin project (CI placeholders only)
         run: |
           node pos/build-guest-pages.mjs
@@ -150,8 +169,6 @@ jobs:
           test -f pos-dist/pos-digital-receipt.js
       - name: Test real browser layouts on phones iPads and laptops
         run: |
-          npm install --no-save --no-audit --no-fund playwright@1.56.1
-          npx playwright install --with-deps chromium
           node pos/responsive-viewport-smoke.cjs
       - name: Audit cashier, laptop, customer and printer button wiring
         run: node pos/button-control-audit.cjs

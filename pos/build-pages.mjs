@@ -4,24 +4,29 @@
    No production deployment happens by running this script locally. */
 import {readFile,writeFile,mkdir,copyFile} from 'node:fs/promises';
 import {join} from 'node:path';
-// CI can build a nonfunctional artifact with placeholders; real deployments require explicit staging settings.
+// CI can build a nonfunctional artifact with placeholders; real deployments require explicit deployment settings.
 const ciDryRun=process.env.CI==='true' && !process.env.CF_PAGES && !process.env.POS_SUPABASE_URL && !process.env.POS_SUPABASE_PUBLISHABLE_KEY;
+const environment=process.env.POS_DEPLOYMENT_ENV||'staging';
+if(!['staging','production'].includes(environment))throw Error('Invalid POS deployment environment');
+const production=environment==='production';
+if(production&&(!process.env.CF_PAGES||process.env.CF_PAGES_BRANCH!=='pos-domain-hostname-20261119'))
+ throw Error('Production POS builds require the configured Cloudflare production branch');
 const url=ciDryRun?'https://pos-ci-placeholder.supabase.co':process.env.POS_SUPABASE_URL;
 const key=ciDryRun?'sb_publishable_CI_PLACEHOLDER_NOT_FOR_DEPLOYMENT':process.env.POS_SUPABASE_PUBLISHABLE_KEY;
-if(!url||!key)throw Error('POS staging requires POS_SUPABASE_URL and POS_SUPABASE_PUBLISHABLE_KEY');
+if(!url||!key)throw Error('POS requires POS_SUPABASE_URL and POS_SUPABASE_PUBLISHABLE_KEY');
 if(ciDryRun)console.warn('CI DRY RUN ONLY: generated POS artifact is intentionally not connected to a database');
 const parsed=new URL(url);
 if(parsed.protocol!=='https:'||!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url))throw Error('Invalid POS Supabase URL');
-if(parsed.hostname==='icxeuhkqxxhdkfdappio.supabase.co')throw Error('Refusing to build POS against production Supabase');
-if(!ciDryRun&&parsed.hostname!=='naaqcspvbntzdtwuchrr.supabase.co')throw Error('Refusing to build POS against an unapproved Supabase project');
-if(!key.startsWith('sb_publishable_'))throw Error('Use a staging publishable key, never a secret or service_role key');
+const expectedHost=production?'icxeuhkqxxhdkfdappio.supabase.co':'naaqcspvbntzdtwuchrr.supabase.co';
+if(!ciDryRun&&parsed.hostname!==expectedHost)throw Error('POS deployment environment and Supabase project do not match');
+if(!key.startsWith('sb_publishable_'))throw Error('Use a Supabase publishable key, never a secret or service_role key');
 // Validate deployment identity before creating any output files, so an invalid
 // protected Pages build cannot leave behind a partial publishable artifact.
 const commit=process.env.CF_PAGES_COMMIT_SHA;
 // A protected Pages deployment must identify its exact source revision. Without
 // this, a successful build can publish an untraceable cashier/guest pairing.
 if(process.env.CF_PAGES && !/^[a-f0-9]{40}$/i.test(commit||''))
- throw Error('Cloudflare POS staging build requires a valid CF_PAGES_COMMIT_SHA');
+ throw Error('Cloudflare POS build requires a valid CF_PAGES_COMMIT_SHA');
 // Never let a misconfigured Pages project publish the isolated cashier artifact.
 // Cloudflare provides CF_PAGES_PROJECT_NAME on its hosted build workers.
 if(process.env.CF_PAGES && process.env.CF_PAGES_PROJECT_NAME!=='persen-pos-staging')
@@ -31,13 +36,15 @@ if(process.env.CF_PAGES && process.env.CF_PAGES_PROJECT_NAME!=='persen-pos-stagi
 // at the wrong customer's release and block or misroute checkout.
 const guestFallback='https://7d86da09.commandcenter-4yg.pages.dev/pos-guest/';
 if(!ciDryRun&&!process.env.POS_GUEST_ENTRY_URL)
- throw Error('Staging deployment blocked: set POS_GUEST_ENTRY_URL to the verified isolated guest preview');
+ throw Error('Set POS_GUEST_ENTRY_URL to the verified isolated guest deployment');
 function secureGuestEntry(value){
  const entry=new URL(value),host=entry.hostname.toLowerCase();
+ const path=production?'/pos-guest-production/':'/pos-guest/';
+ const approved=production?/^[a-f0-9]{8}\.commandcenter-4yg\.pages\.dev$/.test(entry.host):
+  host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev');
  if(entry.protocol!=='https:'||entry.username||entry.password||entry.search||entry.hash||
-    entry.pathname!=='/pos-guest/'||
-    !(host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev')))
-  throw Error('POS guest entry must be the approved isolated staging customer origin');
+    entry.pathname!==path||!approved)
+  throw Error('POS guest entry must be the approved isolated customer origin for this environment');
  return entry.href;
 }
 const guestEntry=secureGuestEntry(process.env.POS_GUEST_ENTRY_URL||guestFallback);
@@ -48,13 +55,15 @@ await mkdir(join(dest,'assets'),{recursive:true});
 await copyFile(join('assets','persen-logo.png'),join(dest,'assets','persen-logo.png'));
 await copyFile(join('pos','christmas-tree.svg'),join(dest,'christmas-tree.svg'));
 await copyFile(join('pos','christmas-garland.svg'),join(dest,'christmas-garland.svg'));
-for(const f of ['pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js']){
+for(const f of ['pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js','showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','showroom-navigation.js','preorder-checkout-model.js','preorder-receipt.js','preorder-checkout-view.js','preorder-inquiry-contract.js','preorder-recovery-panel.js','showroom-inquiry-recovery.js','showroom-inquiry-recovery-panel.js','showroom-inquiry-adapter.js']){
  await copyFile(join('pos',f),join(dest,f));
 }
+// Estimate validation is shared between browser and Edge Function; fail build on drift.
+if(await readFile(join('pos','showroom-estimate-model.mjs'),'utf8')!==await readFile(join('supabase','functions','_shared','showroom-estimate-model.mjs'),'utf8'))throw Error('Estimate model copies differ');
 for(const f of ['backend.js','seasonal.js','inventory-hub.js','inventory-hub.css'])await copyFile(f,join(dest,f));
 await writeFile(join(dest,'config.js'),`window.PERSEN_CONFIG = ${JSON.stringify({supabaseUrl:url,supabasePublishableKey:key,storefrontUrl:'https://persenapparel.com'})};\n`);
 await writeFile(join(dest,'handoff-config.js'),
- `window.PersenPOSHandoffConfig=Object.freeze(${JSON.stringify({guestEntryUrl:guestEntry})});\n`);
+ `window.PersenPOSHandoffConfig=Object.freeze(${JSON.stringify({guestEntryUrl:guestEntry,environment})});\n`);
 function bundleModule(source,resolver=''){
  return `(function(){const module={exports:{}};const exports=module.exports;${resolver}\n${source}\nreturn module.exports;})()`;
 }
@@ -127,6 +136,6 @@ await writeFile(join(dest,'_headers'),[
  '/swivel-mode.js',
  '  Cache-Control: no-store',
  ''].join('\n'));
-await writeFile(join(dest,'deployment.json'),JSON.stringify({environment:'staging',commit:/^[a-f0-9]{40}$/i.test(commit||'')?commit:null,guestEntryUrl:guestEntry,guestOrigin:new URL(guestEntry).origin})+'\n');
+await writeFile(join(dest,'deployment.json'),JSON.stringify({environment,commit:/^[a-f0-9]{40}$/i.test(commit||'')?commit:null,guestEntryUrl:guestEntry,guestOrigin:new URL(guestEntry).origin})+'\n');
 // Root route now serves index.html (device dashboard); no redirect to cashier.
 console.log('Prepared isolated POS Pages output in '+dest);

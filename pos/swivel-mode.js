@@ -16,7 +16,8 @@
  const workspace=$('workspace'),launch=$('register-launch');
  const api=window.PersenPOSRegister,secure=window.PersenPOSSecureHandoff;
  const config=window.PersenPOSHandoffConfig;
- const blocked='Customer handoff is unavailable until the isolated staging connection is verified. Do not turn this signed-in iPad toward a customer.';
+ const production=config?.environment==='production';
+ const blocked='Customer handoff is unavailable until the isolated checkout connection is verified. Do not turn this signed-in iPad toward a customer.';
  if(!start||!overlay||!host||!shiftDialog||!shiftForm||!shiftBadge||!shiftPin||
     !returnForm||!returnBadge||!lock||!manualLock||!api||!secure||!config)
   throw Error('Single-iPad POS needs the secured handoff layout.');
@@ -25,21 +26,69 @@
   const url=new URL(location.origin),host=url.hostname.toLowerCase();
   if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||
      url.pathname!=='/'||
-     !(host==='pos.persenapparel.com'||host==='persen-pos-staging.pages.dev'||host.endsWith('.persen-pos-staging.pages.dev')))
-   throw Error('Cashier must run on the protected staging Pages origin');
+     !(production?url.origin==='https://pos.persenapparel.com':
+       host==='pos.persenapparel.com'||host==='persen-pos-staging.pages.dev'||host.endsWith('.persen-pos-staging.pages.dev')))
+   throw Error('Cashier must run on the approved POS origin');
   return url.origin;
  }
  function guestEntry(value){
   const url=new URL(value),host=url.hostname.toLowerCase();
+  const path=production?'/pos-guest-production/':'/pos-guest/';
+  const approved=production?/^[a-f0-9]{8}\.commandcenter-4yg\.pages\.dev$/.test(url.host):
+   host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev');
   if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||
-     !['/pos-guest/','/pos-guest/index.html'].includes(url.pathname)||
-     !(host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev')))
-   throw Error('Customer frame must use the approved isolated staging origin');
+     ![path,path+'index.html'].includes(url.pathname)||!approved)
+   throw Error('Customer frame must use the approved isolated customer origin');
   return url;
  }
  let cashier=null,entry=null,bridge=null,guestFrame=null,transition=false;
- let lastActivity=Date.now();
- let employeeHome=null,employeeHomeClock=null;
+ let lastActivity=Date.now(),idleDeadlineTimer=null;
+ function armIdleDeadline(){
+  // The interval remains a fallback for Safari suspension and asynchronous
+  // transitions. A one-shot timer also locks at the actual activity deadline,
+  // rather than waiting for the next unrelated one-second polling tick.
+  if(typeof window.setTimeout!=='function'||typeof window.clearTimeout!=='function')return;
+  if(idleDeadlineTimer!==null)window.clearTimeout(idleDeadlineTimer);
+  idleDeadlineTimer=null;
+  if(!bridge?.state?.().employee)return;
+  const remaining=Math.max(0,30000-(Date.now()-lastActivity));
+  idleDeadlineTimer=window.setTimeout(()=>{
+   idleDeadlineTimer=null;
+   if(Date.now()-lastActivity<30000){armIdleDeadline();return;}
+   checkIdle();
+  },remaining);
+ }
+ function markActivity(){lastActivity=Date.now();armIdleDeadline();}
+ let employeeHome=null,employeeHomeClock=null,showroom=null;
+ // Local cashier-only lifecycle. The release object is frozen OFF; no URL,
+ // storage or mutable build toggle grants access to unverified endpoints.
+ const showroomBlocked=()=>showroom?.recoveryBlocked()===true||bridge?.state?.().estimateRecoveryRequired===true||bridge?.state?.().estimatePending===true;
+ const closeShowroom=()=>{invalidateDocuments();showroom?.close({silent:true});};
+ const documentFeatures={estimate:false,invoice:false,preorder:false,paidPreorder:false};
+ let documentCheck=0;
+ function invalidateDocuments(){
+  documentCheck++;
+  documentFeatures.estimate=documentFeatures.invoice=false;
+  refreshShowroomTiles();
+ }
+ async function checkDocuments(){
+  const check=++documentCheck;
+  documentFeatures.estimate=documentFeatures.invoice=false;
+  refreshShowroomTiles();
+  let flags;
+  try{flags=await bridge?.documentAvailability?.()}catch{flags=null}
+  if(check!==documentCheck||!employeeHome||employeeHome.hidden||!canUseRegister())return;
+  for(const kind of ['estimate','invoice']){
+   documentFeatures[kind]=flags?.[kind]===true;
+   const label=employeeHome.querySelector('#employee-home-'+kind)?.querySelector?.('small');
+   if(label)label.textContent=documentFeatures[kind]?(kind==='estimate'?'Create a custom estimate':'Create an unsigned invoice draft'):'Document service unavailable or recovery required';
+  }
+  refreshShowroomTiles();
+ }
+ function refreshShowroomTiles(){
+  if(!employeeHome)return;
+  for(const kind of ['estimate','invoice','preorder'])employeeHome.querySelector('#employee-home-'+kind).disabled=showroom?.available(kind)!==true;
+ }
  const cashierSurfaces=Array.from(document.querySelectorAll('body > main, body > header'));
  function coverCashier(covered){
   for(const surface of cashierSurfaces)surface.inert=covered;
@@ -57,16 +106,64 @@
   const home=document.createElement('section');
   home.id='employee-home';home.className='employee-home panel';home.hidden=true;
   home.setAttribute('aria-label','Employee home');
-  home.innerHTML='<div class="employee-home-brand"><img src="assets/persen-logo.png" alt="Persen Apparel logo" onerror="this.hidden=true"><div><span class="eyebrow">PERSEN APPAREL · EMPLOYEE HOME</span><h2 id="employee-home-greeting">Welcome to Persen Apparel</h2><p id="employee-home-role" class="employee-home-role"></p></div></div><div class="employee-home-idle"><span aria-hidden="true">❄</span><time id="employee-home-clock"></time><span aria-hidden="true">✦</span></div><p class="employee-home-intro">Choose what you need to do. The register stays locked until you select Sales or Inventory Check.</p><div class="employee-home-actions"><button id="employee-home-sales" type="button"><span aria-hidden="true">🛍️</span><strong>Sales</strong><small>Start a customer order</small></button><button id="employee-home-returns" type="button"><span aria-hidden="true">↩</span><strong>Returns / Refunds</strong><small>Look up an original sale</small></button><button id="employee-home-exchange" type="button"><span aria-hidden="true">↺</span><strong>Exchange</strong><small>Swap an equal-value item</small></button><button id="employee-home-inventory" type="button"><span aria-hidden="true">⌁</span><strong>Inventory Check</strong><small>Scan without adding to a sale</small></button></div><button id="employee-home-badge-setup" class="employee-home-badge-setup" type="button">Manage two employee badge slots (owner only)</button><button id="employee-home-recover" class="employee-home-recover" type="button" hidden>Recover unfinished staging test checkout (owner only)</button><p id="employee-home-status" class="employee-home-status" role="status" aria-live="polite"></p>';
+  home.innerHTML=`<div class="employee-home-brand"><img src="assets/persen-logo.png" alt="Persen Apparel logo" onerror="this.hidden=true"><div><span class="eyebrow">PERSEN APPAREL · EMPLOYEE REGISTER</span><h2 id="employee-home-greeting">Welcome to Persen Apparel</h2><p id="employee-home-role" class="employee-home-role"></p></div></div>
+   <div class="employee-home-idle"><span aria-hidden="true">❄</span><time id="employee-home-clock"></time><span aria-hidden="true">✦</span></div>
+   <p class="employee-home-intro">One register for retail and showroom. Choose your next action.</p>
+   <div id="employee-home-menu">
+    <div class="employee-home-actions" aria-label="Register actions">
+     <button id="employee-home-sales" type="button"><span aria-hidden="true">🛍️</span><strong>Normal Retail Sale</strong><small>Sell available, in-stock products</small></button>
+     <button id="employee-home-preorder" type="button" disabled><span aria-hidden="true">🎁</span><strong>Christmas Preorders</strong><small>Not available · awaiting verified checkout</small></button>
+     <button id="employee-home-estimate" type="button" disabled><span aria-hidden="true">▤</span><strong>Custom Estimates</strong><small>Not available · awaiting estimate integration</small></button>
+     <button id="employee-home-invoice" type="button" disabled><span aria-hidden="true">▧</span><strong>Invoice Management</strong><small>Not available · awaiting verified draft invoice integration</small></button>
+     <button id="employee-home-inventory" type="button"><span aria-hidden="true">⌁</span><strong>Inventory Check</strong><small>Scan without adding to a sale</small></button>
+     <button id="employee-home-settings" type="button"><span aria-hidden="true">⚙</span><strong>Register Settings</strong><small>Shift details and register controls</small></button>
+     <button id="employee-home-returns" type="button" disabled><span aria-hidden="true">↩</span><strong>Returns / Refunds</strong><small>Owner shift required</small></button>
+     <button id="employee-home-exchange" type="button" disabled><span aria-hidden="true">↺</span><strong>Exchange</strong><small>Owner shift required</small></button>
+    </div>
+    <div class="employee-home-footer"><button id="employee-home-lock" type="button">🔒 Lock Register</button></div>
+   </div>
+   <div id="employee-home-showroom-toolbar" class="employee-home-showroom-toolbar" hidden><button id="employee-home-showroom-lock" type="button">🔒 Lock Register</button></div>
+   <section id="employee-home-showroom-host" hidden aria-label="Employee showroom"></section>
+   <section id="employee-home-settings-panel" class="employee-home-settings-panel" hidden aria-label="Register settings">
+    <h3>Register Settings</h3><p id="employee-home-shift-details"></p><p>Automatic lock: 30 seconds. The original staff badge is required to unlock during a verified shift.</p>
+    <div class="employee-home-settings-actions"><button id="employee-home-settings-back" type="button">← Employee Home</button>
+     <button id="employee-home-settings-lock" type="button">🔒 Lock Register</button>
+     <button id="employee-home-badge-setup" class="employee-home-badge-setup" type="button" hidden>Manage employee badges (owner only)</button>
+     <button id="employee-home-recover" class="employee-home-recover" type="button" hidden>Recover unfinished checkout (owner only)</button>
+    </div>
+   </section>
+   <p id="employee-home-status" class="employee-home-status" role="status" aria-live="polite"></p>`;
   if(typeof launch.insertAdjacentElement==='function')launch.insertAdjacentElement('afterend',home);
   else workspace.append(home);
   const status=home.querySelector('#employee-home-status');
+  const navigation=window.PersenPOSShowroomNavigation;
+  if(navigation){
+   const save=request=>bridge.saveEstimate(request),recover=()=>bridge.estimateRecoveryStatus(),ack=request=>bridge.acknowledgeEstimate(request);
+   const methodsAvailable=()=>typeof bridge?.saveEstimate==='function'&&typeof bridge?.estimateRecoveryStatus==='function'&&typeof bridge?.acknowledgeEstimate==='function';
+   showroom=navigation.create({host:home.querySelector('#employee-home-showroom-host'),
+    isAuthorized:()=>!home.hidden&&document.body.dataset.employeeHome==='true'&&!transition&&canUseRegister(),
+    isCartClear:()=>api.isShowroomCartClear?.()===true,
+    getEstimateSave:()=>methodsAvailable()?save:null,getEstimateRecovery:()=>methodsAvailable()?recover:null,getEstimateAcknowledge:()=>methodsAvailable()?ack:null,
+    getPreorderAdapter:()=>null, // Existing checkout view is preview-only until paid/inquiry server routing is verified.
+    features:documentFeatures,
+    onView:kind=>{if(kind)home.querySelector('.manual-adjustment')?.remove?.();home.querySelector('#employee-home-menu').hidden=!!kind;home.querySelector('#employee-home-showroom-toolbar').hidden=!kind;refreshShowroomTiles();},
+    onNotice:msg=>{status.textContent=msg;},
+    onEstimateRecoveryRequired:()=>{status.textContent='Document recovery required. Ask the owner to reconcile before another transaction.';},
+    onRecoveryRequired:()=>{status.textContent='Preorder recovery required. Ask the owner to reconcile before another transaction.';}
+   });
+  }
+  function adjustmentAuthorized(){
+   return !home.hidden&&document.body.dataset.employeeHome==='true'&&!transition&&canUseRegister()&&
+    bridge?.state?.().employee?.role==='owner'&&typeof bridge.manualAdjustment==='function'&&
+    api.isShowroomCartClear?.()===true&&!showroomBlocked()&&!showroom?.active();
+  }
   async function openExchange(){
-   if(bridge?.state().employee?.role!=='owner'){status.textContent='Owner approval is required.';return}
+   if(!adjustmentAuthorized()){status.textContent='Unlock an owner shift and clear or reconcile the current order first.';return}
    home.querySelector('.manual-adjustment')?.remove();
    const form=document.createElement('form');form.className='manual-adjustment panel';
    form.innerHTML='<h3>Exchange one item</h3><label>Original sale <select name="sale" required></select></label><label>Item received <select name="original" required></select></label><label>Replacement <select name="replacement" required></select></label><label><input name="confirmed" type="checkbox" required> I received the original item in sellable condition and handed over the replacement.</label><button type="submit" disabled>Record exchange</button><button type="button">Cancel</button><p role="status"></p>';
-   home.append(form);
+   form.onsubmit=event=>event.preventDefault();
+   home.append(form);form.scrollIntoView?.({block:'start'});
    const fields=form.elements, submit=form.querySelector('[type=submit]'), feedback=form.querySelector('[role=status]');
    form.querySelector('[type=button]').onclick=()=>form.remove();
    const request=crypto.randomUUID();let revision=0;
@@ -93,7 +190,7 @@
     if(fields.sale.length)await selectSale();else feedback.textContent='No eligible recent sales.';
    }catch{feedback.textContent='Unable to load sales.'}
    form.onsubmit=async event=>{
-    event.preventDefault();if(submit.disabled||!fields.confirmed.checked)return;submit.disabled=true;
+    event.preventDefault();if(!form.isConnected||!adjustmentAuthorized()||submit.disabled||!fields.confirmed.checked)return;submit.disabled=true;
     try{
      const result=await bridge.manualAdjustment({p_action:'exchange',p_sale:fields.sale.value,p_original:fields.original.value,p_replacement:fields.replacement.value,p_request:request,p_confirmed:true});
      if(!result.ok)throw Error();
@@ -102,14 +199,14 @@
    };
   }
   async function openAdjustment(action){
-   if(bridge?.state().employee?.role!=='owner'){status.textContent='An owner shift is required.';return}
+   if(!adjustmentAuthorized()){status.textContent='Unlock an owner shift and clear or reconcile the current order first.';return}
    const refund=action==='refund';
    home.querySelector('.manual-adjustment')?.remove();
    const form=document.createElement('form');
    form.className='manual-adjustment panel';
    form.innerHTML='<h3></h3><label>Scan receipt barcode <input name="receiptCode" autocomplete="off" inputmode="none"></label><button type="button" name="findReceipt">Find receipt</button><label>Original sale <select name="sale" required></select></label><div class="refund-fields"><label>Refund amount ($) <input name="amount" type="number" step="0.01" min="0.01"></label><label>How was the customer repaid? <select name="method"><option value="cash">Cash</option><option value="venmo">Venmo</option><option value="apple_pay">Apple Pay</option></select></label></div><label>Reason <input name="reason" required maxlength="250"></label><label><input name="confirmed" type="checkbox" required> <span></span></label><button type="submit">Record</button> <button type="button">Cancel</button><p role="status"></p>';
    form.onsubmit=event=>event.preventDefault();
-   home.append(form);
+   home.append(form);form.scrollIntoView?.({block:'start'});
    const toggle=document.createElement('button');toggle.type='button';toggle.textContent=refund?'Switch to merchandise return':'Switch to manual refund';toggle.onclick=()=>openAdjustment(refund?'return':'refund');form.prepend(toggle);
    const fields=form.elements, feedback=form.querySelector('[role=status]');
    const money=cents=>(cents/100).toFixed(2);
@@ -118,7 +215,7 @@
    fields.amount.required=refund;
    const confirmLabel=()=>{fields.confirmed.checked=false;form.querySelector('span').textContent=!refund?'I received all merchandise from this sale.':fields.method.value==='cash'?'I took this amount from the cash drawer and handed it to the customer.':'I already sent this amount back via '+fields.method.selectedOptions[0].textContent+'.'};
    confirmLabel();fields.method.onchange=confirmLabel;fields.amount.oninput=confirmLabel;
-   form.querySelector('button[type=button]:last-of-type').onclick=()=>form.remove();
+   form.querySelector('button[type=submit] + button').onclick=()=>form.remove();
    const submit=form.querySelector('[type=submit]');submit.disabled=true;
    const eligible=s=>refund?s.available>0:!s.returned;
    function addSale(sale){
@@ -160,7 +257,7 @@
    fields.findReceipt.onclick=findReceipt;fields.receiptCode.focus();
    let request=crypto.randomUUID();
    form.onsubmit=async event=>{
-    event.preventDefault();if(submit.disabled||!fields.confirmed.checked)return;
+    event.preventDefault();if(!form.isConnected||!adjustmentAuthorized()||submit.disabled||!fields.confirmed.checked)return;
     submit.disabled=true;
     try{
      const result=await bridge.manualAdjustment({p_action:action,p_sale:fields.sale.value,p_request:request,p_amount:refund?Math.round(Number(fields.amount.value)*100):null,p_method:refund?fields.method.value:null,p_reason:fields.reason.value.trim(),p_confirmed:true});
@@ -169,27 +266,67 @@
     }catch{feedback.textContent='Could not confirm the record. Retry with the same details before issuing any money.';submit.disabled=false}
    };
   }
-  home.querySelector('#employee-home-sales').addEventListener('click',()=>{
-   try{api.openEmployeeMode('sales');hideEmployeeHome();message('Sales register ready. Scan products to start a sale.')}catch(error){status.textContent=error.message}
+  // All employee-home handlers share the verified-shift guard. Disabled
+  // showroom actions are additionally checked by the canonical navigation.
+  function homeAction(action,{ownerOnly=false,allowRecovery=false,allowActive=false}={}){
+   return ()=>{
+    if(home.hidden||document.body.dataset.employeeHome!=='true'||transition||!canUseRegister()){
+     status.textContent='Verified employee shift required.';return false;
+    }
+    if((!allowRecovery&&showroomBlocked())||(!allowActive&&showroom?.active())){status.textContent='Close or reconcile the showroom transaction first.';return false;}
+    if(ownerOnly&&bridge?.state?.().employee?.role!=='owner'){
+     status.textContent='Owner approval is required.';return false;
+    }
+    try{action();return true}catch(error){status.textContent=error.message||'Action unavailable.';return false}
+   };
+  }
+  function bind(id,action,options){
+   home.querySelector('#'+id).addEventListener('click',homeAction(action,options));
+  }
+  function settings(open){
+   home.querySelector('.manual-adjustment')?.remove?.();
+   home.querySelector('#employee-home-menu').hidden=open;
+   home.querySelector('#employee-home-settings-panel').hidden=!open;
+   if(open){
+    const employee=bridge.state().employee;
+    home.querySelector('#employee-home-shift-details').textContent=employee.role==='owner'?'Verified owner shift':'Verified cashier shift';
+   }
+  }
+  function lockHome(){
+   if(!bridge.lockForIdle())throw Error('The register cannot lock during a checkout transition.');
+   settings(false);
+   renderIdleLock('manual');
+  }
+  bind('employee-home-sales',()=>{
+   api.openEmployeeMode('sales');hideEmployeeHome();message('Sales register ready. Scan products to start a sale.');
   });
-  const staffSetup=home.querySelector('#employee-home-badge-setup');
-  staffSetup.addEventListener('click',()=>{window.PersenPOSRegister.openEmployeeBadgeSetup?.()});
-  home.querySelector('#employee-home-recover').addEventListener('click',()=>{window.PersenPOSRegister.openUnpaidRecoveryDialog?.()});
-  home.querySelector('#employee-home-inventory').addEventListener('click',()=>{
-   try{api.openEmployeeMode('inventory');hideEmployeeHome();message('Inventory Check is ready. Scan a product barcode; nothing will be added to a sale.')}catch(error){status.textContent=error.message}
+  bind('employee-home-inventory',()=>{
+   api.openEmployeeMode('inventory');hideEmployeeHome();message('Inventory Check is ready. Scan a product barcode; nothing will be added to a sale.');
   });
-  home.querySelector('#employee-home-returns').addEventListener('click',()=>unavailable('Returns'));
-  home.querySelector('#employee-home-exchange').addEventListener('click',()=>unavailable('Refunds'));
+  bind('employee-home-returns',()=>void openAdjustment('return'),{ownerOnly:true});
+  bind('employee-home-exchange',()=>void openExchange(),{ownerOnly:true});
+  bind('employee-home-estimate',()=>{void showroom?.open('estimate')});
+  bind('employee-home-invoice',()=>{void showroom?.open('invoice')});
+  bind('employee-home-preorder',()=>{void showroom?.open('preorder')});
+  bind('employee-home-settings',()=>settings(true),{allowRecovery:true});
+  bind('employee-home-settings-back',()=>settings(false),{allowRecovery:true});
+  bind('employee-home-lock',lockHome,{allowRecovery:true,allowActive:true});
+  bind('employee-home-settings-lock',lockHome,{allowRecovery:true,allowActive:true});
+  bind('employee-home-showroom-lock',lockHome,{allowRecovery:true,allowActive:true});
+  bind('employee-home-badge-setup',()=>api.openEmployeeBadgeSetup(),{ownerOnly:true});
+  bind('employee-home-recover',()=>api.openUnpaidRecoveryDialog(),{ownerOnly:true});
   employeeHome=home;employeeHomeClock=home.querySelector('#employee-home-clock');
   updateEmployeeHomeClock();
   return home;
  }
  function hideEmployeeHome(){
-  if(employeeHome)employeeHome.hidden=true;
+  employeeHome?.querySelector('.manual-adjustment')?.remove?.();
+  closeShowroom();
+  if(employeeHome){employeeHome.hidden=true;employeeHome.querySelector('#employee-home-settings-panel').hidden=true;employeeHome.querySelector('#employee-home-menu').hidden=false;}
   delete document.body.dataset.employeeHome;
  }
  function showEmployeeHome(employee=bridge?.state?.().employee){
-  if(!employee||bridge?.state?.().locked||state()?.phase!=='cashier')return false;
+  if(!employee||bridge?.state?.().locked||state()?.phase!=='cashier'||!canUseRegister())return false;
   // Clear the compact Sales layout only after a verified shift, without
   // clearing the cart or bypassing the authorization boundary.
   let prepared;
@@ -199,19 +336,29 @@
   }
   const home=ensureEmployeeHome();
   if(!home)return false;
+  home.querySelector('.manual-adjustment')?.remove?.();
+  closeShowroom();
+  home.querySelector('#employee-home-settings-panel').hidden=true;
+  home.querySelector('#employee-home-menu').hidden=false;
   home.hidden=false;
   home.querySelector('#employee-home-greeting').textContent='Hello, '+employee.firstName+'!';
+  for(const [id,label] of [['returns','Record a return or an already issued refund'],['exchange','Exchange one item of equal value']]){
+   const tile=home.querySelector('#employee-home-'+id);
+   tile.disabled=employee.role!=='owner'||typeof bridge.manualAdjustment!=='function';
+   tile.querySelector('small').textContent=tile.disabled?'Owner shift required':label;
+  }
   home.querySelector('#employee-home-badge-setup').hidden=employee.role!=='owner';
   home.querySelector('#employee-home-recover').hidden=employee.role!=='owner';
   home.querySelector('#employee-home-role').textContent=employee.role==='owner'
-   ? 'Owner access · select an action to continue'
-   : 'Cashier access · sales and read-only inventory are ready';
+   ? 'Verified owner shift · select an action'
+   : 'Verified cashier shift · select an action';
   home.querySelector('#employee-home-status').textContent=prepared?.unfinishedCart
    ?'An unfinished cart is preserved. Open Sales and review or clear it before starting a new order.'
    :'Ready for your next action.';
   document.body.dataset.employeeHome='true';
   document.body.dataset.staffRole=employee.role||'cashier';
-  updateEmployeeHomeClock();lastActivity=Date.now();
+  void checkDocuments();
+  updateEmployeeHomeClock();markActivity();
   return true;
  }
  setInterval(updateEmployeeHomeClock,30000);
@@ -220,7 +367,7 @@
   overlay.hidden=true;
   document.body.classList.remove('swivel-customer-active');
   coverCashier(false);
-  lastActivity=Date.now();
+  markActivity();
  }
  function clearGuest({keepLocked=false}={}){
   try{guestFrame?.dispose?.()}catch(_){}
@@ -235,6 +382,8 @@
   }
  }
  function renderCustomerLock(){
+  employeeHome?.querySelector('.manual-adjustment')?.remove?.();
+  closeShowroom();
   coverCashier(true);
   keepCustomer.hidden=false;
   lock.hidden=false;
@@ -247,6 +396,8 @@
   returnMessage.textContent='';
  }
  function renderNextSaleLock(){
+  employeeHome?.querySelector('.manual-adjustment')?.remove?.();
+  closeShowroom();
   coverCashier(true);
   keepCustomer.hidden=true;
   clearGuest({keepLocked:true});
@@ -262,9 +413,12 @@
   returnBadge.focus();
  }
  function renderIdleLock(reason='idle'){
+  employeeHome?.querySelector('.manual-adjustment')?.remove?.();
+  closeShowroom();
   // Close top-layer cashier dialogs before covering the page; a modal
   // dialog otherwise remains above even the highest z-index overlay.
   for(const dialog of document.querySelectorAll('main dialog[open]'))dialog.close();
+  if(employeeHome){employeeHome.querySelector('#employee-home-settings-panel').hidden=true;employeeHome.querySelector('#employee-home-menu').hidden=false;}
   coverCashier(true);
   overlay.hidden=false;
   lock.hidden=true;
@@ -295,6 +449,7 @@
   renderIdleLock('manual');
  });
  function checkIdle(force=false){
+  if(showroom?.active()&&!canUseRegister())closeShowroom();
   if(transition||(!force&&Date.now()-lastActivity<30000))return false;
   if(!bridge?.lockForIdle())return false;
   renderIdleLock();
@@ -307,7 +462,7 @@
    if(checkIdle()){
     event.preventDefault();event.stopImmediatePropagation();return;
    }
-   if(!bridge?.state?.().locked)lastActivity=Date.now();
+   if(!bridge?.state?.().locked)markActivity();
   },true);
  }
  document.addEventListener('visibilitychange',()=>{
@@ -398,6 +553,7 @@
  }
  async function handToCustomer(){
   if(transition)return;
+  if(showroom?.active()||showroomBlocked())return message('Resolve the showroom transaction before customer checkout.');
   transition=true;start.disabled=true;
   try{
    // The previous customer's frame was destroyed after the verified sale.
@@ -468,9 +624,9 @@
    }
    if(!showEmployeeHome(employee))throw Error('Employee home is unavailable');
    shiftDialog.close();
-   lastActivity=Date.now();
-   message('Hello, '+employee.firstName+'! Choose Sales, Returns / Refunds, Exchange, or Inventory Check.');
-   transition=false;
+   markActivity();
+   message('Hello, '+employee.firstName+'! Choose your next register action.');
+   transition=false;refreshShowroomTiles();
   }catch(error){
    shiftBadge.value='';shiftPin.value='';
    // Never display or log badge/PIN values or raw server errors.
@@ -518,6 +674,8 @@
     returnBadge.value='';
     resetOverlay();
     api.refreshExternalApprovalUI?.();
+    // Recheck authenticated document availability after a register lock.
+    if(employeeHome&&!employeeHome.hidden&&document.body.dataset.employeeHome==='true'&&state()?.phase==='cashier')void checkDocuments();
     message('Hello, '+verified.firstName+'! Continue your current order.');
    }else if(state()?.phase==='home'&&bridge?.state?.().locked){
     const verified=await bridge.unlockNextSale(badge);
@@ -535,7 +693,7 @@
   }catch(_){
    returnBadge.value='';
    returnMessage.textContent='Badge was not authorized for this checkout.';
-  }finally{transition=false}
+  }finally{transition=false;refreshShowroomTiles()}
  });
  keepCustomer.onclick=()=>{returnForm.hidden=true;returnMessage.textContent='';};
  if(resume)resume.hidden=true;
@@ -546,6 +704,7 @@
  window.PersenPOSSwivel=Object.freeze({
   mode:()=> 'swivel',
   canUseRegister,
+  showroomBlocksRetail:()=>showroom?.active()===true||showroomBlocked(),
   employee:()=>bridge?.state?.().employee||null,
   showEmployeeHome:()=>showEmployeeHome(),
   requestRegisterOpen:openShiftDialog,

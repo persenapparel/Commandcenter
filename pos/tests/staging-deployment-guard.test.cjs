@@ -8,14 +8,15 @@ const guest=fs.readFileSync('pos/build-guest-pages.mjs','utf8');
 
 test('real cashier Pages deployment must name an explicit guest origin',()=>{
  assert.match(build,/if\(!ciDryRun&&!process\.env\.POS_GUEST_ENTRY_URL\)/);
- assert.match(build,/Staging deployment blocked: set POS_GUEST_ENTRY_URL/);
+ assert.match(build,/Set POS_GUEST_ENTRY_URL to the verified isolated guest deployment/);
  assert.match(build,/secureGuestEntry\(process\.env\.POS_GUEST_ENTRY_URL\|\|guestFallback\)/);
  assert.match(build,/guestOrigin:new URL\(guestEntry\)\.origin/);
 });
-test('cashier build is locked to isolated staging Supabase and publishable keys',()=>{
- assert.match(build,/parsed\.hostname!=='naaqcspvbntzdtwuchrr\.supabase\.co'/);
+test('cashier build requires the project for its deployment environment and a publishable key',()=>{
+ assert.match(build,/parsed\.hostname!==expectedHost/);
+ assert.match(build,/production\?'icxeuhkqxxhdkfdappio\.supabase\.co':'naaqcspvbntzdtwuchrr\.supabase\.co'/);
  assert.match(build,/key\.startsWith\('sb_publishable_'\)/);
- assert.match(build,/Refusing to build POS against production Supabase/);
+ assert.match(build,/Production POS builds require the configured Cloudflare production branch/);
 });
 test('customer project must use three distinct explicit HTTPS origins',()=>{
  assert.match(guest,/POS_GUEST_ORIGIN/);

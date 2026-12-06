@@ -1,10 +1,11 @@
-// Staging-only isolated customer checkout endpoint.
+// Isolated customer checkout API. Production requires an explicit guest origin.
 //
 // The page and bearer-token API live on the Supabase staging origin, never on
 // the cashier Pages origin. A customer receives only a one-checkout capability
 // through an exact-source postMessage handshake; no capability is put in a URL,
 // storage, DOM node, log, or cache.
 const STAGING_URL='https://naaqcspvbntzdtwuchrr.supabase.co';
+const PRODUCTION_URL='https://icxeuhkqxxhdkfdappio.supabase.co';
 const BASE_PATH='/functions/v1/pos-guest-checkout';
 const MAX_BODY=8192;
 const CHECKOUT_ID=/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i;
@@ -32,7 +33,15 @@ function response(status,body,type,document=false,origin=''){
 function json(status,body,origin=''){return response(status,JSON.stringify(body),'application/json; charset=utf-8',false,origin);}
 function text(status,body,type,document=false,origin=''){return response(status,body,type,document,origin);}
 function object(value){return value!==null&&typeof value==='object'&&!Array.isArray(value);}
+function productionGuestOrigin(){
+ const origin=Deno.env.get('POS_PRODUCTION_GUEST_ORIGIN')||'';
+ return /^https:\/\/[a-f0-9]{8}\.commandcenter-4yg\.pages\.dev$/.test(origin)?origin:null;
+}
 function allowedGuestOrigin(value){
+ if((Deno.env.get('SUPABASE_URL')||'').replace(/\/$/,'')===PRODUCTION_URL){
+  const allowed=productionGuestOrigin();
+  return allowed!==null&&value===allowed;
+ }
  try{const url=new URL(value),host=url.hostname.toLowerCase();
   return url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash&&url.pathname==='/'&&
    (host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev'));
@@ -40,7 +49,8 @@ function allowedGuestOrigin(value){
 }
 function configured(){const url=(Deno.env.get('SUPABASE_URL')||'').replace(/\/$/,'');
  const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
- return url===STAGING_URL&&service.length>20?{url,service}:null;}
+ const approved=url===STAGING_URL||(url===PRODUCTION_URL&&productionGuestOrigin()!==null);
+ return approved&&service.length>20?{url,service}:null;}
 function routePath(path){
  for(const prefix of [BASE_PATH,'/pos-guest-checkout']){
   if(path===prefix)return '/';
@@ -69,7 +79,7 @@ function controller(){const c=new AbortController(),timer=setTimeout(()=>c.abort
 async function request(action,body){if(!token||busy)throw Error('Checkout unavailable');busy=true;const abort=controller();try{const response=await fetch(BASE+'/guest-checkout/'+action,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:abort.signal,headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!response||!response.ok)throw Error('Checkout unavailable');const result=await response.json();if(!result||typeof result!=='object'||Array.isArray(result))throw Error('Checkout unavailable');return result;}finally{abort.done();busy=false}}
 function validSnapshot(value){return value&&value.checkoutId===checkoutId&&Array.isArray(value.items)&&value.items.length>0&&value.items.length<=80&&typeof value.total==='string'&&value.items.every(item=>item&&typeof item.name==='string'&&item.name.length<=120&&Number.isInteger(item.quantity)&&item.quantity>0&&typeof item.lineTotal==='string'&&item.lineTotal.length<=40)}
 function complete(){token='';root.replaceChildren(el('main'));const panel=root.firstChild;panel.append(el('h1','Your information is all set!'),el('p','Please turn the iPad back to your cashier to finish checking out.'),el('p','Your sale is not finished yet. The cashier will verify payment.'))}
-function review(snapshot){root.replaceChildren(el('main'));const panel=root.firstChild;panel.append(el('h1','Review your order'));const list=el('ul');for(const item of snapshot.items)list.append(el('li',item.name+' × '+item.quantity+' — '+item.lineTotal));panel.append(list,el('p','Total: '+snapshot.total));const form=el('form'),email=el('input'),phone=el('input'),marketing=el('input'),exception=el('input'),signature=el('input'),error=el('p'),submit=el('button','Submit information');const field=(caption,input)=>{const label=el('label',caption);label.append(input);form.append(label)};email.type='email';email.autocomplete='email';email.maxLength=250;phone.type='tel';phone.autocomplete='tel';phone.maxLength=40;marketing.type='checkbox';exception.type='checkbox';signature.type='text';signature.autocomplete='off';signature.maxLength=120;field('Email (optional)',email);field('Phone (optional)',phone);field('I agree to receive marketing messages (optional)',marketing);field('I cannot provide a signature (accessibility exception)',exception);field('Signature (type your name, or select the accessibility exception)',signature);error.className='error';error.setAttribute('role','alert');submit.type='submit';form.append(error,submit);form.addEventListener('submit',async event=>{event.preventDefault();if(busy||submitted)return;const signed=signature.value.trim(),excepted=exception.checked===true;if(!signed&&!excepted){error.textContent='Please sign or choose the accessibility exception.';return}submitted=true;submit.disabled=true;try{const result=await request('submit',{checkoutId,email:email.value.trim(),phone:phone.value.trim(),marketingConsent:marketing.checked===true,signature:excepted?null:signed,signatureException:excepted});if(result.accepted!==true)throw Error('Checkout unavailable');complete()}catch(_){token='';error.textContent='Unable to submit. Please return the iPad to your cashier.'}finally{busy=false}});panel.append(form)}
+function review(snapshot){root.replaceChildren(el('main'));const panel=root.firstChild;panel.append(el('h1','Review your order'));const list=el('ul');for(const item of snapshot.items)list.append(el('li',item.name+' × '+item.quantity+' — '+item.lineTotal));panel.append(list,el('p','Total: '+snapshot.total));const form=el('form'),email=el('input'),phone=el('input'),marketing=el('input'),error=el('p'),submit=el('button','Submit information');const field=(caption,input)=>{const label=el('label',caption);label.append(input);form.append(label)};email.type='email';email.autocomplete='email';email.maxLength=250;phone.type='tel';phone.autocomplete='tel';phone.maxLength=40;marketing.type='checkbox';field('Email (optional)',email);field('Phone (optional)',phone);field('I agree to receive marketing messages (optional)',marketing);error.className='error';error.setAttribute('role','alert');submit.type='submit';form.append(error,submit);form.addEventListener('submit',async event=>{event.preventDefault();if(busy||submitted)return;submitted=true;submit.disabled=true;try{const result=await request('submit',{checkoutId,email:email.value.trim(),phone:phone.value.trim(),marketingConsent:marketing.checked===true});if(result.accepted!==true)throw Error('Checkout unavailable');complete()}catch(_){token='';error.textContent='Unable to submit. Please return the iPad to your cashier.'}finally{busy=false}});panel.append(form)}
 async function begin(){loading();try{const snapshot=await request('view',{checkoutId});if(!validSnapshot(snapshot))throw Error('Checkout unavailable');review(snapshot)}catch(_){token='';unavailable()}}
 function onMessage(event){if(started||event.source!==window.parent||event.data?.type!=='persen:checkout-bootstrap:v1'||!cashierOrigin(event.origin))return;const nextId=event.data.checkoutId,nextToken=event.data.capability;if(!validId(nextId)||!validToken(nextToken))return;started=true;window.removeEventListener('message',onMessage);checkoutId=nextId;token=nextToken;void begin()}
 window.addEventListener('message',onMessage);try{window.parent.postMessage({type:'persen:checkout-ready:v1'},'*')}catch(_){unavailable()}
@@ -100,9 +110,11 @@ Deno.serve(async request=>{
    const snapshot=customerSnapshot(value,input.checkoutId);
    return snapshot?json(200,snapshot,origin):json(403,{error:'Checkout unavailable'},origin);
   }
-  const answers={...input};delete answers.checkoutId;
+  const answers={...input};
+  delete answers.checkoutId;
+  delete answers.signature;
+  delete answers.signatureException;
   const value=await callPrivateRpc(config,'pos_handoff_guest_submit',{p_checkout:input.checkoutId,p_capability:capability,p_answers:answers});
   return value?.accepted===true?json(200,{accepted:true},origin):json(403,{error:'Checkout unavailable'},origin);
  }catch(_){return json(503,{error:'Checkout unavailable'},origin);}
 });
-

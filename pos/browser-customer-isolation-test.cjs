@@ -9,18 +9,25 @@ const headers=fs.readFileSync('pos-guest/_headers','utf8');
 const frame=fs.readFileSync('pos/isolated-guest-frame.cjs','utf8');
 const register=fs.readFileSync('pos/register.html','utf8');
 const swivel=fs.readFileSync('pos/swivel-mode.js','utf8');
-assert.match(guest,/const BASE='https:\/\/naaqcspvbntzdtwuchrr\.supabase\.co\/functions\/v1\/pos-guest-checkout'/);
+assert.match(guest,/production\?'https:\/\/icxeuhkqxxhdkfdappio\.supabase\.co':'https:\/\/naaqcspvbntzdtwuchrr\.supabase\.co'/);
+assert.match(guest,/const BASE=backend\+'\/functions\/v1\/pos-guest-checkout'/);
 assert.match(guest,/credentials:'omit'/);
 assert.match(guest,/referrerPolicy:'no-referrer'/);
 assert.match(guest,/event\.source!==window\.parent/);
 assert.match(guest,/cashierOrigin\(event\.origin\)/);
-assert.match(guest,/window\.parent\.postMessage\(\{type:'persen:checkout-ready:v1'\}/);
+assert.match(guest,/window\.parent\.postMessage\(\{type:'persen:checkout-ready:v1',preorderCheckout:!!window\.PersenPOSGuestPreorder\}/);
 assert.doesNotMatch(guest,/localStorage|sessionStorage|document\.cookie|service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY/i,
  'Guest source must not persist or contain cashier/server credentials');
 assert.match(headers,/Cache-Control: no-store/);
 assert.match(headers,/Referrer-Policy: no-referrer/);
 assert.match(headers,/connect-src https:\/\/naaqcspvbntzdtwuchrr\.supabase\.co/);
-assert.match(headers,/frame-ancestors https:\/\/persen-pos-staging\.pages\.dev https:\/\/\*\.persen-pos-staging\.pages\.dev/);
+const frameAncestors=headers.match(/frame-ancestors ([^;\n]+)/);
+assert.ok(frameAncestors,'Customer frame must have an explicit frame-ancestors policy');
+assert.deepEqual(frameAncestors[1].trim().split(/\s+/),[
+ 'https://pos.persenapparel.com',
+ 'https://persen-pos-staging.pages.dev',
+ 'https://*.persen-pos-staging.pages.dev'
+],'Only approved cashier origins may embed the customer checkout');
 assert.match(frame,/sandbox','allow-scripts allow-forms allow-same-origin'/);
 assert.match(frame,/referrerpolicy','no-referrer'/);
 assert.match(frame,/event\.origin!==guest\.origin/);
