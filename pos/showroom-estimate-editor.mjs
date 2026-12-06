@@ -3,9 +3,16 @@ import {normalizeEstimate,parseMoney} from './showroom-estimate-model.mjs';
 
 // A manual customer-facing copy only after the server confirms an Estimate.
 // Never include approval credentials or invoke payment, drawer or queue RPCs.
+// Accept only the server's canonical document identifier and exact approved total.
+export function isConfirmedDocument(answer,kind,totalCents){
+ if(!['Estimate','Invoice'].includes(kind)||!Number.isSafeInteger(totalCents)||totalCents<0)return false;
+ const pattern=kind==='Estimate'?/^EST-POS-[A-F0-9]{48}$/:/^INV-POS-[A-F0-9]{48}$/;
+ return !!answer&&answer.document_type===kind&&typeof answer.invoice_number==='string'&&pattern.test(answer.invoice_number)&&answer.total_cents===totalCents;
+}
+
 export function formatConfirmedEstimateCopy(estimate,answer){
  const e=normalizeEstimate(estimate);
- if(answer?.document_type!=='Estimate'||!/^EST-POS-[A-F0-9]{48}$/.test(answer.invoice_number||'')||answer.total_cents!==e.total_cents)throw Error('Confirmed estimate required');
+ if(!isConfirmedDocument(answer,'Estimate',e.total_cents))throw Error('Confirmed estimate required');
  const money=n=>'$'+(n/100).toFixed(2);
  return ['PERSEN APPAREL','ESTIMATE — NOT PAID',answer.invoice_number,'persenapparel.com','',
  e.customer_name,e.customer_email,e.customer_phone,'',
@@ -80,7 +87,7 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecove
    const promise=saveEstimate({...pending,owner_badge,owner_pin});owner_badge=owner_pin='';
    const answer=await promise;
    if(!allowed())return;
-   if(!answer||answer.document_type!==(pending.document_kind||'Estimate')||typeof answer.invoice_number!=='string'||!answer.invoice_number||answer.total_cents!==pending.estimate.total_cents)throw Error('Save not confirmed');
+   if(!isConfirmedDocument(answer,pending.document_kind||'Estimate',pending.estimate.total_cents))throw Error('Save not confirmed');
    saved=answer;acknowledgeButton.hidden=false;copyButton.hidden=answer.document_type!=='Estimate';status.textContent='Saved '+answer.invoice_number+(pending.print?(answer.print_queued?' · Print queued':' · Print not confirmed; check printer queue before printing a copy'):'')+(pending.email?(answer.email_submitted?' · Email submitted (delivery not verified)':' · Email not confirmed; check Command Center before resending'):'')+(answer.document_type==='Invoice'?' · DRAFT — NOT PAID. Complete both agreement signatures in Command Center before sending or payment.':' · NOT PAID · Track at https://persenapparel.com/track-estimate');
   }catch{if(!closed){status.textContent=pending?'Approval or save not confirmed. Re-enter owner badge and PIN, retry the same action; do not create a second estimate.':'Check the customer details and item amounts.'}}
   finally{owner_badge=owner_pin='';busy=false;if(!closed){confirmButton.disabled=badge.disabled=pin.disabled=!!saved;close.disabled=false;}}

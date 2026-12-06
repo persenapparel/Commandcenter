@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mountEstimateEditor,formatConfirmedEstimateCopy} from '../showroom-estimate-editor.mjs';
+import {mountEstimateEditor,formatConfirmedEstimateCopy,isConfirmedDocument} from '../showroom-estimate-editor.mjs';
 
 // Minimal DOM fixture, no real customer records or network. Browser/iPad
 // layout and barcode input still require an actual integration test.
@@ -63,4 +63,20 @@ test('owner reviews frozen estimate, fresh credentials on exact retry, lock clea
   const allInputs=host.querySelectorAll('input');unlocked=false;tick();
   assert.equal(host.children.length,0);assert.ok(allInputs.every(n=>n.value===''));
  }finally{Object.assign(globalThis,old)}
+});
+
+test('document confirmation requires canonical type-specific number and exact total',()=>{
+ const e='EST-POS-'+'A'.repeat(48), i='INV-POS-'+'B'.repeat(48);
+ const estimate={document_type:'Estimate',invoice_number:e,total_cents:4500};
+ const invoice={document_type:'Invoice',invoice_number:i,total_cents:4500};
+ assert.equal(isConfirmedDocument(estimate,'Estimate',4500),true);
+ assert.equal(isConfirmedDocument(invoice,'Invoice',4500),true);
+ assert.equal(isConfirmedDocument({...estimate,invoice_number:i},'Estimate',4500),false);
+ assert.equal(isConfirmedDocument({...invoice,invoice_number:e},'Invoice',4500),false);
+ assert.equal(isConfirmedDocument({...estimate,invoice_number:'EST-MOCK'},'Estimate',4500),false);
+ assert.equal(isConfirmedDocument({...estimate,total_cents:4501},'Estimate',4500),false);
+ assert.equal(isConfirmedDocument(null,'Estimate',4500),false);
+ assert.equal(isConfirmedDocument(estimate,'Estimate','4500'),false);
+ assert.equal(isConfirmedDocument(estimate,'Other',4500),false);
+ assert.equal(isConfirmedDocument({...estimate,invoice_number:e.toLowerCase()},'Estimate',4500),false);
 });
