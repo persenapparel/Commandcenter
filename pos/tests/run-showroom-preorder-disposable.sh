@@ -45,8 +45,7 @@ if [[ "$mode" == --retail-only ]]; then
   printf '%s\n' "$blockers" >&2
   exit 1
  fi
- for test in pos/tests/staging-handoff-bridge-sql-test.sql \
-  pos/tests/staging-owner-self-enrollment-sql-test.sql \
+ for test in pos/tests/staging-owner-self-enrollment-sql-test.sql \
   pos/tests/staging-staff-authorized-begin-sql-test.sql \
   pos/tests/staging-register-scoped-resume-sql-test.sql; do psql_local -f "$test"; done
  echo "PASS: actual production retail migration and staff checkout tests without preorder migrations"

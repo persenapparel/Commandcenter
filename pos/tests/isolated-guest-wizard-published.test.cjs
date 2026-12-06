@@ -27,7 +27,8 @@ test('deployed isolated guest page is the same tested five-step customer wizard'
  assert.match(css,/guest-progress-track/);
 });
 test('published customer page retains isolated guest token transport, not cashier authority',()=>{
- assert.match(guest,/naaqcspvbntzdtwuchrr\.supabase\.co\/functions\/v1\/pos-guest-checkout/);
+ assert.match(guest,/naaqcspvbntzdtwuchrr\.supabase\.co/);
+ assert.match(guest,/BASE=backend\+'\/functions\/v1\/pos-guest-checkout'/);
  assert.match(guest,/event\.source!==window\.parent/);
  assert.match(guest,/cashierOrigin\(event\.origin\)/);
  assert.match(guest,/fetch\(BASE\+'\/guest-checkout\/'\+action/);
