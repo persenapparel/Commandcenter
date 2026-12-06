@@ -47,6 +47,8 @@ for f in pos/sql/staging_staff_shift_auth_draft.sql pos/sql/staging_checkout_han
  pos/sql/staging_owner_badge_enrollment_draft.sql pos/tests/staging-owner-self-enrollment-sql-test.sql \
  pos/tests/staging-staff-authorized-begin-sql-test.sql pos/tests/staging-register-scoped-resume-sql-test.sql; do psql_local -f "$f"; done
 if [[ "$mode" == --retail-only ]]; then
+ # The live Command Center already protects its shared inventory table.
+ psql_local -c 'alter table public.stock_items enable row level security'
  blockers="$(psql_local -At -f pos/sql/retail-release-preflight.sql)"
  if [[ -n "$blockers" ]]; then
   printf '%s\n' "$blockers" >&2
