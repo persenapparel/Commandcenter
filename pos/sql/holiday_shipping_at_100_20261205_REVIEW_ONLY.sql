@@ -5,7 +5,7 @@ begin;
 do $guard$
 declare old_source text;
 begin
-  select regexp_replace(trim(prosrc), '\s+', ' ', 'g') into old_source
+  select btrim(regexp_replace(prosrc, '\s+', ' ', 'g')) into old_source
     from pg_proc where oid = 'holiday_shop.shipping_fee(integer,text)'::regprocedure;
   if old_source is distinct from 'SELECT CASE WHEN p_fulfillment = ''pickup'' OR p_subtotal > 10000 THEN 0 ELSE 895 END'
      and old_source is distinct from 'SELECT CASE WHEN p_fulfillment = ''pickup'' OR p_subtotal >= 10000 THEN 0 ELSE 895 END' then
