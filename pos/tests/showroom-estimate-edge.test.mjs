@@ -105,3 +105,35 @@ test('estimate edge is default-denied, server-authorized, idempotent and print-o
  assert.ok([...docs.values(),...jobs.values()].every(x=>!JSON.stringify(x).includes('mock-pin')&&!JSON.stringify(x).includes('mock-owner-badge')));
  assert.ok(calls.every(c=>['/rest/v1/rpc/pos_estimate_approve','/rest/v1/rpc/pos_estimate_authorize','/rest/v1/rpc/pos_estimate_mark_confirmed','/rest/v1/business_invoices','/rest/v1/pos_estimate_print_jobs'].includes(c.path)));
 });
+
+test('production estimate status uses Command Center only, with exact origin and explicit approval',async()=>{
+ const snapshot={...env},oldFetch=globalThis.fetch;
+ const production='https://icxeuhkqxxhdkfdappio.supabase.co';
+ const liveCashier='https://pos.persenapparel.com';
+ const observed=[];
+ Object.assign(env,{SUPABASE_URL:production,POS_ESTIMATE_ALLOWED_ORIGIN:liveCashier,
+   POS_ESTIMATES_ENABLED:'YES',COMMAND_CENTER_LIVE_ESTIMATE_APPROVED:'NO',POS_DRAFT_INVOICES_ENABLED:'NO'});
+ const status={action:'status',shift_id:shift,shift_secret:'a'.repeat(64),register_id:register};
+ globalThis.fetch=async(url,opts)=>{
+  const u=new URL(url);observed.push(u.pathname);
+  assert.equal(u.origin,production);
+  assert.equal(opts.headers.Authorization,'Bearer mock.user.jwt');
+  if(u.pathname==='/rest/v1/rpc/pos_estimate_recovery_status')return Response.json({state:'clear'});
+  assert.equal(u.pathname,'/rest/v1/rpc/pos_estimate_register_enabled');
+  return Response.json(true);
+ };
+ try{
+  assert.equal((await send(status,{from:liveCashier})).status,503);
+  assert.equal(observed.length,0);
+  env.COMMAND_CENTER_LIVE_ESTIMATE_APPROVED='YES';
+  assert.equal((await send(status,{from:origin})).status,403);
+  env.POS_ESTIMATE_ALLOWED_ORIGIN=origin;
+  assert.equal((await send(status,{from:origin})).status,403);
+  assert.equal(observed.length,0);
+  env.POS_ESTIMATE_ALLOWED_ORIGIN=liveCashier;
+  const result=await send(status,{from:liveCashier});
+  assert.equal(result.status,200);
+  assert.deepEqual((await result.json()).register_features,{estimate:true,invoice:false});
+  assert.equal(observed.length,2);
+ }finally{globalThis.fetch=oldFetch;for(const k of Object.keys(env))delete env[k];Object.assign(env,snapshot);}
+});
