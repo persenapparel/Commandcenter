@@ -35,6 +35,23 @@ for _ in {1..60}; do
 done
 [[ "$ready" == 1 ]] || { echo "Disposable PostgreSQL startup failed" >&2; exit 1; }
 psql_local(){ docker exec -i -w /repo "$cid" psql -X -U postgres -d pos_test -v ON_ERROR_STOP=1 "$@"; }
+if [[ "$mode" == --retail-only ]]; then
+ psql_local -f pos/sql-integration-bootstrap.sql
+ psql_local -f inventory/inventory-hub-2026.sql
+ psql_local -c 'create role service_role nologin; alter table public.stock_items enable row level security'
+ bash pos/sql/render-retail-production-migration.sh | psql_local
+ blockers="$(psql_local -At -f pos/sql/retail-release-preflight.sql)"
+ if [[ -n "$blockers" ]]; then
+  printf '%s\n' "$blockers" >&2
+  exit 1
+ fi
+ for test in pos/tests/staging-handoff-bridge-sql-test.sql \
+  pos/tests/staging-owner-self-enrollment-sql-test.sql \
+  pos/tests/staging-staff-authorized-begin-sql-test.sql \
+  pos/tests/staging-register-scoped-resume-sql-test.sql; do psql_local -f "$test"; done
+ echo "PASS: actual production retail migration and staff checkout tests without preorder migrations"
+ exit 0
+fi
 # Exact dependency order from existing POS development checks.
 for f in pos/sql-integration-bootstrap.sql inventory/inventory-hub-2026.sql \
  pos/pos-schema-review.sql pos/STAGING-DISPLAY-PAIRING.sql pos/square-live-cart-staging.sql \
@@ -46,26 +63,7 @@ for f in pos/sql/staging_staff_shift_auth_draft.sql pos/sql/staging_checkout_han
  pos/sql/staging_staff_shift_checkout_followup_draft.sql pos/sql/staging_staff_cash_finish_draft.sql \
  pos/sql/staging_owner_badge_enrollment_draft.sql pos/tests/staging-owner-self-enrollment-sql-test.sql \
  pos/tests/staging-staff-authorized-begin-sql-test.sql pos/tests/staging-register-scoped-resume-sql-test.sql; do psql_local -f "$f"; done
-if [[ "$mode" == --retail-only ]]; then
- # The live Command Center already protects its shared inventory table.
- psql_local -c 'alter table public.stock_items enable row level security'
- psql_local -f pos/sql/retail-production-guest-grants.sql
- psql_local -c "do \$\$
-  begin
-   if exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-     where n.nspname='public' and p.proname in ('pos_customer_cart_preview','pos_customer_view',
-       'pos_set_customer_progress','pos_submit_customer','pos_issue_display_pairing')
-       and (has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE')))
-   then raise exception 'Legacy checkout remains callable'; end if;
-  end \$\$;"
- blockers="$(psql_local -At -f pos/sql/retail-release-preflight.sql)"
- if [[ -n "$blockers" ]]; then
-  printf '%s\n' "$blockers" >&2
-  exit 1
- fi
- echo "PASS: retail schema and checkout grants are complete without preorder migrations"
- exit 0
-fi
+
 for f in \
  pos/sql/showroom_preorder_backend_20261204_REVIEW_ONLY.sql pos/tests/showroom-preorder-backend-sql-test.sql \
  pos/sql/showroom_inquiry_recovery_20261204_REVIEW_ONLY.sql pos/tests/showroom-inquiry-recovery-sql-test.sql \
