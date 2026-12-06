@@ -147,9 +147,11 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       line(panel, 'p', 'Your cashier is getting your order ready.', 'guest-muted');
       return;
     }
-    if (phase === 'error') {
-      line(panel, 'h1', 'Checkout unavailable');
-      line(panel, 'p', 'Please return the iPad to your cashier. No payment was completed.', 'guest-muted');
+    if (phase === 'error' || phase === 'submit_error') {
+      const uncertain = phase === 'submit_error';
+      line(panel, 'h1', uncertain ? 'Checkout needs cashier review' : 'Checkout unavailable');
+      line(panel, 'p', uncertain ? 'Return the iPad to your cashier. Your information may have been received. Ask the cashier to check this order before trying again.' : 'Return the iPad to your cashier to check the order and connection.', 'guest-muted');
+      line(panel, 'p', 'This screen does not confirm a payment. Do not pay again until your cashier verifies the order.', 'guest-notice');
       return;
     }
     if (phase === 'complete') {
@@ -328,7 +330,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
           // Submission consumes a single-use bearer even if the network fails.
           // Fail closed; a cashier must safely recover the checkout.
           answers.phone = ''; answers.email = '';
-          phase = 'error';
+          phase = 'submit_error';
           draw();
         }).finally(() => { busy = false; });
         return '';
