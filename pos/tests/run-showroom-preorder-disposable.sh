@@ -47,6 +47,8 @@ for f in pos/sql/staging_staff_shift_auth_draft.sql pos/sql/staging_checkout_han
  pos/sql/showroom_paid_settlement_guard_20261204_REVIEW_ONLY.sql \
  pos/sql/showroom_paid_order_sync_ack_20261204_REVIEW_ONLY.sql \
  pos/sql/showroom_paid_receipt_projection_20261204_REVIEW_ONLY.sql pos/tests/showroom-preorder-pos-payment-sql-test.sql; do psql_local -f "$f"; done
+psql_local -f pos/sql/showroom_unbound_hold_expiry_20261205_REVIEW_ONLY.sql
+psql_local -f pos/tests/showroom-unbound-hold-expiry-sql-test.sql
 # Two independent sessions race for the one remaining FAKE incoming unit.
 # All data stays inside the throwaway container; no stock_items mutation.
 psql_local -c "insert into pos_internal.showroom_incoming_allocations(canonical_variant_id,family,color,size,verified_quantity,verified_by,verified_at,evidence_ref) values('eeeeeeee-1111-4111-8111-eeeeeeeeeeee','hoodie','RACE TEST','RACE TEST',1,'11111111-1111-4111-8111-111111111111',now(),'CI ONLY')"
