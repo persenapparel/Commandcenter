@@ -89,6 +89,7 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecove
    if(!allowed())return;
    if(!isConfirmedDocument(answer,pending.document_kind||'Estimate',pending.estimate.total_cents))throw Error('Save not confirmed');
    saved=answer;acknowledgeButton.hidden=false;copyButton.hidden=answer.document_type!=='Estimate';status.textContent='Saved '+answer.invoice_number+(pending.print?(answer.print_queued?' · Print queued':' · Print not confirmed; check printer queue before printing a copy'):'')+(pending.email?(answer.email_submitted?' · Email submitted (delivery not verified)':' · Email not confirmed; check Command Center before resending'):'')+(answer.document_type==='Invoice'?' · DRAFT — NOT PAID. Complete both agreement signatures in Command Center before sending or payment.':' · NOT PAID · Track at https://persenapparel.com/track-estimate');
+   if(answer.document_type==="Estimate"){busy=false;await acknowledge();}
   }catch{if(!closed){status.textContent=pending?'Approval or save not confirmed. Re-enter owner badge and PIN, retry the same action; do not create a second estimate.':'Check the customer details and item amounts.'}}
   finally{owner_badge=owner_pin='';busy=false;if(!closed){confirmButton.disabled=badge.disabled=pin.disabled=!!saved;close.disabled=false;}}
  }
