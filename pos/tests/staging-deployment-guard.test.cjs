@@ -3,6 +3,7 @@
    silently replaced by a stale guest preview. No credentials/network needed. */
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs');
+const {spawnSync}=require('node:child_process');
 const build=fs.readFileSync('pos/build-pages.mjs','utf8');
 const guest=fs.readFileSync('pos/build-guest-pages.mjs','utf8');
 
@@ -12,11 +13,21 @@ test('real cashier Pages deployment must name an explicit guest origin',()=>{
  assert.match(build,/secureGuestEntry\(process\.env\.POS_GUEST_ENTRY_URL\|\|guestFallback\)/);
  assert.match(build,/guestOrigin:new URL\(guestEntry\)\.origin/);
 });
-test('cashier build requires the project for its deployment environment and a publishable key',()=>{
- assert.match(build,/parsed\.hostname!==expectedHost/);
- assert.match(build,/production\?'icxeuhkqxxhdkfdappio\.supabase\.co':'naaqcspvbntzdtwuchrr\.supabase\.co'/);
- assert.match(build,/key\.startsWith\('sb_publishable_'\)/);
- assert.match(build,/Production POS builds require the configured Cloudflare production branch/);
+test('production cashier accepts only the original register project and pinned guest route',()=>{
+ const env={...process.env,CF_PAGES:'1',CF_PAGES_BRANCH:'pos-domain-hostname-20261119',CF_PAGES_PROJECT_NAME:'persen-pos-staging',
+  CF_PAGES_COMMIT_SHA:'a'.repeat(40),POS_DEPLOYMENT_ENV:'production',
+  POS_SUPABASE_URL:'https://naaqcspvbntzdtwuchrr.supabase.co',POS_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',
+  POS_GUEST_ENTRY_URL:'https://41a546cf.commandcenter-4yg.pages.dev/pos-guest/'};
+ const run=overrides=>spawnSync(process.execPath,['pos/build-pages.mjs'],{env:{...env,...overrides},encoding:'utf8'});
+ const wrongProject=run({POS_SUPABASE_URL:'https://icxeuhkqxxhdkfdappio.supabase.co'});
+ assert.notEqual(wrongProject.status,0);
+ assert.match(wrongProject.stderr,/Supabase project do not match/);
+ for(const overrides of [
+  {POS_SUPABASE_PUBLISHABLE_KEY:'sb_secret_fixture'},
+  {POS_GUEST_ENTRY_URL:'https://41a546cf.commandcenter-4yg.pages.dev/pos-guest-production/'},
+  {CF_PAGES_BRANCH:'preview'}
+ ])assert.notEqual(run(overrides).status,0);
+ assert.match(build,/const expectedHost='naaqcspvbntzdtwuchrr\.supabase\.co'/);
 });
 test('customer project must use three distinct explicit HTTPS origins',()=>{
  assert.match(guest,/POS_GUEST_ORIGIN/);

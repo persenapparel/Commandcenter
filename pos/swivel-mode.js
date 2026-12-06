@@ -33,7 +33,7 @@
  }
  function guestEntry(value){
   const url=new URL(value),host=url.hostname.toLowerCase();
-   const path='/pos-guest/';
+  const path='/pos-guest/';
   const approved=production?/^[a-f0-9]{8}\.commandcenter-4yg\.pages\.dev$/.test(url.host):
    host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev');
   if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||
@@ -78,7 +78,7 @@
   let flags;
   try{flags=await bridge?.documentAvailability?.()}catch{flags=null}
   if(check!==documentCheck||!employeeHome||employeeHome.hidden||!canUseRegister())return;
-  for(const kind of ['invoice']){
+  for(const kind of ['estimate','invoice']){
    documentFeatures[kind]=flags?.[kind]===true;
    const label=employeeHome.querySelector('#employee-home-'+kind)?.querySelector?.('small');
    if(label)label.textContent=documentFeatures[kind]?(kind==='estimate'?'Create a custom estimate':'Create an unsigned invoice draft'):'Document service unavailable or recovery required';
@@ -87,7 +87,7 @@
  }
  function refreshShowroomTiles(){
   if(!employeeHome)return;
-  for(const kind of ['invoice','preorder'])employeeHome.querySelector('#employee-home-'+kind).disabled=showroom?.available(kind)!==true;
+  for(const kind of ['estimate','invoice','preorder'])employeeHome.querySelector('#employee-home-'+kind).disabled=showroom?.available(kind)!==true;
  }
  const cashierSurfaces=Array.from(document.querySelectorAll('body > main, body > header'));
  function coverCashier(covered){
@@ -113,6 +113,7 @@
     <div class="employee-home-actions" aria-label="Register actions">
      <button id="employee-home-sales" type="button"><span aria-hidden="true">🛍️</span><strong>Normal Retail Sale</strong><small>Sell available, in-stock products</small></button>
      <button id="employee-home-preorder" type="button" disabled><span aria-hidden="true">🎁</span><strong>Christmas Preorders</strong><small>Not available · awaiting verified checkout</small></button>
+     <button id="employee-home-estimate" type="button" disabled><span aria-hidden="true">▤</span><strong>Custom Estimates</strong><small>Not available · awaiting estimate integration</small></button>
      <button id="employee-home-invoice" type="button" disabled><span aria-hidden="true">▧</span><strong>Invoice Management</strong><small>Not available · awaiting verified draft invoice integration</small></button>
      <button id="employee-home-inventory" type="button"><span aria-hidden="true">⌁</span><strong>Inventory Check</strong><small>Scan without adding to a sale</small></button>
      <button id="employee-home-settings" type="button"><span aria-hidden="true">⚙</span><strong>Register Settings</strong><small>Shift details and register controls</small></button>
@@ -304,6 +305,7 @@
   });
   bind('employee-home-returns',()=>void openAdjustment('return'),{ownerOnly:true});
   bind('employee-home-exchange',()=>void openExchange(),{ownerOnly:true});
+  bind('employee-home-estimate',()=>{void showroom?.open('estimate')});
   bind('employee-home-invoice',()=>{void showroom?.open('invoice')});
   bind('employee-home-preorder',()=>{void showroom?.open('preorder')});
   bind('employee-home-settings',()=>settings(true),{allowRecovery:true});

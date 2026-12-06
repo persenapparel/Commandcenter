@@ -7,14 +7,14 @@ const {verify}=require('../deployment-readiness.js');
 
 const commit='a'.repeat(40);
 const base='https://a6e742ad.commandcenter-4yg.pages.dev';
-const entry=base+'/pos-guest-production/';
+const entry=base+'/pos-guest/';
 
 test('production manifest pins the immutable production checkout route',()=>{
  const config={environment:'production',guestEntryUrl:entry};
  const manifest={...config,guestOrigin:base,commit};
  assert.equal(verify(manifest,config).configured,true);
  assert.equal(verify({...manifest,environment:'staging'},config).configured,false);
- for(const url of [base+'/pos-guest/','https://commandcenter-4yg.pages.dev/pos-guest-production/']){
+ for(const url of [base+'/pos-guest-production/','https://commandcenter-4yg.pages.dev/pos-guest/']){
   assert.equal(verify({...manifest,guestEntryUrl:url,guestOrigin:new URL(url).origin},{...config,guestEntryUrl:url}).configured,false);
  }
 });

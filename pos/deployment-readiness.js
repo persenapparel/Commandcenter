@@ -15,7 +15,7 @@
    return {configured:false,detail:'Customer checkout URL is invalid.'};
   }
   const host=u.hostname.toLowerCase(),production=environment==='production';
-  const path=production?'/pos-guest-production/':'/pos-guest/';
+  const path='/pos-guest/';
   const approved=production?/^[a-f0-9]{8}\.commandcenter-4yg\.pages\.dev$/.test(u.host):
    host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev');
   if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||
