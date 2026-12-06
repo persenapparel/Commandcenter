@@ -1,10 +1,11 @@
-// Staging-only isolated customer checkout endpoint.
+// Isolated customer checkout API. Production requires an explicit guest origin.
 //
 // The page and bearer-token API live on the Supabase staging origin, never on
 // the cashier Pages origin. A customer receives only a one-checkout capability
 // through an exact-source postMessage handshake; no capability is put in a URL,
 // storage, DOM node, log, or cache.
 const STAGING_URL='https://naaqcspvbntzdtwuchrr.supabase.co';
+const PRODUCTION_URL='https://icxeuhkqxxhdkfdappio.supabase.co';
 const BASE_PATH='/functions/v1/pos-guest-checkout';
 const MAX_BODY=8192;
 const CHECKOUT_ID=/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i;
@@ -32,7 +33,15 @@ function response(status,body,type,document=false,origin=''){
 function json(status,body,origin=''){return response(status,JSON.stringify(body),'application/json; charset=utf-8',false,origin);}
 function text(status,body,type,document=false,origin=''){return response(status,body,type,document,origin);}
 function object(value){return value!==null&&typeof value==='object'&&!Array.isArray(value);}
+function productionGuestOrigin(){
+ const origin=Deno.env.get('POS_PRODUCTION_GUEST_ORIGIN')||'';
+ return /^https:\/\/[a-f0-9]{8}\.commandcenter-4yg\.pages\.dev$/.test(origin)?origin:null;
+}
 function allowedGuestOrigin(value){
+ if((Deno.env.get('SUPABASE_URL')||'').replace(/\/$/,'')===PRODUCTION_URL){
+  const allowed=productionGuestOrigin();
+  return allowed!==null&&value===allowed;
+ }
  try{const url=new URL(value),host=url.hostname.toLowerCase();
   return url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash&&url.pathname==='/'&&
    (host==='commandcenter-4yg.pages.dev'||host.endsWith('.commandcenter-4yg.pages.dev'));
@@ -40,7 +49,8 @@ function allowedGuestOrigin(value){
 }
 function configured(){const url=(Deno.env.get('SUPABASE_URL')||'').replace(/\/$/,'');
  const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
- return url===STAGING_URL&&service.length>20?{url,service}:null;}
+ const approved=url===STAGING_URL||(url===PRODUCTION_URL&&productionGuestOrigin()!==null);
+ return approved&&service.length>20?{url,service}:null;}
 function routePath(path){
  for(const prefix of [BASE_PATH,'/pos-guest-checkout']){
   if(path===prefix)return '/';
@@ -108,4 +118,3 @@ Deno.serve(async request=>{
   return value?.accepted===true?json(200,{accepted:true},origin):json(403,{error:'Checkout unavailable'},origin);
  }catch(_){return json(503,{error:'Checkout unavailable'},origin);}
 });
-
