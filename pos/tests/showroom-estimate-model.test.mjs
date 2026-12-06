@@ -9,4 +9,8 @@ assert.equal(parseMoney('8.95'),895);assert.equal(parseMoney('0.1'),10);assert.e
 for(const v of ['-1','1.001','1e3','NaN','Infinity',''])assert.throws(()=>parseMoney(v));
 for(const qty of [0,-1,1.5,1000,NaN])assert.throws(()=>normalizeEstimate({...sample,items:[{name:'test',qty,unit_cents:1}]}));
 assert.throws(()=>normalizeEstimate({...sample,customer_email:'bad'}));assert.throws(()=>normalizeEstimate({...sample,customer_phone:'abc'}));assert.throws(()=>normalizeEstimate({...sample,items:[]}));assert.throws(()=>normalizeEstimate({...sample,items:[{name:'x\x1bp',qty:1,unit_cents:100}]}));assert.throws(()=>normalizeEstimate({...sample,shipping_cents:-1}));assert.equal(normalizeEstimate({...sample,total_cents:1}).total_cents,16895);
-console.log('28 estimate model assertions passed');
+
+for(const customer_email of ['test@example.invalid','first.last+tag@example.com',"O'Neil@example.com",'  test@example.com  '])assert.equal(normalizeEstimate({...sample,customer_email}).total_cents,16895);
+for(const customer_email of ['a,b@example.com','a;b@example.com','a<z@example.com','a>z@example.com','a"b@example.com','a(b)@example.com','a:b@example.com','a\\b@example.com','a@ex,ample.com','a@ex;ample.com','a@ex ample.com','a@b','a@@b.com'])assert.throws(()=>normalizeEstimate({...sample,customer_email}),/Invalid email/);
+
+console.log('Estimate model assertions passed');

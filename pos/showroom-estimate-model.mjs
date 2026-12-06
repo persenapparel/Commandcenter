@@ -8,7 +8,7 @@ export function normalizeEstimate(input) {
  if(!input||!Array.isArray(input.items)||input.items.length<1||input.items.length>40)bad('line items');
  const customer_name=clean(input.customer_name,150,'customer name',true);
  const customer_email=clean(input.customer_email,250,'email',true);
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer_email))bad('email');
+ if(!/^[^\s@,<>"();:\\]+@[^\s@,<>"();:\\]+\.[^\s@,<>"();:\\]+$/.test(customer_email))bad('email');
  const customer_phone=clean(input.customer_phone,40,'phone',true);
  if(!/^[+0-9(). -]+$/.test(customer_phone)||customer_phone.replace(/\D/g,'').length<7)bad('phone');
  const items=input.items.map(item=>{
