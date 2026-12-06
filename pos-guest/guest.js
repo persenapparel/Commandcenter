@@ -1,9 +1,11 @@
 (()=>{'use strict';
-const BASE='https://naaqcspvbntzdtwuchrr.supabase.co/functions/v1/pos-guest-checkout';
+const production=['/pos-guest-production','/pos-guest-production/','/pos-guest-production/index.html'].includes(window.location?.pathname);
+const backend=production?'https://icxeuhkqxxhdkfdappio.supabase.co':'https://naaqcspvbntzdtwuchrr.supabase.co';
+const BASE=backend+'/functions/v1/pos-guest-checkout';
 const root=document.getElementById('checkout');
 const validId=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(value);
 const validToken=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
-function cashierOrigin(value){try{const u=new URL(value),h=u.hostname.toLowerCase();return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname==='/'&&(u.origin==='https://pos.persenapparel.com'||h==='persen-pos-staging.pages.dev'||h.endsWith('.persen-pos-staging.pages.dev'));}catch(_){return false}}
+function cashierOrigin(value){try{const u=new URL(value),h=u.hostname.toLowerCase();return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname==='/'&&(u.origin==='https://pos.persenapparel.com'||(!production&&(h==='persen-pos-staging.pages.dev'||h.endsWith('.persen-pos-staging.pages.dev'))));}catch(_){return false}}
 let token='',checkoutId='',started=false,submitted=false,busy=false,authorizedCashierOrigin='',expectedKind='retail',expiresAt=null,expiryTimer=null;
 const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node};
 function unavailable(expired=false){root.replaceChildren(el('main'));const panel=root.firstChild;panel.append(el('h1',expired?'Checkout session expired':'Checkout is temporarily unavailable'),el('p',expired?'Return the iPad to your cashier. The owner must review this unfinished checkout before starting another. No payment was taken by this screen.':'Return the iPad to your cashier to check the order and connection. This screen does not confirm a payment.'))}
@@ -449,6 +451,6 @@ async function begin(){
  }catch(_){token='';stopExpiry();unavailable(expired());}
 }
 
-function onMessage(event){if(started||event.source!==window.parent||event.data?.type!=='persen:checkout-bootstrap:v1'||!cashierOrigin(event.origin))return;const nextId=event.data.checkoutId,nextToken=event.data.capability,nextKind=event.data.checkoutKind??'retail';if(!validId(nextId)||!validToken(nextToken)||!['retail','christmas_preorder'].includes(nextKind))return;expectedKind=nextKind;started=true;window.removeEventListener('message',onMessage);checkoutId=nextId;token=nextToken;authorizedCashierOrigin=event.origin;if(!armExpiry(event.data.expiresAt)){token='';unavailable(expired());return;}void begin()}
+function onMessage(event){if(started||event.source!==window.parent||event.data?.type!=='persen:checkout-bootstrap:v1'||!cashierOrigin(event.origin))return;const nextId=event.data.checkoutId,nextToken=event.data.capability,nextKind=event.data.checkoutKind??'retail';if(!validId(nextId)||!validToken(nextToken)||!['retail','christmas_preorder'].includes(nextKind)||(production&&nextKind!=='retail'))return;expectedKind=nextKind;started=true;window.removeEventListener('message',onMessage);checkoutId=nextId;token=nextToken;authorizedCashierOrigin=event.origin;if(!armExpiry(event.data.expiresAt)){token='';unavailable(expired());return;}void begin()}
 window.addEventListener('message',onMessage);try{window.parent.postMessage({type:'persen:checkout-ready:v1',preorderCheckout:!!window.PersenPOSGuestPreorder},'*')}catch(_){unavailable()}
 })();

@@ -49,6 +49,15 @@ for f in pos/sql/staging_staff_shift_auth_draft.sql pos/sql/staging_checkout_han
 if [[ "$mode" == --retail-only ]]; then
  # The live Command Center already protects its shared inventory table.
  psql_local -c 'alter table public.stock_items enable row level security'
+ psql_local -f pos/sql/retail-production-guest-grants.sql
+ psql_local -c "do \$\$
+  begin
+   if exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+     where n.nspname='public' and p.proname in ('pos_customer_cart_preview','pos_customer_view',
+       'pos_set_customer_progress','pos_submit_customer','pos_issue_display_pairing')
+       and (has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE')))
+   then raise exception 'Legacy checkout remains callable'; end if;
+  end \$\$;"
  blockers="$(psql_local -At -f pos/sql/retail-release-preflight.sql)"
  if [[ -n "$blockers" ]]; then
   printf '%s\n' "$blockers" >&2

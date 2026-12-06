@@ -1,8 +1,6 @@
 'use strict';
 /*
- * Isolated customer iframe bootstrap for a FUTURE staging-only runtime.
- * Not included in the active POS bundle. The existing same-origin retired
- * frame remains sandboxed/disabled. A different HTTPS customer origin is
+ * Isolated customer iframe bootstrap for the POS. A different HTTPS origin is
  * essential: allow-same-origin is needed for the customer's CORS Origin
  * header and exact-origin postMessage, but MUST NOT be used on a frame
  * which could run content from the cashier origin.
@@ -16,7 +14,7 @@ function createIsolatedGuestFrame({window,container,cashierOrigin,guestOrigin,gu
   !u.search&&!u.hash&&u.pathname==='/';
  const cleanEntry=entry.protocol==='https:' && !entry.username&&!entry.password&&
   !entry.search&&!entry.hash&&entry.origin===guest.origin &&
-  ['/', '/pos-guest/', '/pos-guest/index.html'].includes(entry.pathname);
+  ['/', '/pos-guest/', '/pos-guest/index.html', '/pos-guest-production/', '/pos-guest-production/index.html'].includes(entry.pathname);
  if(!clean(cashier)||!clean(guest)||!cleanEntry||cashier.origin===guest.origin ||
     window.location?.origin!==cashier.origin)
   throw Error('Isolated, clean HTTPS cashier and guest origins required');
