@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-function harness({mountShowroom=false,documentAvailability}={}){
+function harness({mountShowroom=false,documentAvailability,role='cashier'}={}){
  let now=0,tick,deadlineTimer=null,deadlineId=0,phase='cashier',locked=false,idleLocked=false,navOptions,navActive=false,closedViews=0;
  const TestDate=class extends Date{constructor(...args){super(...(args.length?args:[now]))}static now(){return now}};
  const elements=new Map(),events={};
@@ -18,9 +18,9 @@ function harness({mountShowroom=false,documentAvailability}={}){
   addEventListener(type,fn){events[type]=fn},
   body:{dataset:{},classList:{add(){},remove(){}}}};
  const bridge={
-  documentAvailability,
-  state:()=>({employee:{firstName:'Alex',role:'cashier',expiresAt:new TestDate(3600000).toISOString()},locked,idleLocked,checkout:{phase}}),
-  startShift:async()=>({firstName:'Alex',role:'cashier',expiresAt:new TestDate(3600000).toISOString()}),handToCustomer:async()=>{phase='guest'},
+  documentAvailability,manualAdjustment:async()=>({sales:[]}),
+  state:()=>({employee:{firstName:'Alex',role,expiresAt:new TestDate(3600000).toISOString()},locked,idleLocked,checkout:{phase}}),
+  startShift:async()=>({firstName:'Alex',role,expiresAt:new TestDate(3600000).toISOString()}),handToCustomer:async()=>{phase='guest'},
   lockForIdle(){if(locked||!['cashier','payment'].includes(phase))return false;locked=true;idleLocked=true;return true},
   async unlockIdle(badge){if(badge!=='correct')throw Error('denied');locked=false;idleLocked=false;return {firstName:'Alex'}}
  };
@@ -114,4 +114,8 @@ test('idle lock invalidates pending document availability and unlock refreshes i
  requests[2]({estimate:false,invoice:false});await flush();
  assert.equal(h.element('employee-home-estimate').disabled,true);
  assert.equal(h.element('employee-home-invoice').disabled,true);
+});
+
+test('only verified owner shifts get adjustment tiles',async()=>{
+ for(const role of ['owner','cashier']){const h=harness({role});await h.start();for(const id of ['returns','exchange']){const tile=h.element('employee-home-'+id);assert.equal(tile.disabled,role!=='owner');assert.equal(typeof tile.listeners.click,'function')}}
 });
