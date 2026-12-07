@@ -52,7 +52,7 @@ async function refresh(){if(!owner)return;try{
   PA.checked(PA.db.from('quote_requests').select('*').order('created_at',{ascending:false}).limit(300)),
   PA.checked(PA.db.from('customer_orders').select('*').order('created_at',{ascending:false}).limit(300)),
   PA.checked(PA.db.from('customer_contacts').select('*').order('updated_at',{ascending:false}).limit(300)),
-  PA.checked(PA.db.rpc('admin_list_customer_accounts')),
+  PA.checked(PA.db.from('customer_account_directory').select('user_id,email,created_at,last_sign_in_at,email_confirmed_at').order('created_at',{ascending:false}).limit(1000)),
   PA.checked(PA.db.from('stock_items').select('*').order('sku').limit(500)),
   PA.checked(PA.db.from('business_invoices').select('*').order('created_at',{ascending:false}).limit(300)),
   PA.checked(PA.db.from('support_messages').select('*').order('created_at',{ascending:false}).limit(300)),
