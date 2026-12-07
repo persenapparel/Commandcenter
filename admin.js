@@ -33,7 +33,7 @@ const KINDS=['tee','hoodie','crew','zip','polo','tank','sweats','shorts'];
 const CHANNELS=['Phone','Instagram','Email','Text','In person','Website','Other'];
 const PAYMENT_METHODS=['Cash','Check','Bank transfer','Card (external)','Other'];
 const v4=window.PersenIntelligence;
-let seasonalEditing='', authUser=null, owner=false, view='overview', data={products:[],content:[],quotes:[],orders:[],contacts:[],stock:[],invoices:[],messages:[],tasks:[],payments:[],orderPayments:[],receipts:[],activities:[],manualOrders:[],analytics:[],agreements:[],agreementsIssue:"",guestQuotes:[],guestQuotesIssue:""};
+let seasonalEditing='', authUser=null, owner=false, view='overview', data={products:[],content:[],quotes:[],orders:[],contacts:[],accounts:[],stock:[],invoices:[],messages:[],tasks:[],payments:[],orderPayments:[],receipts:[],activities:[],manualOrders:[],analytics:[],agreements:[],agreementsIssue:"",guestQuotes:[],guestQuotesIssue:""};
 const safe=x=>String(x??'').replace(/[&<>"']/g,y=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[y]));
 const msg=(text)=>{let t=document.getElementById('owner-toast');t.textContent=text;t.style.display='block';clearTimeout(window._ownerToastTimeout);window._ownerToastTimeout=setTimeout(()=>t.style.display='none',4300)};
 const d=x=>x?new Date(x).toLocaleDateString():'—';
@@ -46,12 +46,13 @@ async function loadAnalytics(){try{return await PA.checked(PA.db.from('site_anal
 async function loadAgreementsSafe(){try{return {rows:await PersenAgreements.load(),issue:""}}catch(err){return {rows:[],issue:err.message}}}
 async function loadGuestQuotesSafe(){try{return {rows:await PA.checked(PA.db.from('guest_quote_requests').select('*').order('created_at',{ascending:false}).limit(300)),issue:""}}catch(err){return {rows:[],issue:err.message}}}
 async function refresh(){if(!owner)return;try{
- const [products,content,quotes,orders,contacts,stock,invoices,messages,tasks,payments,orderPayments,receipts,activities,manualOrders,analytics,agreementResult,guestResult]=await Promise.all([
+ const [products,content,quotes,orders,contacts,accounts,stock,invoices,messages,tasks,payments,orderPayments,receipts,activities,manualOrders,analytics,agreementResult,guestResult]=await Promise.all([
   PA.checked(PA.db.from('products').select('*').order('sort_order')),
   PA.checked(PA.db.from('site_content').select('*')),
   PA.checked(PA.db.from('quote_requests').select('*').order('created_at',{ascending:false}).limit(300)),
   PA.checked(PA.db.from('customer_orders').select('*').order('created_at',{ascending:false}).limit(300)),
   PA.checked(PA.db.from('customer_contacts').select('*').order('updated_at',{ascending:false}).limit(300)),
+  PA.checked(PA.db.from('customer_account_directory').select('user_id,email,created_at,last_sign_in_at,email_confirmed_at').order('created_at',{ascending:false}).limit(1000)),
   PA.checked(PA.db.from('stock_items').select('*').order('sku').limit(500)),
   PA.checked(PA.db.from('business_invoices').select('*').order('created_at',{ascending:false}).limit(300)),
   PA.checked(PA.db.from('support_messages').select('*').order('created_at',{ascending:false}).limit(300)),
@@ -64,7 +65,7 @@ async function refresh(){if(!owner)return;try{
   loadAnalytics(),
   loadAgreementsSafe(),
   loadGuestQuotesSafe()]);
- data={products,content,quotes,orders,contacts,stock,invoices,messages,tasks,payments,orderPayments,receipts,activities,manualOrders,analytics,agreements:agreementResult.rows,agreementsIssue:agreementResult.issue,guestQuotes:guestResult.rows,guestQuotesIssue:guestResult.issue};render()
+ data={products,content,quotes,orders,contacts,accounts,stock,invoices,messages,tasks,payments,orderPayments,receipts,activities,manualOrders,analytics,agreements:agreementResult.rows,agreementsIssue:agreementResult.issue,guestQuotes:guestResult.rows,guestQuotesIssue:guestResult.issue};render()
 }catch(err){msg('Could not load live records: '+err.message);render()}}
 
 // V5.4 Site Studio: owner-edited lists stored in the existing site_content table.
@@ -122,7 +123,14 @@ async function studioSave(form){const kind=form.dataset.kind,key=V54_KEYS[kind];
 }
 async function studioDelete(kind,id){const key=V54_KEYS[kind];if(!key)throw Error('Unknown studio category');let full=studioList(kind);try{full=JSON.parse(studioDict()[key]||'[]')}catch{}if(!Array.isArray(full))throw Error('Cannot read items');if(!full.some(x=>x.id===id))return;if(!confirm('Delete this item from the website? Photo files remain stored until removed separately.'))return;await PA.checked(PA.db.from('site_content').upsert([{key,value:JSON.stringify(full.filter(x=>x.id!==id)),updated_at:new Date().toISOString()}],{onConflict:'key'}));msg('Item deleted.');await refresh()}
 
-function render(){if(!owner)return login('Not authorized as a site administrator.');const tabs=[['overview','Overview'],['intelligence','Intelligence'],['messages','Inbox'],['contacts','Customers'],['quotes','Quotes'],['estimates','Estimates'],['orders','Orders'],['stock','Inventory'],['seasonal-tracker','Store Tracker'],['invoices','Invoices'],['receipts','Receipts'],['tasks','Follow-Ups'],['products','Apparel'],['content','Website Editor'],['studio','Site Studio'],['seasonal','Seasonal Studio'],['marketing','Marketing Center'],['analytics','Analytics']];root.innerHTML=header()+`<main class="owner-main"><div class="owner-hero"><div><div class="eyebrow">PRIVATE OWNER DASHBOARD</div><h1>Persen Command Center<span style="color:#2875e8">.</span></h1><p>Manage your website and customer projects anywhere, from a phone or computer.</p></div><a class="btn primary sm" href="${STOREFRONT}" target="_blank" rel="noopener noreferrer">Open storefront ↗</a></div><nav class="owner-nav" aria-label="Dashboard sections">${tabs.map(([k,t])=>`<button data-click="view" data-id="${k}" class="${view===k?'active':''}">${t}</button>`).join('')}</nav>${view==='overview'?overview():view==='intelligence'?intelligenceView():view==='quotes'?quotesView()+guestQuotesView():view==='estimates'?invoicesView('Estimate'):view==='orders'?ordersView():view==='products'?productsView():view==='content'?contentView():view==='studio'?studioView():view==='seasonal'?seasonalView():view==='analytics'?analyticsView():view==='marketing'?PersenMarketing.view():view==='contacts'?contactsView():view==='stock'?stockView():view==='seasonal-tracker'?'<section class="owner-section"><div id="seasonal-tracker-root" role="region" aria-label="Seasonal Store Tracker">Loading store tracker…</div></section>':view==='invoices'?invoicesView():view==='receipts'?receiptsView():view==='tasks'?tasksView():messagesView()}<p class="owner-mini" style="margin-top:20px">Account access and data permissions are enforced by Supabase. Updates affect the live storefront when both sites use the same configured database. No payment card details are collected; payment entries are manual owner records.</p></main>`;if(view==='marketing')queueMicrotask(()=>PersenMarketing.mount());if(view==='seasonal-tracker')queueMicrotask(()=>window.PersenSeasonalTracker?.mount())}
+function render(){if(!owner)return login('Not authorized as a site administrator.');const tabs=[['overview','Overview'],['intelligence','Intelligence'],['messages','Inbox'],['contacts','Customers'],['accounts','Customer Accounts'],['quotes','Quotes'],['estimates','Estimates'],['orders','Orders'],['invoices','Invoices'],['receipts','Receipts'],['stock','Inventory'],['seasonal-tracker','Store Tracker'],['tasks','Follow-Ups'],['products','Apparel'],['content','Website Editor'],['studio','Site Studio'],['seasonal','Seasonal Studio'],['marketing','Marketing Center'],['analytics','Analytics']];root.innerHTML=header()+`<main class="owner-main"><div class="owner-hero"><div><div class="eyebrow">PRIVATE OWNER DASHBOARD</div><h1>Persen Command Center<span style="color:#2875e8">.</span></h1><p>Manage your website and customer projects anywhere, from a phone or computer.</p></div><a class="btn primary sm" href="${STOREFRONT}" target="_blank" rel="noopener noreferrer">Open storefront ↗</a></div><nav class="owner-nav" aria-label="Dashboard sections">${tabs.map(([k,t])=>`<button data-click="view" data-id="${k}" class="${view===k?'active':''}">${t}</button>`).join('')}</nav>${view==='overview'?overview():view==='intelligence'?intelligenceView():view==='quotes'?quotesView()+guestQuotesView():view==='estimates'?invoicesView('Estimate'):view==='orders'?ordersView():view==='products'?productsView():view==='content'?contentView():view==='studio'?studioView():view==='seasonal'?seasonalView():view==='analytics'?analyticsView():view==='marketing'?PersenMarketing.view():view==='contacts'?contactsView():view==='accounts'?accountsView():view==='stock'?stockView():view==='seasonal-tracker'?'<section class="owner-section"><div id="seasonal-tracker-root" role="region" aria-label="Seasonal Store Tracker">Loading store tracker…</div></section>':view==='invoices'?invoicesView():view==='receipts'?receiptsView():view==='tasks'?tasksView():messagesView()}<p class="owner-mini" style="margin-top:20px">Account access and data permissions are enforced by Supabase. Updates affect the live storefront when both sites use the same configured database. No payment card details are collected; payment entries are manual owner records.</p></main>`;if(view==='marketing')queueMicrotask(()=>PersenMarketing.mount());if(view==='seasonal-tracker')queueMicrotask(()=>window.PersenSeasonalTracker?.mount())}
+function accountsView(){
+ const accounts=Array.isArray(data.accounts)?data.accounts:[];
+ const verified=accounts.filter(x=>x.email_confirmed_at).length;
+ const contactFor=a=>data.contacts.find(c=>c.email&&a.email&&c.email.trim().toLowerCase()===a.email.trim().toLowerCase());
+ const searchable=a=>{const c=contactFor(a);return [a.email,a.user_id,c?.full_name,c?.phone,c?.organization].filter(Boolean).join(' ').toLowerCase()};
+ return `<section class="owner-section"><div class="owner-row"><div><span class="eyebrow">CUSTOMER ACCESS</span><h2>Registered Customer Accounts</h2><p>Search by email, name, phone, or organization. Open the matching customer record to see saved contact details and related history. Passwords and private sign-in credentials are never displayed.</p></div><button class="btn ghost sm" data-click="refresh">Refresh Accounts</button></div><div class="owner-metrics"><div class="owner-metric"><span>Total accounts</span><strong>${accounts.length}</strong></div><div class="owner-metric"><span>Email verified</span><strong>${verified}</strong></div><div class="owner-metric"><span>Not verified</span><strong>${accounts.length-verified}</strong></div></div><div class="field-wrap" style="margin:18px 0"><label class="form-label" for="account-search">SEARCH CUSTOMER ACCOUNTS</label><input id="account-search" class="field" type="search" placeholder="Search email, customer name, phone, or organization…" autocomplete="off"><small class="owner-mini">Showing <span id="account-match-count">${accounts.length}</span> of ${accounts.length} accounts.</small></div>${accounts.length?`<div class="owner-list" id="account-results">${accounts.map(a=>{const c=contactFor(a),match=searchable(a);const quotes=data.quotes.filter(q=>q.email&&a.email&&q.email.toLowerCase()===a.email.toLowerCase()).length;const orders=data.orders.filter(o=>o.user_id===a.user_id).length;const invoices=data.invoices.filter(i=>i.customer_email&&a.email&&i.customer_email.toLowerCase()===a.email.toLowerCase()).length;return `<article data-account-card data-search="${safe(match)}"><div class="owner-row"><div><h3>${safe(c?.full_name||a.email||'No email')}</h3><p>${safe(a.email||'No email')}</p><p>Created ${d(a.created_at)} · Last sign-in ${a.last_sign_in_at?d(a.last_sign_in_at):'Never'}</p><p class="owner-mini">${c?[safe(c.organization||'Customer contact on file'),c.phone?safe(c.phone):''].filter(Boolean).join(' · '):'No matching customer contact record yet'}</p><p class="owner-mini">${quotes} quotes · ${orders} orders · ${invoices} invoices</p></div>${badge(a.email_confirmed_at?'EMAIL VERIFIED':'NOT VERIFIED')}</div><div class="owner-actions">${c?`<button class="btn ghost sm" type="button" data-click="open-account-contact" data-id="${safe(c.id)}">Open Customer Record</button>`:`<button class="btn ghost sm" type="button" data-click="create-account-contact" data-id="${safe(a.user_id)}">Create Customer Record</button>`}<a class="btn ghost sm" href="mailto:${encodeURIComponent(a.email||'')}">Email Customer</a></div></article>`}).join('')}<div class="owner-empty" id="account-no-matches" hidden>No accounts match that search.</div></div>`:'<div class="owner-empty">No customer accounts have registered yet.</div>'}</section>`;
+}
 function analyticsView(){
  const events=(data.analytics||[]).filter(e=>new Date(e.occurred_at).getTime()>=Date.now()-30*86400000), now=Date.now(), recent=events.filter(e=>new Date(e.occurred_at).getTime()>=now-7*86400000);
  const count=(arr,type)=>arr.filter(e=>e.event_type===type).length;
@@ -302,6 +310,33 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-click]')
    return;
  }
 if(action==='create-order'){const q=data.quotes.find(x=>x.id===b.dataset.id);if(!q)return;if(!confirm('Create a tracked order for this customer? Only do this after confirming the project with them.'))return;try{await PA.checked(PA.db.from('customer_orders').insert({user_id:q.user_id,quote_id:q.id,title:q.category+' — '+q.name,status:'Received',fulfillment:'To be confirmed'}));msg('Tracked order created.');view='orders';await refresh()}catch(err){msg('Could not create order: '+err.message)}}});
+
+root.addEventListener('input',e=>{
+ if(e.target.id!=='account-search')return;
+ const term=e.target.value.trim().toLowerCase();
+ const cards=[...root.querySelectorAll('[data-account-card]')];
+ let visible=0;
+ cards.forEach(card=>{const match=!term||card.dataset.search.includes(term);card.hidden=!match;if(match)visible++});
+ const count=root.querySelector('#account-match-count');if(count)count.textContent=String(visible);
+ const empty=root.querySelector('#account-no-matches');if(empty)empty.hidden=visible!==0;
+});
+root.addEventListener('click',e=>{
+ const b=e.target.closest('[data-click="open-account-contact"],[data-click="create-account-contact"]');
+ if(!b||!owner)return;
+ const account=data.accounts.find(a=>a.user_id===b.dataset.id);
+ if(b.dataset.click==='open-account-contact'){
+  view='contacts';render();
+  const form=root.querySelector('[data-form="contact"][data-id="'+CSS.escape(b.dataset.id)+'"]');
+  if(form){form.scrollIntoView({behavior:'smooth',block:'center'});form.style.outline='2px solid #2875e8';}
+  return;
+ }
+ if(account){
+  view='contacts';render();
+  const form=root.querySelector('[data-form="new-contact"]');
+  if(form){form.elements.email.value=account.email||'';form.scrollIntoView({behavior:'smooth',block:'center'});form.style.outline='2px solid #2875e8';form.elements.full_name.focus();}
+ }
+});
+
 init();
 
 root.addEventListener('click',async e=>{if(!e.target.closest('[data-click="list-site-photos"]')||!owner)return;const el=document.getElementById('site-photo-list');if(!el)return;el.textContent='Loading photos…';const r=await PA.db.storage.from('site-photos').list('site',{limit:100,sortBy:{column:'created_at',order:'desc'}});if(r.error){el.textContent=r.error.message;return;}el.innerHTML=(r.data||[]).filter(x=>/\.(png|jpg|webp)$/i.test(x.name)).map(x=>{const url=PA.db.storage.from('site-photos').getPublicUrl('site/'+x.name).data.publicUrl;return `<article><img src="${safe(url)}" alt="Uploaded website photo" loading="lazy" style="width:180px;max-width:100%;border-radius:12px"><p><input class="field" readonly value="${safe(url)}" aria-label="Photo URL"></p><button class="btn ghost sm" type="button" data-photo-use="${safe(url)}">Use as homepage photo</button> <button class="btn ghost sm" type="button" data-photo-delete="${safe(x.name)}">Delete photo</button></article>`}).join('')||'<p>No photos uploaded yet.</p>';});
