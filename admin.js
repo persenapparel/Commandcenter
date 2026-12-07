@@ -310,6 +310,33 @@ root.addEventListener('click',async e=>{const b=e.target.closest('[data-click]')
    return;
  }
 if(action==='create-order'){const q=data.quotes.find(x=>x.id===b.dataset.id);if(!q)return;if(!confirm('Create a tracked order for this customer? Only do this after confirming the project with them.'))return;try{await PA.checked(PA.db.from('customer_orders').insert({user_id:q.user_id,quote_id:q.id,title:q.category+' — '+q.name,status:'Received',fulfillment:'To be confirmed'}));msg('Tracked order created.');view='orders';await refresh()}catch(err){msg('Could not create order: '+err.message)}}});
+
+root.addEventListener('input',e=>{
+ if(e.target.id!=='account-search')return;
+ const term=e.target.value.trim().toLowerCase();
+ const cards=[...root.querySelectorAll('[data-account-card]')];
+ let visible=0;
+ cards.forEach(card=>{const match=!term||card.dataset.search.includes(term);card.hidden=!match;if(match)visible++});
+ const count=root.querySelector('#account-match-count');if(count)count.textContent=String(visible);
+ const empty=root.querySelector('#account-no-matches');if(empty)empty.hidden=visible!==0;
+});
+root.addEventListener('click',e=>{
+ const b=e.target.closest('[data-click="open-account-contact"],[data-click="create-account-contact"]');
+ if(!b||!owner)return;
+ const account=data.accounts.find(a=>a.user_id===b.dataset.id);
+ if(b.dataset.click==='open-account-contact'){
+  view='contacts';render();
+  const form=root.querySelector('[data-form="contact"][data-id="'+CSS.escape(b.dataset.id)+'"]');
+  if(form){form.scrollIntoView({behavior:'smooth',block:'center'});form.style.outline='2px solid #2875e8';}
+  return;
+ }
+ if(account){
+  view='contacts';render();
+  const form=root.querySelector('[data-form="new-contact"]');
+  if(form){form.elements.email.value=account.email||'';form.scrollIntoView({behavior:'smooth',block:'center'});form.style.outline='2px solid #2875e8';form.elements.full_name.focus();}
+ }
+});
+
 init();
 
 root.addEventListener('click',async e=>{if(!e.target.closest('[data-click="list-site-photos"]')||!owner)return;const el=document.getElementById('site-photo-list');if(!el)return;el.textContent='Loading photos…';const r=await PA.db.storage.from('site-photos').list('site',{limit:100,sortBy:{column:'created_at',order:'desc'}});if(r.error){el.textContent=r.error.message;return;}el.innerHTML=(r.data||[]).filter(x=>/\.(png|jpg|webp)$/i.test(x.name)).map(x=>{const url=PA.db.storage.from('site-photos').getPublicUrl('site/'+x.name).data.publicUrl;return `<article><img src="${safe(url)}" alt="Uploaded website photo" loading="lazy" style="width:180px;max-width:100%;border-radius:12px"><p><input class="field" readonly value="${safe(url)}" aria-label="Photo URL"></p><button class="btn ghost sm" type="button" data-photo-use="${safe(url)}">Use as homepage photo</button> <button class="btn ghost sm" type="button" data-photo-delete="${safe(x.name)}">Delete photo</button></article>`}).join('')||'<p>No photos uploaded yet.</p>';});
