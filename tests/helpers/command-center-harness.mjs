@@ -34,16 +34,33 @@ export function sampleData() {
   };
 }
 
-// Browser-side fake. window.__fake.tables / .fail can be changed by a test after the page loads.
+// Browser-side fake. window.__fake.tables / .fail / .emptyWrites can be changed by a test after the page loads.
+//  - fail[table]: a message string, or { message, code }; every read and write on that table returns that error.
+//  - emptyWrites[table]: writes succeed but return no rows (what Supabase does when a row-level policy refuses).
+//  - insert adds the rows to tables[table]; delete with .eq('id', x) removes that row. Reads ignore filters.
 function fakeSupabaseSource(options) {
   return `(() => {
-  const fake = window.__fake = { tables: ${JSON.stringify(options.tables || {})}, fail: ${JSON.stringify(options.fail || {})}, calls: [] };
+  const fake = window.__fake = { tables: ${JSON.stringify(options.tables || {})}, fail: ${JSON.stringify(options.fail || {})}, emptyWrites: {}, calls: [] };
+  let nextId = 1;
   const USER = { id: '${OWNER_ID}', email: 'owner@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' };
   function builder(table) {
-    const state = { single: false, maybe: false, write: null };
+    const state = { single: false, maybe: false, write: null, payload: null, eq: [] };
     const result = () => {
-      if (fake.fail[table]) return { data: null, error: { message: fake.fail[table], code: '42501' } };
-      if (state.write) return { data: state.single || state.maybe ? { id: 'new-1' } : [{ id: 'new-1' }], error: null };
+      const failure = fake.fail[table];
+      if (failure) return { data: null, error: typeof failure === 'string' ? { message: failure, code: '42501' } : failure };
+      if (state.write) {
+        if (fake.emptyWrites[table]) return { data: state.single || state.maybe ? null : [], error: null };
+        let rows = [{ id: 'new-1' }];
+        if (state.write === 'insert') {
+          rows = (Array.isArray(state.payload) ? state.payload : [state.payload]).map((r) => ({ id: 'new-' + nextId++, created_at: new Date().toISOString(), ...r }));
+          fake.tables[table] = [...rows, ...(fake.tables[table] || [])];
+        } else if (state.write === 'delete') {
+          const id = state.eq.find(([c]) => c === 'id')?.[1];
+          rows = (fake.tables[table] || []).filter((r) => r.id === id);
+          fake.tables[table] = (fake.tables[table] || []).filter((r) => r.id !== id);
+        }
+        return { data: state.single || state.maybe ? (rows[0] || null) : rows, error: null };
+      }
       const rows = table === 'admin_users' ? [{ user_id: USER.id }] : (fake.tables[table] || []);
       return { data: state.single || state.maybe ? (rows[0] || null) : rows, error: null };
     };
@@ -52,7 +69,8 @@ function fakeSupabaseSource(options) {
         if (prop === 'then') return (res, rej) => Promise.resolve(result()).then(res, rej);
         if (prop === 'single') return () => { state.single = true; return proxy; };
         if (prop === 'maybeSingle') return () => { state.maybe = true; return proxy; };
-        if (['insert', 'update', 'upsert', 'delete'].includes(prop)) return (payload) => { state.write = prop; fake.calls.push({ op: prop, table, payload }); return proxy; };
+        if (['insert', 'update', 'upsert', 'delete'].includes(prop)) return (payload) => { state.write = prop; state.payload = payload; const call = { op: prop, table, payload }; fake.calls.push(call); state.call = call; return proxy; };
+        if (prop === 'eq') return (col, val) => { state.eq.push([col, val]); if (state.call) state.call.eq = [...state.eq]; return proxy; };
         return () => proxy;
       },
     });

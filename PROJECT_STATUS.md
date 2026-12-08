@@ -66,7 +66,7 @@ Evidence:
 | Command Center: all 19 sections render | **Works** (with healthy data) | Headless browser test: desktop and phone, empty and sample data, no JS errors |
 | Command Center: data loading | **Fixed (live Dec 8).** One failing source no longer blanks the dashboard | P1-2 |
 | Command Center: save forms | **Fixed (live Dec 8).** A double tap saves once | P1-3 |
-| Customer manager (CRM) | **Partial.** Add/edit customers, notes, tags, an activity timeline and account search exist. Duplicate email/phone warning (live Dec 8). No categories/filters, no follow-up reminders tied to a customer | code review |
+| Customer manager (CRM) | **Improved on branch, not live yet.**<br>• Live: add/edit customers, notes, tags, conversation log, account search, duplicate warning.<br>• On branch: search the customer list, select one customer to open their record, edit details, log conversations, add follow-ups, see their full history, start an estimate/invoice, and delete a customer (with safeguards).<br>• Still missing: categories/filters, automatic follow-up reminders | browser tests |
 | Quotes → estimates → invoices | **Partial.** Estimate-to-invoice conversion is guarded in the UI only | code review |
 | Invoice payments / receipts | **Works.** Since Dec 8 the balance is re-read just before saving. Two devices saving at the same instant still need a database guard | code review, browser tests |
 | Guest quote requests | **Not enabled.** Table missing in production, so a permanent warning shows on Quotes | live probe (PGRST205) |
@@ -194,6 +194,18 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
   - It checks loaded records, then the database by email. If it finds one, it asks before creating another; Cancel creates nothing.
   - If the database lookup fails, the save is not blocked.
   - A database-level guard is a later, approval-gated step.
+
+### P2-7: Customers screen: no way to find, open or delete one customer (owner request, Dec 8)
+- **Problem:** every customer was shown as an open edit form on one long page (up to 300). There was no search, no single-customer view and no delete.
+- **Status: built on branch `claude/busy-rubin-vn3guy`, not live yet.**
+  - A searchable list (name, email, team, tag, or phone digits in any format). Selecting a customer opens their record.
+  - The record has: details to edit; Email, Call and Text buttons; log a conversation; add a follow-up; history (conversations, follow-ups, estimates/invoices, manual orders, quote requests, website orders); "New estimate / invoice" with the customer filled in; and delete.
+  - **Delete safeguards:**
+    - It always asks first, and Cancel changes nothing.
+    - Customers with linked estimates, invoices or manual orders can't be deleted, so financial records keep their customer.
+    - If the database refuses, the screen says nothing was removed.
+  - **Unverified:** whether the live database permits deleting customers, and what it does with their logged conversations (removes them, keeps them unlinked, or blocks the delete). Those rules aren't in the repo (P1-5). The screen reports whichever happens, and never claims success unless the database confirms the row was deleted.
+  - Follow-ups link to a customer by name (the follow-ups table has no customer ID), so renaming a customer separates their older follow-ups.
 
 ### P2-4: Invoice numbers are generated in the browser
 - **Problem:** `invoiceNumber()` returns `PA-<year>-<last 9 digits of the clock>`. That isn't sequential, and uniqueness isn't guaranteed by anything visible in the repo.
