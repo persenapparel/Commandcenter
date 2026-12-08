@@ -2,6 +2,66 @@
 
 Only tests that were actually run are marked as passing. Anything not run is listed with the reason.
 
+## Run 5: 2026-12-08 (Customers screen live check, and POS feature and button audit)
+
+### A. Customers screen on admin.persenapparel.com (merge `8a5e7c2`, deployed with the owner's approval)
+
+| Check | Result |
+|---|---|
+| `admin.js` and `admin.css` served live vs `main` | Identical (SHA-256) |
+| Home page served live vs `main` `index.html` | Identical |
+| Live `admin.js` contains the new delete action | Yes |
+| `/PROJECT_STATUS.md` and `/tests/...` on the live site | 404 (P2-1 still in force) |
+| `/robots.txt` | 200 |
+| GitHub check "checks" on `8a5e7c2` | success |
+| Cloudflare `commandcenter` build of `8a5e7c2` | success |
+| Cloudflare `persen-pos-guest-staging` build of `8a5e7c2` | failure. **Not caused by this work:** it also failed on `af733cc` (before any change here) and on every commit since (P3-7) |
+
+**Not tested:** signing in and using the Customers screen with real data, and deleting a customer in the real database.
+
+### B. POS: offline feature and button audit (live POS source `d02adc7`, nothing deployed)
+
+**Environment:**
+- A production-mode build of the POS (`POS_DEPLOYMENT_ENV=production`, placeholder publishable key), served locally.
+- The POS repo's own fake database (`pos/test-fake-supabase.js`), so nothing reached a real service.
+- Printing, new windows, confirmation dialogs and the clipboard were intercepted and recorded.
+- A staging-mode build gave the same list of screens and controls.
+
+**1. POS test suite:** 23 of 23 steps PASS (same as Run 1).
+
+**2. Click audit.** Every visible control on 15 screens was clicked, each from a fresh browser:
+- device home, Back Office, inventory, Sales Products, customer display, staff test;
+- register start, shift sign-in, Employee Home, Register Settings;
+- sale with an empty cart, sale with items, returns, exchange, Inventory Check.
+
+| Result | Count | What it means |
+|---|---|---|
+| Worked | 104 | Opened its screen or dialog, saved to the fake database, showed a message, printed or copied |
+| Needs the real database | 10 | Asked the database for something the fake doesn't provide: returns/refunds and exchanges (`pos_manual_adjustment`), employee badge setup (`pos_owner_badge_slot_status`) and Hand to Customer (`pos_staff_begin_checkout`). Each showed a clear message, with no crash |
+| No visible change, as expected | 7 | Clear cart on an empty cart, a tab or mode that was already selected, a filter with no data, and two confirmation tick boxes |
+| Needs input first | 2 | Create event and Verify badge: the browser asked for the required fields |
+| Flagged by the audit, checked by hand: **not faults** | 13 | 9 were background buttons behind the shift sign-in window, which blocks them on purpose. 4 were the owner-badge buttons inside a collapsed section. Opened, they work: "Generate" fills a 32-character code, and Save waits for the required fields |
+
+**Result:** no control caused a script error.
+
+**3. Features found switched off or blocked** (details in PROJECT_STATUS.md P2-8):
+- Discounts block the customer handoff.
+- Pre-orders, Custom Estimates and Invoice Management are switched off.
+- No card payments.
+- Staging/development wording on the live POS.
+
+**Not tested (needs the real devices or database):**
+- POS sign-in (P1-1).
+- The full customer handoff and checkout.
+- Cash, Venmo and Apple Cash confirmation.
+- Epson receipt printing and the cash drawer.
+- Email receipts.
+- Returns, exchanges and badge setup against the real database.
+- Barcode scanner hardware.
+- Lockout after 5 wrong PINs, and the 30-second idle lock on the device.
+
+An on-device checklist covering these was given to the owner.
+
 ## Run 4: 2026-12-08 (Customers screen: find, select, edit, delete; branch only)
 
 **Environment:** as Run 2. Fake Supabase client only; not deployed.

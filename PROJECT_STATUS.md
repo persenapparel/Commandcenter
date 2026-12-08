@@ -1,6 +1,9 @@
 # Persen Apparel: Project Status
 
-Last updated: 2026-12-08 (Phase 2A Command Center fixes **deployed to admin.persenapparel.com on Dec 8 with your approval**: merge `ac13817`, verified live.)
+Last updated: 2026-12-08.
+- Phase 2A Command Center fixes **deployed to admin.persenapparel.com on Dec 8 with your approval**: merge `ac13817`, verified live.
+- Customers screen (P2-7) **deployed Dec 8 with your approval**: merge `8a5e7c2`, verified live.
+- POS feature and button audit done (offline, nothing deployed): P2-8 and TEST_REPORT.md Run 5. On-device checklist given to the owner.
 
 This file tracks the state of the Command Center, POS and supporting systems. The phases in the recovery plan update it as work progresses. Test evidence is in `TEST_REPORT.md` and changes are logged in `CHANGELOG.md`.
 
@@ -66,13 +69,15 @@ Evidence:
 | Command Center: all 19 sections render | **Works** (with healthy data) | Headless browser test: desktop and phone, empty and sample data, no JS errors |
 | Command Center: data loading | **Fixed (live Dec 8).** One failing source no longer blanks the dashboard | P1-2 |
 | Command Center: save forms | **Fixed (live Dec 8).** A double tap saves once | P1-3 |
-| Customer manager (CRM) | **Improved on branch, not live yet.**<br>• Live: add/edit customers, notes, tags, conversation log, account search, duplicate warning.<br>• On branch: search the customer list, select one customer to open their record, edit details, log conversations, add follow-ups, see their full history, start an estimate/invoice, and delete a customer (with safeguards).<br>• Still missing: categories/filters, automatic follow-up reminders | browser tests |
+| Customer manager (CRM) | **Improved (live Dec 8).**<br>• Add customers, duplicate warning, account search.<br>• Search the customer list, select one customer to open their record, edit details, log conversations, add follow-ups, see their full history, start an estimate/invoice, and delete a customer (with safeguards).<br>• Still missing: categories/filters, automatic follow-up reminders.<br>• Delete not yet tried against the real database (P2-7) | browser tests, live file check |
 | Quotes → estimates → invoices | **Partial.** Estimate-to-invoice conversion is guarded in the UI only | code review |
 | Invoice payments / receipts | **Works.** Since Dec 8 the balance is re-read just before saving. Two devices saving at the same instant still need a database guard | code review, browser tests |
 | Guest quote requests | **Not enabled.** Table missing in production, so a permanent warning shows on Quotes | live probe (PGRST205) |
 | Christmas online store | **Works in tests.** SQL fixture and edge-function tests pass | TEST_REPORT.md |
 | Database permissions (public key) | **Works.** Every private table refuses the public key | live probe: 42501 on all private tables |
 | POS offline test suite | **Passes.** 23/23 steps, 292/292 node tests, 22 SQL files | TEST_REPORT.md |
+| POS buttons (offline click audit, Dec 8) | **Work.** 136 controls on 15 screens clicked one by one against a fake database: no button caused an error. 10 need the real database (returns, exchanges, badge setup, customer handoff) | TEST_REPORT.md Run 5 |
+| POS features switched off or blocked | **Not ready:** discounts block the customer handoff; Pre-orders, Custom Estimates and Invoice Management are switched off; no card payments | P2-8 |
 | POS production login | **Reported failing by owner. Root cause not yet confirmed** | P1-1 |
 | POS hardware (Epson TM-T20IV, cash drawer, scanner, iPad) | **Not verifiable from here** | needs on-site testing |
 | POS refunds / returns / exchanges | **Wired to RPCs (Dec 6). Not tested end-to-end** | commit `0d93a4a`; no live test performed |
@@ -152,7 +157,9 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
   - the POS production branch holds the POS;
   - POS-only changes go to the POS branch, Command Center changes go to `main`, and shared files (`backend.js`, `config.js`) are synced deliberately.
 
-  Then decide case by case whether `850fe51` and `7c16d45` belong in production. In the Cloudflare dashboard, limit `commandcenter` preview builds to the branches that need them. Archive stale branches only with your approval.
+  Then decide case by case whether `850fe51` and `7c16d45` belong in production.
+
+  **If `main` is ever merged into the POS branch:** `main` now has `functions/_middleware.js` and `_routes.json` (P2-1), which return 404 for paths they don't recognise. The POS build's `/pos-guest/*` and `/pos-guest-production/*` paths must be added to their allowed list first, or the customer checkout screen will stop loading. In the Cloudflare dashboard, limit `commandcenter` preview builds to the branches that need them. Archive stale branches only with your approval.
 - **Risk of fixing:** medium. Branch policy changes affect deploys, so they're done in the dashboard by you, with my checklist.
 - **Testing required:** confirm each Cloudflare project builds the intended branch after the change.
 
@@ -197,7 +204,7 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
 
 ### P2-7: Customers screen: no way to find, open or delete one customer (owner request, Dec 8)
 - **Problem:** every customer was shown as an open edit form on one long page (up to 300). There was no search, no single-customer view and no delete.
-- **Status: built on branch `claude/busy-rubin-vn3guy`, not live yet.**
+- **Status: live on admin.persenapparel.com since Dec 8** (merge `8a5e7c2`, your approval).
   - A searchable list (name, email, team, tag, or phone digits in any format). Selecting a customer opens their record.
   - The record has: details to edit; Email, Call and Text buttons; log a conversation; add a follow-up; history (conversations, follow-ups, estimates/invoices, manual orders, quote requests, website orders); "New estimate / invoice" with the customer filled in; and delete.
   - **Delete safeguards:**
@@ -206,6 +213,19 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
     - If the database refuses, the screen says nothing was removed.
   - **Unverified:** whether the live database permits deleting customers, and what it does with their logged conversations (removes them, keeps them unlinked, or blocks the delete). Those rules aren't in the repo (P1-5). The screen reports whichever happens, and never claims success unless the database confirms the row was deleted.
   - Follow-ups link to a customer by name (the follow-ups table has no customer ID), so renaming a customer separates their older follow-ups.
+
+### P2-8: POS features switched off, blocked or still labelled as staging (audit, Dec 8)
+- **Problem:** the offline audit of the live POS code (`d02adc7`) found every button wired up, but several features are not ready to use:
+  - **Discounts block checkout.** The 5/10/15% buttons change the total, but Hand to Customer then refuses with "Secure customer handoff requires a 0% discount in this staging build." (`pos/register.js` line 316).
+  - **Pre-orders, Custom Estimates and Invoice Management are off.** They are greyed out on Employee Home ("Not available · awaiting …"). They switch on only when the database reports the feature as available (`pos/swivel-mode.js` lines 90 and 115–117).
+  - **No card payments.** Customers choose Cash, Venmo or Apple Cash, and the cashier confirms the money by hand.
+  - **Staging wording on the live POS** (extends P3-4): "Register (Development)", "Not approved for live selling", "Inventory refreshed from staging database.", "Sign in with your staging POS account.", "Owner-only drawer access — Epson (staging)" and "Recover unfinished test checkout".
+- **Affected files:** `pos/register.js`, `pos/register.html`, `pos/admin.js`, `pos/swivel-mode.js` (POS branch `pos-domain-hostname-20261119`).
+- **Recommended fix (needs your approval, POS branch only):**
+  1. Relabel the staging wording. Text only; low risk.
+  2. Allow discounts through the customer handoff. This touches the checkout path and may need a database function change, so it would follow the migration process.
+  3. Turning on pre-orders, estimates and invoices is a separate project for each.
+- **Testing required:** the on-device checklist, plus the POS suite and click audit after any change.
 
 ### P2-4: Invoice numbers are generated in the browser
 - **Problem:** `invoiceNumber()` returns `PA-<year>-<last 9 digits of the clock>`. That isn't sequential, and uniqueness isn't guaranteed by anything visible in the repo.
@@ -234,6 +254,10 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
 - **P3-4:** the production register still shows "Register (Development)" in its title and includes a "Not approved for live selling" line. Verify on device and relabel.
 - **P3-5:** error notices disappear after about 4.5 seconds. Important failures should stay visible until dismissed. Data-loading failures now get a banner that stays on screen (on branch, P1-2). Save errors still use the short notice.
 - **P3-6:** documentation sprawl (24 POS handoff docs) and 344 branches. Consolidate after P1-4.
+- **P3-7:** the Cloudflare project `persen-pos-guest-staging` also builds every `main` commit and fails each time (seen on `af733cc`, before this work, and on every commit since). It doesn't affect admin.persenapparel.com, but it adds a red mark to each commit. Fix in the Cloudflare dashboard: stop that project building `main`.
+- **P3-8:** Back Office's "Windows Epson station setup guide" links to a file on a GitHub branch of this private repository, so only people with GitHub access can open it. Move the guide somewhere staff can read it.
+- **P3-9:** `pos/RELEASE-GATE.md` is outdated: it describes two iPads, a NELKO printer and a Dell print station, and still says "STAGING ONLY".
+- **P3-10:** the digital receipt shows a Google review link only if one is set in Receipt Studio (`pos/pos-receipt.js`). Not checked whether it is set; the on-device checklist covers it.
 
 ---
 
@@ -253,6 +277,8 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
 - P1-4 branch and source-of-truth rule, Cloudflare preview settings.
 - P2-2 true POS staging.
 
+**Phase 2D: POS clean-up (P2-8). Waiting for your approval.** Relabel the staging wording, then discount support. Work on the POS branch with tests; a production POS deploy only with your explicit approval.
+
 **Later phases:** CRM build-out (categories, filters, follow-up reminders, communication history), invoice numbering (P2-4), design modernization, and integrations (Gmail and Calendar need server-side OAuth; they aren't available to the deployed app automatically).
 
 ## 5. Deployment status
@@ -263,7 +289,11 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
   - Cloudflare dashboard → `commandcenter` → Deployments → roll back to the deployment before `ac13817`;
   - or revert merge commit `ac13817` on `main`.
   - No database change is involved, so a rollback restores the previous behavior completely.
-- **POS, databases, Supabase settings:** unchanged.
+- **Command Center, Dec 8 (second deploy):** Customers screen merged to `main` as `8a5e7c2` with your approval.
+  - Checked live: `admin.js`, `admin.css` and the home page match `main` exactly, repository files still return 404, and the GitHub checks and the `commandcenter` Cloudflare build passed. Details in TEST_REPORT.md Run 5.
+  - **Not checked from here:** using the Customers screen with real data. Deleting a customer has never been tried on the real database (P2-7).
+  - **Rollback:** Cloudflare → `commandcenter` → Deployments → the deployment before `8a5e7c2`, or revert `8a5e7c2`. No database change is involved.
+- **POS, databases, Supabase settings:** unchanged. The POS audit was offline only.
 - **Reminder:** Cloudflare publishes `main` to admin.persenapparel.com automatically, so any future merge to `main` is a production deploy and needs your approval.
 
 ## 6. Security concerns (summary)

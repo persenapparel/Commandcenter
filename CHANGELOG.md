@@ -2,7 +2,16 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
-## 2026-12-08: Customers screen: find, select, edit, delete (branch `claude/busy-rubin-vn3guy`, not live yet)
+## 2026-12-08: POS feature and button audit (no code changes)
+- Offline click audit of the live POS code: 136 controls on 15 screens, and no control caused an error. Features found switched off or blocked are listed in PROJECT_STATUS.md P2-8. Results are in TEST_REPORT.md Run 5.
+- Owner given an on-device checklist for what can only be tested with the real iPad, printer, drawer, scanner and database.
+- Docs: new findings P2-8 and P3-7 to P3-10, and a warning in P1-4 about merging `main` into the POS branch.
+
+## 2026-12-08: Customers screen deployed to admin.persenapparel.com
+- Owner approved. Merged to `main` as `8a5e7c2`; Cloudflare published it automatically. Live checks passed (TEST_REPORT.md Run 5).
+- Rollback: Cloudflare → `commandcenter` → Deployments → previous deployment, or revert `8a5e7c2`.
+
+## 2026-12-08: Customers screen: find, select, edit, delete (built on branch `claude/busy-rubin-vn3guy`)
 - Searchable customer list. Select a customer to open their record: edit details, Email/Call/Text, log a conversation, add a follow-up, see their history, start an estimate/invoice, or delete them. (`admin.js`, `admin.css`)
 - Delete always asks first, refuses customers with linked estimates/invoices/manual orders, and only reports success when the database confirms the delete.
 - Customer Accounts' "open customer" now opens that customer's record. A newly added customer opens automatically.
