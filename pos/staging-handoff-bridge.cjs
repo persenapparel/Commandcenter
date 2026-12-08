@@ -51,7 +51,8 @@ function createStagingHandoffBridge({
       !(Date.parse(auth.expires_at)>Date.now()))
     throw Error('Employee authorization denied');
    adapter=createHandoffRpcAdapter({
-    client,shiftId:auth.shift_id,shiftSecret:auth.shift_secret,registerId
+    client,shiftId:auth.shift_id,shiftSecret:auth.shift_secret,registerId,
+    allowDiscount:auth.role==='owner'
    });
    adjustmentCall=(args)=>call('pos_manual_adjustment',{...args,p_shift:auth.shift_id,p_secret:auth.shift_secret,p_register:registerId});
    // Estimate transport alone receives the original shift proof, never the DOM or guest.

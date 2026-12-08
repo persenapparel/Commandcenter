@@ -525,16 +525,16 @@
   shiftBadge.value='';shiftPin.value='';
   const employee=bridge?.state?.().employee;
   if(blocker==='unpaid_checkout'&&(!employee||employee.role==='owner')){
-   message('SHIFT-RECOVERY: An unfinished unpaid staging checkout needs owner review before another sale.');
+   message('SHIFT-RECOVERY: An unfinished unpaid checkout needs owner review before another sale.');
    api.openUnpaidRecoveryDialog();
   }else{
    message(blocker==='paid_checkout'||blocker==='pending_payment'
     ?'SHIFT-PAYMENT: An earlier payment or Finish Order needs owner review before opening a new shift.'
-    :'SHIFT-RECOVERY: Only the owner may recover an unfinished staging checkout.');
+    :'SHIFT-RECOVERY: Only the owner may recover an unfinished checkout.');
   }
  }
  function openShiftDialog(){
-  if(!api.ready())return message('Sign in as the staging owner before starting your employee shift.');
+  if(!api.ready())return message('Sign in as the owner before starting your employee shift.');
   const blocker=api.employeeHomeBlocker();
   if(blocker)return showBlockedCheckout(blocker);
   const employee=bridge?.state?.().employee;
@@ -577,7 +577,7 @@
     returnMessage.textContent='Payment has not been authorized. This screen cannot resume the order with a badge.';
    }
    message(phase==='cashier'
-    ?'Check your cart and use 0% discount, then retry Hand to Customer.'
+    ?'Check your cart and discount, then retry Hand to Customer. Only the owner badge can give a discount.'
     :'Secure customer handoff could not start. The cashier screen remains locked.');
   }finally{
    transition=false;start.disabled=false;
@@ -637,11 +637,11 @@
     :step==='home'
      ?'SHIFT-HOME: Badge sign-in succeeded, but the employee home did not open. Refresh the register.'
      :reason.includes('Register is not ready')
-      ?'SHIFT-REGISTER: The staging register is not ready for employee sign-in.'
+      ?'SHIFT-REGISTER: The register is not ready for employee sign-in.'
       :reason==='Invalid employee credentials'
        ?'SHIFT-FORMAT: Scanned badge or PIN format was not accepted. Do not re-enroll your badge.'
        :reason.includes('Staff access was not verified')
-        ?'SHIFT-DENIED: The sign-in server rejected the badge/PIN. Do not re-enroll your badge.'
+        ?'SHIFT-DENIED: The sign-in server rejected the badge/PIN. After 5 wrong tries, badge sign-in pauses for 15 minutes. Do not re-enroll your badge.'
         :'SHIFT-CONNECTION: The staff sign-in service could not finish the request. Your credentials were not changed.';
    transition=false;
   }

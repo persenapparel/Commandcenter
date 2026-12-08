@@ -122,6 +122,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f pos/sql/staging_owner_badge_enrollment_draft.sql
           psql -v ON_ERROR_STOP=1 -f pos/tests/staging-owner-self-enrollment-sql-test.sql
           psql -v ON_ERROR_STOP=1 -f pos/tests/staging-staff-authorized-begin-sql-test.sql
+          # Owner-badge discount is computed by the server; out-of-range discount and tax refused.
+          psql -v ON_ERROR_STOP=1 -f pos/tests/staff-owner-discount-sql-test.sql
           psql -v ON_ERROR_STOP=1 -f pos/tests/staging-register-scoped-resume-sql-test.sql
           # Parse/install review-only estimate schema in disposable runner database, never hosted.
           psql -v ON_ERROR_STOP=1 -f pos/sql/showroom-estimate-staging-draft.sql

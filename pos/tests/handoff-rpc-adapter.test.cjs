@@ -77,6 +77,21 @@ test('staff checkout uses original shift and rejects forged checkout response',a
  const forged=adapter({client:{rpc:async()=>({data:wrong.slice(0,12)})},shiftId:shift,shiftSecret:secret});
  await assert.rejects(forged.beginStaffCheckout({registerId:register,items:[{qty:1}]}),/unavailable/);
 });
+test('only an owner-badge shift may send a discount, and never with tax or out of range',async()=>{
+ const calls=[];
+ const client={rpc:async(name,args)=>{calls.push({name,args});return {data:id};}};
+ const cashier=adapter({client,shiftId:shift,shiftSecret:secret});
+ await assert.rejects(cashier.beginStaffCheckout({registerId:register,items:[{qty:1}],discountBps:1000}),/zero discount/);
+ const owner=adapter({client,shiftId:shift,shiftSecret:secret,allowDiscount:true});
+ for(const bad of [-1,10001,2.5,'1000',null])
+  await assert.rejects(owner.beginStaffCheckout({registerId:register,items:[{qty:1}],discountBps:bad}),/zero discount/);
+ await assert.rejects(owner.beginStaffCheckout({registerId:register,items:[{qty:1}],discountBps:1000,taxMilli:800}),/zero discount and tax/);
+ assert.equal(calls.length,0,'Refused requests must not reach the server');
+ assert.deepEqual(await owner.beginStaffCheckout({registerId:register,items:[{qty:1}],discountBps:1000}),{checkoutId:id});
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].args.p_discount_bps,1000);
+ assert.equal(calls[0].args.p_tax_milli,0);
+});
 test('staff checkout blocked during claimed customer handoff',async()=>{
  const client={rpc:async(name)=>name==='pos_handoff_claim'?
   {data:{ok:true,checkoutId:id,phase:'claimed'}}:{data:wrong}};

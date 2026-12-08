@@ -5,7 +5,7 @@
  * The caller must hold a valid server-verified shift in MEMORY ONLY and
  * independently enforce the UI lock and isolated browsing-context lifecycle.
  */
-function createHandoffRpcAdapter({client,shiftId,shiftSecret,registerId}) {
+function createHandoffRpcAdapter({client,shiftId,shiftSecret,registerId,allowDiscount=false}) {
  if (!client || typeof client.rpc!=='function') throw Error('Supabase RPC client required');
  if (typeof shiftId!=='string' || !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(shiftId))
   throw Error('Invalid staff shift id');
@@ -34,7 +34,10 @@ function createHandoffRpcAdapter({client,shiftId,shiftSecret,registerId}) {
    throw Error('Invalid employee checkout request');
   if(requestedRegisterId!==registerId)
    throw Error('Employee checkout is not authorized for this register');
-  if(!Number.isInteger(discountBps) || discountBps!==0 ||
+  // Only an owner-badge shift may send a discount. The server applies the same
+  // rule and computes the discounted total itself.
+  if(!Number.isInteger(discountBps) || discountBps<0 || discountBps>10000 ||
+     (discountBps!==0 && allowDiscount!==true) ||
      !Number.isInteger(taxMilli) || taxMilli!==0)
    throw Error('Employee checkout requires approved zero discount and tax');
   const {data,error}=await client.rpc('pos_staff_begin_checkout',{

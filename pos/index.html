@@ -28,6 +28,7 @@ h1{font-size:clamp(30px,4.7vw,49px);line-height:1.07;letter-spacing:-.045em;marg
 .card a{background:#155bc3;color:#fff;text-decoration:none;padding:13px 16px;border-radius:11px;font-weight:800;font-size:13px;text-align:center;min-height:46px}
 .card a:hover{background:#0d4eab}.card a:focus-visible{outline:3px solid #77afff;outline-offset:3px}
 .card .small{color:#567597;font-size:11px;line-height:1.4}
+[data-staging-only][hidden]{display:none!important}
 .note{background:#fff;border:1px solid #dbe8f8;border-radius:17px;padding:18px 20px;margin-top:22px;line-height:1.55}
 .note h3{margin:0 0 8px;font-size:16px}
 .note p{font-size:12px;color:#60728e;margin:0}
@@ -69,7 +70,7 @@ footer{color:#7b8eab;font-size:11px;text-align:center;padding-bottom:25px}
 <span class="eyebrow">PERSEN APPAREL · DEVICE DASHBOARD</span>
 <h1>Your checkout, all in one place.</h1>
 <p class="subtitle">Recommended: one swivel iPad for cashier and customer checkout. Your Windows laptop still runs the Epson TM-T20IV print service out of sight. There is no separate customer-facing iPad checkout mode.</p>
-<div class="test" role="status">Development test build — not approved to accept real payments. This dashboard has NO client-side PIN gate. Before making any staging hostname accessible, require and verify Cloudflare Access on every hostname and keep Supabase authentication/RLS enabled. Use only a separate test database.</div>
+<div class="test" role="status" data-staging-only>Development test build — not approved to accept real payments. This dashboard has NO client-side PIN gate. Before making any staging hostname accessible, require and verify Cloudflare Access on every hostname and keep Supabase authentication/RLS enabled. Use only a separate test database.</div>
 <section class="grid" aria-label="POS work areas">
 <article class="card">
 <div class="icon" aria-hidden="true">▣</div>
@@ -83,7 +84,7 @@ footer{color:#7b8eab;font-size:11px;text-align:center;padding-bottom:25px}
 <h2>Laptop Back Office</h2>
 <p>Set up hoodies, shirts and all sizes at once. Edit stock, prices and product information, create events and watch checkout activity in a dedicated laptop dashboard.</p>
 <a href="admin.html">Open Back Office</a>
-<span class="small">Laptop / desktop · Owner-only staging access</span>
+<span class="small">Laptop / desktop · Owner only</span>
 </article>
 <article class="card">
 <div class="icon" aria-hidden="true">▤</div>
@@ -93,9 +94,9 @@ footer{color:#7b8eab;font-size:11px;text-align:center;padding-bottom:25px}
 <span class="small">Read-only owner queue monitor · Windows Node agent required for actual printing</span>
 </article>
 </section>
-<section class="note"><h3>Before taking real orders</h3><p>Finish staged Supabase integration, secure same-iPad customer handoff and cashier reauthentication, test actual purchases without money, configure email delivery, and confirm that the Epson can print, cut and open the compatible drawer through the Windows station. The existing Persen Apparel website is separate from this POS preview.</p></section>
+<section class="note" data-staging-only><h3>Before taking real orders</h3><p>Finish staged Supabase integration, secure same-iPad customer handoff and cashier reauthentication, test actual purchases without money, configure email delivery, and confirm that the Epson can print, cut and open the compatible drawer through the Windows station. The existing Persen Apparel website is separate from this POS preview.</p></section>
 <details id="staging-deployment" class="staging-readiness">
-<summary>Staging build &amp; customer checkout configuration</summary>
+<summary>Build &amp; customer checkout configuration</summary>
 <p id="staging-readiness-status" role="status" aria-live="polite">Checking deployment configuration…</p>
 <p id="staging-readiness-commit">Cashier commit: unavailable</p>
 <p id="staging-readiness-guest">Customer pairing: unverified</p>

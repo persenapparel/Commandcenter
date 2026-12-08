@@ -1,3 +1,4 @@
+[data-staging-only][hidden]{display:none!important}
 :root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#122b50;background:#edf3fa}
 *{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button,a{touch-action:manipulation}
 .top{background:#092244;color:#fff;min-height:72px;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:12px max(22px,calc((100vw - 1320px)/2))}

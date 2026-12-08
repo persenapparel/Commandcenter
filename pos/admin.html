@@ -11,10 +11,10 @@
 <header class="top"><div class="brand"><img src="assets/persen-logo.png" alt="" onerror="this.hidden=true">PERSEN <span>POS</span><small>BACK OFFICE</small></div>
 <nav><a href="index.html">Dashboard</a><a href="inventory.html">Sales Products &amp; Inventory</a><a href="register.html">Open Cashier</a><a href="#customer-insights">Customer Responses</a><a href="#print-center">Epson Print Center</a></nav></header>
 <main>
-<div class="eyebrow">LAPTOP CONTROL CENTER · DEVELOPMENT</div>
-<div class="intro"><div><h1>Manage your store.</h1><p>Add all your apparel before an event, change prices and sizes, and keep an eye on checkouts from your laptop.</p></div><div class="env">TEST STAGING · NOT LIVE SALES</div></div>
-<div id="notice" role="status" class="notice">Connecting to staging...</div>
-<section id="auth" class="surface auth"><h2>Owner sign-in</h2><p>Use the separate staging POS owner account.</p><form id="login"><input type="email" name="email" placeholder="Owner email" required autocomplete="email"><input type="password" name="password" placeholder="Password" required autocomplete="current-password"><button type="submit" class="primary">Sign in</button></form></section>
+<div class="eyebrow">LAPTOP CONTROL CENTER</div>
+<div class="intro"><div><h1>Manage your store.</h1><p>Add all your apparel before an event, change prices and sizes, and keep an eye on checkouts from your laptop.</p></div><div class="env" data-staging-only>TEST STAGING · NOT LIVE SALES</div></div>
+<div id="notice" role="status" class="notice">Connecting...</div>
+<section id="auth" class="surface auth"><h2>Owner sign-in</h2><p>Use your POS owner account. It is separate from your Command Center sign-in.</p><form id="login"><input type="email" name="email" placeholder="Owner email" required autocomplete="email"><input type="password" name="password" placeholder="Password" required autocomplete="current-password"><button type="submit" class="primary">Sign in</button></form></section>
 <div id="workspace" hidden>
 <div class="stats"><div class="stat"><span>Product variants</span><strong id="stat-variants">—</strong></div><div class="stat"><span>Pieces in stock</span><strong id="stat-pieces">—</strong></div><div class="stat"><span>Low stock</span><strong id="stat-low">—</strong></div><div class="stat"><span>Live checkouts</span><strong id="stat-active">—</strong></div></div>
 <div class="two-col">
@@ -41,17 +41,17 @@
 <form id="event-form"><label>Event name<input name="name" placeholder="Rocky Point Holiday Boutique" required maxlength="100"></label><label>Date<input type="date" name="event_date" required></label><label>Location<input name="venue" placeholder="Rocky Point High School" maxlength="140"></label><button type="submit">Create event</button></form>
 <div id="event-list" class="event-list"></div>
 </div>
-<div class="surface launch"><div><span class="eyebrow">READY TO OPEN?</span><h2>Let the cashier iPad do the selling.</h2><p>Products save directly to the protected staging inventory. Open the cashier site on your iPad, tap <strong>Open Register</strong>, and use the big product tiles.</p></div><a class="primary" href="register.html">Open cashier register</a></div>
+<div class="surface launch"><div><span class="eyebrow">READY TO OPEN?</span><h2>Let the cashier iPad do the selling.</h2><p>Products save directly to the protected POS inventory. Open the cashier site on your iPad, tap <strong>Open Register</strong>, and use the big product tiles.</p></div><a class="primary" href="register.html">Open cashier register</a></div>
 </section></div>
 <section class="surface printer-center" id="print-center" aria-labelledby="printer-center-title">
-  <div class="section-head"><div><span class="eyebrow">04 · EPSON PRINT CENTER · STAGING</span><h2 id="printer-center-title">Receipts &amp; cash drawer</h2></div><button id="epson-refresh" type="button">↻ Refresh queues</button></div>
+  <div class="section-head"><div><span class="eyebrow">04 · EPSON PRINT CENTER</span><h2 id="printer-center-title">Receipts &amp; cash drawer</h2></div><button id="epson-refresh" type="button">↻ Refresh queues</button></div>
   <p class="muted">Monitor receipt and cash-drawer commands here. <strong>Refresh queues only reloads the status; it does not print.</strong> To resend a failed receipt or release an old one, use the explicit, owner-confirmed action beside that individual receipt, after checking no paper came out. The separate Windows Epson station must be signed in, connected and running. Cash drawer commands cannot be replayed here.</p>
   <p class="epson-guard"><strong>Hardware not yet verified.</strong> Use only the Epson TM-T20IV RAW Windows station. The printer must be physically connected and compatible with the cash drawer. Queue status does not prove paper printed, that the cutter ran, or that a drawer opened.</p>
   <div class="epson-overview">
    <div class="epson-metric"><span>Receipt jobs</span><strong id="epson-receipt-queue">Checking…</strong></div>
    <div class="epson-metric"><span>Drawer commands</span><strong id="epson-drawer-queue">Checking…</strong></div>
   </div>
-  <p class="muted" id="epson-monitor-status" role="status">Sign in to view staging queue history.</p>
+  <p class="muted" id="epson-monitor-status" role="status">Sign in to view queue history.</p>
   <p class="muted" id="epson-last-checked"></p>
   <p class="muted" id="epson-action-result" role="status">Refresh is read-only. To retry a failed or old receipt, first verify it did not already print, then use that receipt's own action. Cash drawer commands cannot be retried here.</p>
   <div class="epson-queues"><div><h3>Recent receipts</h3><div id="epson-receipt-list" aria-live="polite"></div></div><div><h3>Recent drawer commands</h3><div id="epson-drawer-list" aria-live="polite"></div></div></div>
@@ -81,4 +81,4 @@
 <section class="surface inventory" id="inventory"><div class="section-head"><div><span class="eyebrow">04 · INVENTORY EDITOR</span><h2>All products &amp; sizes</h2></div><button type="button" id="refresh">Refresh inventory</button></div>
 <p class="muted">Manage finished Sales Products in the shared inventory editor. Blanks are kept separate.</p>
 <label>Search products, colors, SKUs or sizes<input type="search" id="inventory-search" placeholder="Search inventory"></label><div id="inventory-list"></div></section>
-</div></main><footer>Persen Apparel · Private POS staging back office · Real sales disabled until integration tests</footer></body></html>
+</div></main><footer>Persen Apparel · Private POS back office<span data-staging-only> · Staging: real sales disabled until integration tests</span></footer></body></html>

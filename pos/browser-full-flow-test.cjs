@@ -169,25 +169,27 @@ const state=p=>p.evaluate(()=>__POS_TEST_DB.get());
   }
   assert.equal(await cashier.locator('input[name="checkout-device-mode"][value="dual"]').count(),0);
  });
- await step('Verified shift avoids a second PIN prompt and unsupported discounted handoff fails closed',async()=>{
+ await step('Verified shift avoids a second PIN prompt and a handoff the server cannot start fails closed',async()=>{
   const before=await state(cashier);
   const original={checkouts:before.tables.pos_checkouts.length,sales:before.tables.pos_sales.length,printJobs:before.tables.pos_print_jobs.length};
   assert.equal(await cashier.locator('#start').innerText(),'Hand to Customer →');
   assert.equal(await cashier.locator('#start').isDisabled(),false);
   await cashier.locator('#start').click();
-  await txt(cashier,'#notice','Check your cart and use 0% discount');
-  assert.equal(await cashier.locator('#swivel-overlay').isVisible(),false,'Local cart error must remain editable before checkout is created');
+  // The owner's 10% discount now passes the register's own checks, so the request reaches the server.
+  // The offline fake has no staff checkout RPC: the server step fails and the screen locks for the owner.
+  await txt(cashier,'#notice','Secure customer handoff could not start');
+  assert.equal(await cashier.locator('#swivel-overlay').isVisible(),true,'A server failure must lock the cashier screen');
+  await txt(cashier,'#swivel-overlay','Customer checkout could not start');
   assert.equal(await cashier.locator('#swivel-shift-dialog').isVisible(),false,'Existing shift must not request another PIN');
   assert.equal(await cashier.locator('#swivel-badge').count(),1);
   assert.equal(await cashier.locator('#swivel-pin').count(),1);
   assert.equal(await cashier.locator('#swivel-customer-frame').count(),0,'Retired same-origin customer frame must not exist');
-  assert.equal(await cashier.locator('#swivel-guest-host iframe').count(),0,'No guest frame may load before server staff verification');
-  assert.equal(await cashier.locator('#workspace').isVisible(),true,'Cashier still controls the iPad before handoff');
-  assert.equal(await cashier.locator('#cart .cart-row').count(),2,'Cart must survive the badge gate');
+  assert.equal(await cashier.locator('#swivel-guest-host iframe').count(),0,'No guest frame may load without a server-created checkout');
+  assert.equal(await cashier.locator('#cart .cart-row').count(),2,'Cart must survive a failed handoff');
   const after=await state(cashier);
-  assert.equal(after.tables.pos_checkouts.length,original.checkouts,'Badge gate must not create checkout');
-  assert.equal(after.tables.pos_sales.length,original.sales,'Badge gate must not create sale');
-  assert.equal(after.tables.pos_print_jobs.length,original.printJobs,'Badge gate must not queue receipt');
+  assert.equal(after.tables.pos_checkouts.length,original.checkouts,'Failed handoff must not create checkout');
+  assert.equal(after.tables.pos_sales.length,original.sales,'Failed handoff must not create sale');
+  assert.equal(after.tables.pos_print_jobs.length,original.printJobs,'Failed handoff must not queue receipt');
  });
  await step('Epson Center remains read-only and no legacy printer route is deployed',async()=>{
   await visible(admin,'#print-center');
