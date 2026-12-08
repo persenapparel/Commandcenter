@@ -2,7 +2,11 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
-## 2026-12-08: Phase 2A Command Center fixes (branch `claude/busy-rubin-vn3guy`, not deployed)
+## 2026-12-08: Phase 2A deployed to admin.persenapparel.com
+- Owner approved. Merged to `main` as `ac13817`; Cloudflare published it automatically. Live checks passed (TEST_REPORT.md Run 3).
+- Rollback: Cloudflare → `commandcenter` → Deployments → previous deployment, or revert `ac13817`.
+
+## 2026-12-08: Phase 2A Command Center fixes (branch `claude/busy-rubin-vn3guy`)
 - **Loading (P1-2):** one failing data source no longer blanks the dashboard. Each source loads on its own and keeps its last good data. A banner in each affected section names what failed and offers Try again. Overview shows "—" instead of a misleading 0. (`admin.js`, `admin.css`)
 - **Double saves (P1-3):**
   - Forms ignore a second submit while saving, and buttons are disabled until the save finishes. (`admin.js`, `marketing-ui.js`)
@@ -12,7 +16,7 @@ Significant changes to the Persen Apparel Command Center and POS. Newest first.
 - **Checks (P2-6):**
   - New `.github/workflows/command-center-checks.yml`.
   - New `tests/command-center-browser.test.mjs`, `tests/command-center-routes.test.mjs` and `tests/helpers/command-center-harness.mjs`.
-- No database, Supabase, Cloudflare or POS changes. Nothing deployed.
+- No database, Supabase, Cloudflare settings or POS changes.
 
 ## 2026-12-08: Phase 1 audit
 - Added `PROJECT_STATUS.md` (architecture, prioritized findings, proposed repair order), `TEST_REPORT.md` (actual test results) and this changelog.

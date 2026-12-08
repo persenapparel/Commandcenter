@@ -2,6 +2,23 @@
 
 Only tests that were actually run are marked as passing. Anything not run is listed with the reason.
 
+## Run 3: 2026-12-08 (live check after the approved Phase 2A deploy)
+
+**What was deployed:** merge `ac13817` to `main`, with your approval. Cloudflare served the new `admin.js` about 40 seconds after the push. Checks were read-only (GET requests, plus one POST without sign-in). Nobody signed in and no data was read or changed.
+
+| Check on admin.persenapparel.com | Result |
+|---|---|
+| New `admin.js` served (matches commit) | PASS |
+| `/`, `/robots.txt`, all 15 dashboard `.js`/`.css` files, `/assets/persen-logo.png` | PASS: 200, each with `X-Frame-Options: DENY` |
+| `/PROJECT_STATUS.md`, `/CHANGELOG.md`, `/TEST_REPORT.md`, `/README.txt`, `/V5_3_HOLIDAY_INSTALL.md`, `/_routes.json`, `/_headers`, `/functions/_middleware.js`, a `/supabase/migrations/*.sql` file, `/tests/*.sql` and `.mjs`, both `/.github/workflows/*.yml` | PASS: 404 (before the deploy, repository files like these returned 200) |
+| Bypass attempts: `/%73upabase/...`, `/tests%2F...`, `//tests/...`, `/TESTS/...`, `/Project_Status.MD` | PASS: 404 |
+| Bypass attempt `/assets/%2e%2e/tests/...` (and 4 similar forms) | 200, but the body is the dashboard page (`index.html`), the same as for any missing `/assets/` file. **No file content is exposed.** It differs from the local simulator, which returned 404 |
+| `GET /api/seasonal-store/dashboard`, `POST /api/seasonal-store/manage` without sign-in | PASS: 401 "Please sign in." (API still reached) |
+| Sign-in screen in Chromium at 1366px and 390px | Loads with email and password fields. "Backend not connected" appeared only because this test environment's network blocks `cdn.jsdelivr.net`, where the page loads the Supabase library. `index.html`, `config.js` and `backend.js` were not changed by this deploy |
+| GitHub "Command Center checks" on the merge commit (run 48124112271) | PASS |
+
+**Not tested:** signing in and using the live dashboard with real data. Please do this once on your own device.
+
 ## Run 2: 2026-12-08 (Phase 2A Command Center fixes, branch `claude/busy-rubin-vn3guy`)
 
 **Environment:** cloud Linux container, Node 22.23.5, Chromium via Playwright 1.63.0, wrangler 3.114.17 (`pages dev` simulator). Fake Supabase client only: no live data read or written, no deploys.
