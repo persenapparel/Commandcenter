@@ -54,6 +54,7 @@
 <section id="external-approval-panel" class="external-approval-panel" aria-label="External payment verification" hidden>
 <span class="eyebrow">PAYMENT AWAITING VERIFICATION</span><h3 id="external-approval-title">Confirm payment</h3>
 <div class="external-approval-total"><span>Amount due</span><strong id="external-approval-amount">$0.00</strong></div>
+<div class="external-pay-to" aria-live="polite"><span id="external-pay-to-label">Show the customer · send payment to</span><strong id="external-pay-to-handle">@persenapparel</strong><button type="button" id="copy-external-handle">Copy</button></div>
 <p>Cashier: check the actual recipient account and exact amount. Never mark paid from a customer's screenshot.</p>
 <label class="external-approval-check"><input id="external-cashier-confirmed" type="checkbox">Employee checked incoming funds in the approved recipient account</label>
 <fieldset><legend>Owner approval</legend><p>The owner must personally verify the transfer and enter their private badge and PIN.</p>
@@ -64,12 +65,17 @@
 <p id="external-approval-status" role="status" aria-live="polite">Waiting for owner approval. This order is unpaid.</p>
 <button id="external-owner-approve" type="button" class="primary">Owner: Approve received payment</button></section>
 <details class="cashier-payment-help">
-  <summary>Venmo checkout instructions</summary>
+  <summary>Venmo and Apple Cash details</summary>
   <div class="cashier-payment-options">
     <div class="cashier-payment-option">
       <span>Venmo · account details</span>
       <strong>@persenapparel</strong>
       <button type="button" id="copy-venmo">Copy Venmo</button>
+    </div>
+    <div class="cashier-payment-option">
+      <span>Apple Cash · phone number</span>
+      <strong>(631) 644-0633</strong>
+      <button type="button" id="copy-apple-cash">Copy Apple Cash</button>
     </div>
     
   </div>
