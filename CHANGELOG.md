@@ -2,7 +2,8 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
-## 2026-12-08: POS Venmo and Apple Cash details for the cashier (branch only, not deployed)
+## 2026-12-08: POS Venmo and Apple Cash details for the cashier (owner approved; deployed)
+- Deployed: merge `776c4f4` on `pos-domain-hostname-20261119`; the Cloudflare build succeeded. Rollback: redeploy `ed766a8`.
 - Branch `claude/pos-venmo-applecash` (`71642da`, based on `ed766a8`). The owner-approval panel shows Venmo `@persenapparel` or Apple Cash (631) 644-0633, the amount and a Copy button. Owner badge and PIN approval unchanged. No database change.
 - Tests: new `external-pay-to.test.cjs`; Apple Cash guards now require the approved details. Results in TEST_REPORT.md Run 7.
 
