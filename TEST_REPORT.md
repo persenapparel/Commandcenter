@@ -29,6 +29,7 @@ Only tests that were actually run are marked as passing. Anything not run is lis
 | `tests/holiday-guest-edge.test.mjs` | PASS 5/5 |
 | JS syntax of all root `*.js` and every file in `functions/` | PASS |
 | New workflow `.github/workflows/command-center-checks.yml`: each step run locally in order | PASS |
+| Same workflow on GitHub's servers (run 48123712347, commit `6fc3692`): syntax, routes, holiday Edge Function, Playwright install, browser tests | PASS (all steps) |
 
 ### B. Cloudflare simulator (wrangler `pages dev`, local only, final files)
 
@@ -46,7 +47,6 @@ Run twice: once with the exact committed files, and once with a copy whose middl
 ### C. Not tested (and why)
 - **Live admin.persenapparel.com with these changes:** not deployed. The routing must be rechecked on the real site after an approved merge (list in `PROJECT_STATUS.md` §5).
 - **Real Supabase permissions and real concurrent saves from two devices:** fake client only. The fresh balance check narrows the window but can't close it; only a database guard can.
-- **The CI workflow on GitHub's servers:** it runs when this branch is pushed. Its result is not recorded here.
 - **Every other form's double-submit behavior:** the lock is in the shared handler used by all dashboard forms. New Customer and order payment were tested directly; invoices, tasks, manual orders and activities share the same code path but were not each tested.
 
 ## Run 1: 2026-12-08 (Phase 1 audit baseline)
