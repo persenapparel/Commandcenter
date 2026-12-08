@@ -142,3 +142,9 @@
 @keyframes persen-light-twinkle{from{opacity:.78;filter:drop-shadow(0 0 3px #ffe3a6)}to{opacity:1;filter:drop-shadow(0 0 10px #ffe3a6)}}
 @media(max-width:700px){.seasonal-studio .seasonal-preview[data-theme="christmas"]{padding-top:65px}}
 @media(prefers-reduced-motion:reduce){.seasonal-studio .seasonal-preview[data-theme="christmas"]::after{animation:none}}
+
+/* Data-load notices (one source failing no longer blanks the dashboard) */
+.owner-load-issue{margin:0 0 18px}
+.owner-load-issue ul{margin:8px 0 8px 20px;padding:0}
+.owner-load-issue p{margin:6px 0 10px}
+.owner-unavailable{color:#9a5b00;cursor:help;text-decoration:underline dotted}

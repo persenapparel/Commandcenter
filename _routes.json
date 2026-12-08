@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "description": "Dashboard pages and assets listed in exclude are served directly with _headers. Every other path runs functions/_middleware.js, which returns 404 for repository-only files (SQL, tests, docs, workflows, server source) and passes /api/* and anything else through.",
+  "include": [
+    "/*"
+  ],
+  "exclude": [
+    "/",
+    "/index.html",
+    "/robots.txt",
+    "/assets/*",
+    "/admin.css",
+    "/admin.js",
+    "/agreement-client.js",
+    "/backend.js",
+    "/bulk-media.js",
+    "/config.js",
+    "/intelligence.js",
+    "/inventory-hub.css",
+    "/inventory-hub.js",
+    "/inventory-variants.css",
+    "/inventory-variants.js",
+    "/invoice-receipts.js",
+    "/marketing-ui.js",
+    "/marketing.css",
+    "/seasonal-tracker.js",
+    "/seasonal.js",
+    "/styles.css"
+  ]
+}

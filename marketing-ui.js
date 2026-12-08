@@ -99,7 +99,7 @@ window.PersenMarketing = (()=>{
   if(a==='refresh'){const r=await invoke('refresh_campaign',{id:b.dataset.id});note('Resend status: '+r.status);await load();return;}
  }catch(e){note(e.message||'An unexpected error occurred.');}}
  function bind(){if(window.__paMarketingBound)return;window.__paMarketingBound=true;document.addEventListener('click',async e=>{const b=e.target.closest('[data-mkt]');if(!b)return;e.preventDefault();await action(b)});
-  document.addEventListener('submit',async e=>{if(e.target.id!=='mkt-campaign-form')return;e.preventDefault();try{await save(e.target)}catch(err){note(err.message)}});
+  document.addEventListener('submit',async e=>{if(e.target.id!=='mkt-campaign-form')return;e.preventDefault();const form=e.target;if(form.dataset.saving==='1')return;form.dataset.saving='1';const buttons=[...form.querySelectorAll('button[type="submit"],button:not([type])')],before=buttons.map(b=>b.disabled);buttons.forEach(b=>{b.disabled=true});try{await save(form)}catch(err){note(err.message)}finally{delete form.dataset.saving;buttons.forEach((b,i)=>{b.disabled=before[i]})}});
   document.addEventListener('input',e=>{if(e.target.closest('#mkt-campaign-form'))updatePreview()});
  }
  return {view:()=>'<div id="marketing-app"></div>',mount:()=>{bind();load();},test:{themes,sample,previewDoc,formPayload}};
