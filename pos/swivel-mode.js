@@ -577,7 +577,7 @@
     returnMessage.textContent='Payment has not been authorized. This screen cannot resume the order with a badge.';
    }
    message(phase==='cashier'
-    ?'Check your cart and use 0% discount, then retry Hand to Customer.'
+    ?'Check your cart and discount, then retry Hand to Customer. Only the owner badge can give a discount.'
     :'Secure customer handoff could not start. The cashier screen remains locked.');
   }finally{
    transition=false;start.disabled=false;

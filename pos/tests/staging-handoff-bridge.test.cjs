@@ -117,10 +117,29 @@ test('failed authoritative sale never revokes guest or shows home',async()=>{
  assert.equal(calls.includes('pos_handoff_revoke'),false);
 });
 
-test('staff handoff refuses a forged discount before checkout creation and stays locked',async()=>{
+test('owner-badge handoff sends the discount to the server, which computes the total',async()=>{
+ const {bridge,rpcArgs}=fake({
+  getStaffCheckoutRequest:async()=>({registerId:ORDER,items:[{stock_id:ORDER,qty:1,unit_cents:2500}],discountBps:1000,taxMilli:0})
+ });
+ await bridge.startShift({badge:'12345678901234567890',pin:'123456'});
+ await bridge.handToCustomer();
+ const begin=rpcArgs.find(x=>x.name==='pos_staff_begin_checkout').args;
+ assert.equal(begin.p_discount_bps,1000);
+ assert.equal(begin.p_tax_milli,0);
+ assert.equal(bridge.state().checkout.phase,'guest');
+});
+test('owner-badge handoff still refuses tax',async()=>{
+ const {bridge,calls}=fake({
+  getStaffCheckoutRequest:async()=>({registerId:ORDER,items:[{qty:1}],discountBps:1000,taxMilli:800})
+ });
+ await bridge.startShift({badge:'12345678901234567890',pin:'123456'});
+ await assert.rejects(bridge.handToCustomer(),/zero discount and tax/);
+ assert.equal(calls.includes('pos_staff_begin_checkout'),false);
+});
+test('cashier handoff refuses a forged discount before checkout creation and stays locked',async()=>{
  const {bridge,calls}=fake({
   getStaffCheckoutRequest:async()=>({registerId:ORDER,items:[{qty:1}],discountBps:500,taxMilli:0})
- });
+ },'cashier');
  await bridge.startShift({badge:'12345678901234567890',pin:'123456'});
  await assert.rejects(bridge.handToCustomer(),/zero discount and tax/);
  assert.equal(calls.includes('pos_staff_begin_checkout'),false);

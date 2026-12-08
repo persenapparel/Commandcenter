@@ -313,12 +313,14 @@ function secureHandoffRequest(){
  if(employeeMode==='inventory')
   throw Error('Inventory Check cannot start a sale. Return to Employee Home and choose Sales.');
  const discountBps=C.discountBps(by('discount').value);
- if(discountBps!==0)throw Error('Secure customer handoff requires a 0% discount in this staging build.');
+ if(!Number.isInteger(discountBps)||discountBps<0||discountBps>10000)throw Error('Choose a valid discount.');
+ // The owner badge may hand over a discounted cart; the server re-checks the role and computes the total.
+ if(discountBps!==0&&activeStaffRole()!=='owner')throw Error('Discounts need the owner badge. Set the discount to None.');
  return {
   registerId:register.id,
   items:cart.map(x=>({stock_id:x.stock_id||null,name:x.name,qty:x.qty,
    unit_cents:x.unit_cents,service:EV.serviceName(x.service),taxable:x.taxable})),
-  discountBps:0,taxMilli:0,eventId:by('event-select').value||null
+  discountBps,taxMilli:0,eventId:by('event-select').value||null
  };
 }
 function lockSecureHandoffCheckout(checkoutId){
