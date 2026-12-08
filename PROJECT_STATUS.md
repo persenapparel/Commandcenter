@@ -1,0 +1,236 @@
+# Persen Apparel: Project Status
+
+Last updated: 2026-12-08 (Phase 1 audit, no code changes made)
+
+This file tracks the state of the Command Center, POS and supporting systems. The phases in the recovery plan update it as work progresses. Test evidence is in `TEST_REPORT.md` and changes are logged in `CHANGELOG.md`.
+
+> **Note:** the Command Center Cloudflare project serves this repository's root folder, so any file merged to `main` is publicly downloadable from admin.persenapparel.com, this one included (see finding P2-1). Keep secrets, passwords and customer data out of every file in this repo.
+
+---
+
+## 1. Current architecture
+
+### Deployables and where their code lives
+
+| System | Live address | Cloudflare Pages project | Source branch | Database (Supabase project) |
+|---|---|---|---|---|
+| Command Center (owner dashboard) | admin.persenapparel.com | `commandcenter` (production) | `main` | Storefront project `icxeuh…` |
+| Public storefront | persenapparel.com | separate repo `persenapparel/website` (not in this audit) | n/a | Storefront project `icxeuh…` |
+| POS cashier register | pos.persenapparel.com, behind Cloudflare Access | `persen-pos-staging` (production deployment) | `pos-domain-hostname-20261119` | POS project `naaqcs…` |
+| POS customer checkout screen (iPad) | `<hash>.commandcenter-4yg.pages.dev/pos-guest/` (pinned preview) | `commandcenter` (preview deployment) | `pos-domain-hostname-20261119` | POS project `naaqcs…` via edge function `pos-guest-checkout` |
+| Christmas online store backend | edge function `holiday-store` | n/a | `main` (`supabase/functions/holiday-store`) | POS project `naaqcs…` (schema `holiday_shop`) |
+| Store Tracker (Command Center tab) | admin.persenapparel.com/api/seasonal-store | `commandcenter` Pages Function | `main` | proxies to `holiday-store` on `naaqcs…` |
+
+Evidence:
+- **Production branch:** the `[CF-Pages-Skip]` commit convention and the build guard in `pos/build-pages.mjs` require production builds to come from `pos-domain-hostname-20261119`.
+- **Branch-to-project mapping:** GitHub check runs for commit `d02adc7` show deployments to all three Cloudflare projects.
+- **Live Command Center matches `main`:** `admin.js`, `config.js`, `invoice-receipts.js` and `seasonal-tracker.js` served by admin.persenapparel.com are byte-identical to `main`.
+
+### Two Supabase projects
+- **Storefront project `icxeuh…`:** customer accounts, quotes, orders, invoices, payments, customer records (CRM), site content, marketing, inventory hub tables.
+- **POS project `naaqcs…`:** the POS register, staff badges and shifts, POS sales, cash drawer, Epson print queue, and the Christmas holiday shop.
+- **Separate logins:** each project has its own Auth users and its own `admin_users` allowlist. Owner and staff logins in one project do not exist in the other.
+
+### Branch state
+- 344 branches on GitHub.
+- `main` and the POS line last shared a commit on 2026-11-02 (`bb51a4a`). Since then `main` has 48 commits of its own and `pos-domain-hostname-20261119` has 986.
+- The POS branch also carries an **older copy** of the Command Center files: `admin.js` differs from `main` by 126 lines, and `invoice-receipts.js`, `seasonal-tracker.js` and the holiday store are missing.
+
+### Entry points (on `main`)
+- **Owner portal:** `index.html` loads `config.js` → `backend.js` (shared Supabase client, `window.PA`) → `intelligence.js`, `seasonal.js`, `agreement-client.js`, `marketing-ui.js`, `admin.js` (main app), `invoice-receipts.js`, `bulk-media.js`, `inventory-hub.js`, `seasonal-tracker.js`.
+- **Pages Function:** `functions/api/seasonal-store/[action].js`
+- **Edge Function:** `supabase/functions/holiday-store/index.ts`
+- **Migrations:** `supabase/migrations/` (2 files, holiday shop only); `inventory/*.sql` (inventory hub)
+- **Tests:** `tests/holiday-checkout-fixture.sql`, `tests/holiday-guest-edge.test.mjs`. CI: `.github/workflows/holiday-checkout-regression.yml`, which runs on pull requests only.
+
+### Entry points (POS, on `pos-domain-hostname-20261119`)
+- **Build:** `node pos/build-pages.mjs` → `pos-dist`. The build refuses to run unless the Cloudflare project is `persen-pos-staging`, the database is the `naaqcs…` project, the key is a publishable key, a guest checkout URL is set, and a production build comes from the production branch.
+- **Pages:** `register.html` (cashier), `index.html` (device dashboard), `display.html`, `admin.html` (laptop back office), `inventory.html`, `staff-test.html`
+- **Customer checkout:** `pos-guest/`, built by `pos/build-guest-pages.mjs`
+- **Edge Functions:** `pos-guest-checkout`, `pos-receipt-email`, `pos-showroom-estimate`, `pos-estimate-destination`
+- **Windows print agent:** `pos/epson-station/`
+- **About 280 POS files** and 24 handoff or audit documents.
+
+### Environment variables (names only, values never recorded here)
+- **POS Cloudflare build:** `POS_DEPLOYMENT_ENV`, `POS_SUPABASE_URL`, `POS_SUPABASE_PUBLISHABLE_KEY`, `POS_GUEST_ENTRY_URL`, plus Cloudflare's own `CF_PAGES`, `CF_PAGES_BRANCH`, `CF_PAGES_PROJECT_NAME` and `CF_PAGES_COMMIT_SHA`.
+- **Edge function `holiday-store`:** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_TRANSACTIONAL_API_KEY`, `RESEND_RECEIPTS_FROM`, `HOLIDAY_GUEST_CHECKOUT_APPROVED`, `HOLIDAY_GUEST_ID_SECRET`, `HOLIDAY_GUEST_MAX_UNITS`, `HOLIDAY_GUEST_TURNSTILE_SECRET`, `HOLIDAY_GUEST_TURNSTILE_SITE_KEY`
+- **Edge function `pos-guest-checkout`:** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `POS_PRODUCTION_GUEST_ORIGIN`
+- **Edge function `pos-showroom-estimate`:** `POS_ESTIMATE_ALLOWED_ORIGIN`, `POS_ESTIMATES_ENABLED`, `COMMAND_CENTER_LIVE_ESTIMATE_APPROVED`, `COMMAND_CENTER_ESTIMATE_PROJECT_URL`, `COMMAND_CENTER_ESTIMATE_SERVICE_ROLE_KEY`, `POS_DRAFT_INVOICES_ENABLED`
+
+---
+
+## 2. What works, partially works, or is broken
+
+| Area | State | Evidence |
+|---|---|---|
+| Command Center: all 19 sections render | **Works** (with healthy data) | Headless browser test: desktop and phone, empty and sample data, no JS errors |
+| Command Center: data loading | **Broken when any one source fails** | P1-2 |
+| Command Center: save forms | **Partially works.** Saves, but a double tap creates duplicates | P1-3 |
+| Customer manager (CRM) | **Partial.** Add/edit customers, notes, tags, an activity timeline and account search exist. No duplicate detection, no categories/filters, no follow-up reminders tied to a customer | code review |
+| Quotes → estimates → invoices | **Partial.** Estimate-to-invoice conversion is guarded in the UI only | code review |
+| Invoice payments / receipts | **Works with caveats.** Balance check runs in the browser against possibly stale data | code review |
+| Guest quote requests | **Not enabled.** Table missing in production, so a permanent warning shows on Quotes | live probe (PGRST205) |
+| Christmas online store | **Works in tests.** SQL fixture and edge-function tests pass | TEST_REPORT.md |
+| Database permissions (public key) | **Works.** Every private table refuses the public key | live probe: 42501 on all private tables |
+| POS offline test suite | **Passes.** 23/23 steps, 292/292 node tests, 22 SQL files | TEST_REPORT.md |
+| POS production login | **Reported failing by owner. Root cause not yet confirmed** | P1-1 |
+| POS hardware (Epson TM-T20IV, cash drawer, scanner, iPad) | **Not verifiable from here** | needs on-site testing |
+| POS refunds / returns / exchanges | **Wired to RPCs (Dec 6). Not tested end-to-end** | commit `0d93a4a`; no live test performed |
+
+---
+
+## 3. Findings (prioritized)
+
+Severity: **P0** critical security/data integrity · **P1** core business function broken or at serious risk · **P2** important functionality/usability/hardening · **P3** minor/polish.
+
+**No P0 issue was found** in what could be inspected: no secret keys in code, private tables locked against the public key, and no unescaped customer text in the owner dashboard. The biggest unknown is the database permission rules for the core Command Center tables. They are not in the repo (P1-5), so they could not be reviewed.
+
+### P1-1: POS production login failure (root cause NOT confirmed)
+- **Problem:** the owner reports production POS authentication failing. I could not observe it directly. pos.persenapparel.com and persen-pos-staging.pages.dev both sit behind Cloudflare Access, the POS project's key isn't in the repo, and I have no Cloudflare or Supabase dashboard access.
+- **What is ruled out (evidence):**
+  - **Builds succeed:** Cloudflare reports successful deploys of all three projects for the production commit `d02adc7` (2026-12-06).
+  - **Cashier and customer checkout agree:** they use the same origins, database and CSP `frame-ancestors` in code (`pos/build-pages.mjs`, `pos/swivel-mode.js`, `pos-guest/guest.js`, `pos-guest/_headers`).
+  - **POS database is up:** the POS Supabase project answers.
+  - **Offline tests pass:** all auth-related tests pass, including staff badges, shifts, the handoff bridge and register-scoped resume.
+- **Code-level contributors found. Each could produce "can't log in" on its own:**
+  1. **A network error looks like a logout.** `backend.js` `me()` returns `null` on *any* `getUser()` error, so a Wi-Fi drop or timeout shows the sign-in screen instead of a connection error.
+  2. **Misleading prompt.** `pos/register.js` says "Sign in with your Command Center account", but the POS authenticates against the *POS* Supabase project, which has separate users and passwords. A password changed or reset in the Command Center (the storefront shipped account recovery on 2026-12-05) does not change the POS password.
+  3. **Two login layers.** Cloudflare Access (an email code or identity login) comes before the app's own login. An expired Access session, or an email not on the Access policy, blocks before the app loads.
+  4. **Badge/PIN lockout.** After 5 wrong attempts the account is locked for 15 minutes (`pos_staff_auth_attempts`, `pos/sql/owner-badge-register-enrollment.sql`).
+  5. **30-second idle lock.** The register relocks after 30 seconds without activity (`pos/swivel-mode.js` `armIdleDeadline`), which can look like being logged out.
+  6. **Strict origin check.** A production build only allows the customer handoff from `https://pos.persenapparel.com`. Opening the same build at persen-pos-staging.pages.dev fails the handoff, and the login session is stored per address.
+- **Needed from the owner to confirm the root cause:** the exact URL used, which screen fails (Access email page, owner email/password, or badge/PIN), the exact error text or a screenshot, the device and browser, and when it last worked.
+- **Affected files:** `backend.js`, `pos/register.js`, `pos/register.html`, `pos/swivel-mode.js`, Cloudflare Access policy, POS Supabase Auth users.
+- **Recommended fix:** confirm the failing step first. Code fixes that are safe regardless of cause:
+  - make `me()` tell "signed out" apart from "network error";
+  - correct the sign-in wording to "Sign in with your POS owner account";
+  - show the exact Supabase auth error instead of a generic notice.
+- **Risk of fixing:** low for the wording and error handling. Any POS change requires a production POS deploy, which needs your approval.
+- **Testing required:** owner login, employee badge/PIN, refresh persistence, logout, expired session, wrong password, wrong badge ×5 (lockout), offline/online. All on pos.persenapparel.com, on the real iPad.
+
+### P1-2: One failing data source blanks the whole Command Center
+- **Problem:** `refresh()` loads 15 tables in one `Promise.all` and throws on the first failure. One permission error, missing table or timeout leaves *every* section empty. Overview shows "0 customer records · 0 open follow-ups", Orders shows "No orders yet", and the error notice disappears after a few seconds.
+- **Evidence:** reproduced in a headless browser by failing only `customer_account_directory`, the table added on Dec 7. The notice read "Could not load live records: permission denied for table customer_account_directory", and all counts showed 0.
+- **Affected files:** `admin.js` (`refresh()`, `overview()`, `msg()`)
+- **Recommended fix:**
+  - load with `Promise.allSettled`;
+  - keep every source that loaded;
+  - show a persistent banner per failed source;
+  - show "unavailable" instead of 0 for counts that depend on a failed source.
+- **Risk of fixing:** low. It changes loading and messages only, with no database change.
+- **Testing required:** browser test with each table failing in turn; normal load unchanged.
+
+### P1-3: No double-submit protection on Command Center saves
+- **Problem:** the shared form handler has no "saving…" lock, so tapping Save twice creates two records.
+- **Evidence:** two rapid submits of the New Customer form produced **two inserts** into `customer_contacts` (headless browser test). Invoices (`new-invoice`), invoice payments (`new-payment`), manual orders, tasks and activities use the same handler. Invoice payments have no confirmation dialog and check the balance against data loaded earlier, so two quick submits could double-record a payment. That case uses the same code path but was not separately demonstrated.
+- **Affected files:** `admin.js` (shared `submit` handler)
+- **Recommended fix:**
+  - disable the submit button and ignore re-entry while a save is in flight;
+  - re-check the outstanding balance immediately before inserting a payment;
+  - later, add database uniqueness (see P1-5).
+- **Risk of fixing:** low.
+- **Testing required:** a double-submit test for every form type; normal saves still work; the button re-enables after errors.
+
+### P1-4: Code is split across two diverged lines; fixes don't reach production
+- **Problem:** the Command Center ships from `main` and the POS from `pos-domain-hostname-20261119`, and the two last shared code on Nov 2.
+  - Two Dec 5–6 fixes are not on the POS production branch: `850fe51` "Scope production POS document authorization to Command Center" and `7c16d45` "Automatically acknowledge confirmed estimates".
+  - The POS branch carries a stale Command Center copy, which Cloudflare publishes as a public branch preview connected to the production database.
+  - There are 344 branches.
+- **Affected:** repository structure, Cloudflare `commandcenter` preview settings.
+- **Recommended fix:** do **not** mass-merge. Agree a written source-of-truth rule:
+  - `main` holds the Command Center;
+  - the POS production branch holds the POS;
+  - POS-only changes go to the POS branch, Command Center changes go to `main`, and shared files (`backend.js`, `config.js`) are synced deliberately.
+
+  Then decide case by case whether `850fe51` and `7c16d45` belong in production. In the Cloudflare dashboard, limit `commandcenter` preview builds to the branches that need them. Archive stale branches only with your approval.
+- **Risk of fixing:** medium. Branch policy changes affect deploys, so they're done in the dashboard by you, with my checklist.
+- **Testing required:** confirm each Cloudflare project builds the intended branch after the change.
+
+### P1-5: Core database structure and permission rules are not in version control
+- **Problem:** `customer_contacts`, `business_invoices`, `invoice_payments`, `customer_activities`, `business_tasks`, `quote_requests`, `customer_orders`, `customer_account_directory` and their security policies are not defined anywhere in the repo, on either branch. Migrations for the two Supabase projects are mixed together (holiday-shop migrations on `main` target the POS project). Without a baseline, database changes can't be reviewed, tested in staging, or rolled back safely.
+- **Evidence:** a search of `main` and the POS branch finds no `create table` for these. The live probe shows the tables exist.
+- **Recommended fix:**
+  1. You run a **schema-only** dump of each project. This copies structure, never customer data: `supabase db dump --schema-only` or `pg_dump --schema-only`.
+  2. Commit the dumps as a baseline, one folder per project.
+  3. Review security policies and constraints, such as uniqueness of `invoice_number` and of `source_estimate_id` on invoices.
+- **Risk of fixing:** none for the dump, which is read-only. Any follow-up database change goes through the approval process.
+- **Testing required:** restore the baseline into a disposable PostgreSQL and confirm it applies cleanly.
+
+### P2-1: Repo internals are publicly downloadable from admin.persenapparel.com
+- **Problem:** the `commandcenter` project serves the repo root, so SQL migrations, test fixtures, CI workflows, docs and edge-function source are public. Verified 200 responses for `/supabase/migrations/*.sql`, `/tests/*.sql`, `/inventory/*.sql`, `/.github/workflows/*.yml` and `/*.md`. No secrets are in them, but they reveal database internals and business rules.
+- **Recommended fix:** add a Pages Functions middleware that returns 404 for `/supabase/`, `/tests/`, `/inventory/*.sql`, `/.github/`, `*.md` and `*.sql`. Alternatively, build into a dedicated output folder.
+- **Risk:** low. Must confirm every app file still loads.
+
+### P2-2: POS "staging" and "production" are very likely the same deployment
+- **Problem:** the Cloudflare deployment for `d02adc7` on `persen-pos-staging` has no branch-preview alias, which indicates a production deployment. If so, persen-pos-staging.pages.dev is the default address of the production build, not a separate staging environment. Both currently redirect to the same Cloudflare Access app.
+- **Recommended fix:** confirm in the Cloudflare dashboard (Settings → Builds → Production branch). Then create true staging: preview environment variables with `POS_DEPLOYMENT_ENV=staging`, or a separate project.
+- **Risk:** medium, because it is deploy configuration. Owner action with my checklist.
+
+### P2-3: No duplicate-customer detection
+- **Problem:** creating a customer doesn't check for an existing email or phone.
+- **Recommended fix:** warn and offer "open existing record" before insert. Later, add a database-level guard.
+- **Risk:** low.
+
+### P2-4: Invoice numbers are generated in the browser
+- **Problem:** `invoiceNumber()` returns `PA-<year>-<last 9 digits of the clock>`. That isn't sequential, and uniqueness isn't guaranteed by anything visible in the repo.
+- **Recommended fix:** after the P1-5 baseline, move numbering to a database sequence or function with a unique constraint.
+- **Risk:** medium. This is a database change and needs the approval process.
+
+### P2-5: Owner and staff identities are split across two Supabase projects
+- **Problem:** separate passwords and allowlists make sign-in confusing and access changes error-prone, for example removing an employee in one place only.
+- **Recommended fix:** document clearly now. Unifying is a long-term architectural decision, not a quick fix.
+
+### P2-6: CI gaps
+- **Problem:**
+  - `main` has no general checks (syntax or browser tests), and its only workflow runs on pull requests.
+  - POS workflows run on pull requests, not on pushes to the production branch.
+  - Two "disposable" suites need Docker with a `postgres:17` image.
+- **Recommended fix:** add a small `main` workflow covering JS syntax, the browser smoke test and the holiday tests.
+
+### P3 items
+- **P3-1:** `holiday-store` uses the service-role key as the guest-ID signing secret when `HOLIDAY_GUEST_ID_SECRET` is unset. Set a dedicated secret.
+- **P3-2:** `pos/sql/holiday_shipping_at_100_20261205_REVIEW_ONLY.sql` would make exactly $100 ship free. The live database and storefront both use "over $100" ($100.01+). Leave it unapplied unless both are changed together.
+- **P3-3:** Quotes shows a permanent "Guest quote service not configured" warning because `guest_quote_requests` is missing. Either enable the feature or hide the warning.
+- **P3-4:** the production register still shows "Register (Development)" in its title and includes a "Not approved for live selling" line. Verify on device and relabel.
+- **P3-5:** error notices disappear after about 4.5 seconds. Important failures should stay visible until dismissed.
+- **P3-6:** documentation sprawl (24 POS handoff docs) and 344 branches. Consolidate after P1-4.
+
+---
+
+## 4. Proposed repair order (awaiting approval)
+
+**Phase 2A: safe Command Center fixes.** Code only, no database or deploy. On branch `claude/busy-rubin-vn3guy`:
+1. P1-2: resilient data loading with per-section errors.
+2. P1-3: double-submit lock on all forms, and a fresh balance check before payments.
+3. P2-1: block non-web files from being served.
+4. P2-3: duplicate-customer warning.
+5. Add the browser smoke test and a `main` CI workflow (P2-6).
+
+**Phase 2B: POS login (P1-1).** Starts when you send the failure details. Code fixes are prepared and tested on a branch; a production POS deploy only with your explicit approval.
+
+**Phase 2C: foundations, needing your access.**
+- P1-5 schema-only dumps.
+- P1-4 branch and source-of-truth rule, Cloudflare preview settings.
+- P2-2 true POS staging.
+
+**Later phases:** CRM build-out (categories, filters, follow-up reminders, communication history), invoice numbering (P2-4), design modernization, and integrations (Gmail and Calendar need server-side OAuth; they aren't available to the deployed app automatically).
+
+## 5. Deployment status
+- Nothing has been deployed or changed in any database during this audit.
+- Commits for this audit use `[CF-Pages-Skip]` so Cloudflare does not publish preview builds of these documents.
+
+## 6. Security concerns (summary)
+- Core database permission rules can't be reviewed: P1-5.
+- Repo internals are public: P2-1.
+- Stale Command Center previews are connected to the production database: P1-4.
+- No true POS staging: P2-2.
+- Service-role key is reused as an HMAC fallback: P3-1.
+- **Positive findings:**
+  - Private tables refuse the public key.
+  - Only publishable keys are in frontend code.
+  - The POS build refuses wrong databases and secret keys.
+  - The POS sits behind Cloudflare Access.
+  - Database functions use `SECURITY DEFINER` with an empty `search_path`, and grants are revoked from public roles.
+
+## 7. Database changes
+None made. See P1-5 and P2-4 for proposed future changes. Each will follow: reason → affected tables and records → relationships → rollback plan → staging test → your approval.
