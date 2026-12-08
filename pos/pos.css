@@ -847,6 +847,10 @@ body.fast-mode .quick-product.event-featured{border-color:#82b5ee;box-shadow:ins
 .external-approval-panel h3{font-size:26px;margin:9px 0 13px}
 .external-approval-total{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:15px;background:white;border:1px solid #cadcf2;border-radius:12px}
 .external-approval-total strong{font-size:30px}
+.external-pay-to{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:12px 0;padding:16px 18px;background:#0b2144;color:#fff;border-radius:14px}
+.external-pay-to span{flex-basis:100%;font-size:14px;opacity:.85}
+.external-pay-to strong{font-size:clamp(28px,6vw,40px);letter-spacing:.01em;overflow-wrap:anywhere}
+.external-pay-to button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:#fff;color:#0b2144;font-weight:700}
 .external-approval-panel p{color:#455e7e;line-height:1.5}
 .external-approval-panel fieldset{border:1px solid #cfdfef;border-radius:12px;padding:15px;margin:15px 0}
 .external-approval-panel legend{font-weight:900}

@@ -26,7 +26,8 @@ const cashierJs=fs.readFileSync('pos/register.js','utf8');
 assert.ok(html.includes('id="wizard-help"')&&js.includes("pos_set_customer_progress"),'Customer help button must report progress');
 assert.ok(cashier.includes('id="customer-help-alert"')&&cashierJs.includes("customer_step"),'Cashier must show step and help');
 assert.ok(cashier.includes('id="cashier-progress-bar"'),'Cashier progress indicator missing');
-assert.ok(cashier.includes('@persenapparel')&&!cashier.includes('copy-apple-cash'),'Cashier payment references missing');
+// Owner approved Apple Cash at (631) 644-0633 on Dec 8, knowing Apple Cash is intended for personal payments.
+assert.ok(cashier.includes('@persenapparel')&&cashier.includes('id="copy-apple-cash"')&&cashier.includes('(631) 644-0633'),'Cashier payment references missing');
 assert.ok(js.includes('identifier:')&&js.includes('@persenapparel')&&!js.includes('apple_cash_info'),'Customer payment references missing');
 assert.ok(sql.includes('public.pos_set_customer_progress(')&&sql.includes('help_requested boolean not null default false'),'SQL draft must support assistance');
 assert.ok(!/jsonb_build_object\([^)]*phone/i.test(sql.slice(sql.indexOf('public.pos_set_customer_progress'),sql.indexOf('public.pos_submit_customer'))),'Step updates should not include customer contact details');
