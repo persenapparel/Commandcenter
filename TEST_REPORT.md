@@ -2,6 +2,13 @@
 
 Only tests that were actually run are marked as passing. Anything not run is listed with the reason.
 
+## Run 7: 2026-12-08 (POS Venmo and Apple Cash details; branch `claude/pos-venmo-applecash`, not deployed)
+- Full local POS suite (`run-pos-tests.sh`): **23/23 steps PASS**, including unit tests, wizard DOM check, CI dry-run build, button audit and the browser full-flow test.
+- New `pos/tests/external-pay-to.test.cjs` (4 tests, PASS): Venmo shows `@persenapparel` and the amount; Apple Cash shows (631) 644-0633; Cash or a checkout still with the customer hides the panel; approval still calls `pos_owner_confirm_external_payment` with badge and PIN.
+- `applecash-safety.test.cjs` and `wizard-dom-check.cjs` used to forbid the Apple Cash number. Changed on the owner's decision to require the exact approved details instead.
+- Screenshot of the panel checked by eye (Venmo case).
+- NOT RUN: a real sale against the live database, and the device check on the iPad.
+
 ## Run 6: 2026-12-08 (POS wording and discount fixes; local POS branch, not deployed)
 
 **Source:** local branch `claude/pos-wording-discounts` (`6e8f693` wording, `8cacbf3` discounts), from live POS commit `d02adc7`. Fake database and disposable local PostgreSQL 16 only. Nothing reached a real service.

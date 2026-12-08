@@ -2,6 +2,10 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-08: POS Venmo and Apple Cash details for the cashier (branch only, not deployed)
+- Branch `claude/pos-venmo-applecash` (`71642da`, based on `ed766a8`). The owner-approval panel shows Venmo `@persenapparel` or Apple Cash (631) 644-0633, the amount and a Copy button. Owner badge and PIN approval unchanged. No database change.
+- Tests: new `external-pay-to.test.cjs`; Apple Cash guards now require the approved details. Results in TEST_REPORT.md Run 7.
+
 ## 2026-12-08: POS wording and discount fixes (owner approved; deployed)
 - Deployed to pos.persenapparel.com: merge `ed766a8` on `pos-domain-hostname-20261119`, built from `claude/pos-wording-discounts` (based on `d02adc7`). The Cloudflare build succeeded. Rollback: redeploy `d02adc7`.
 - **Wording:** "Development", "Staging" and "Test" labels removed from the production POS screens and messages. The four release warnings stay in staging builds only. Owner sign-in now says "POS owner account". A refused badge sign-in mentions the 15-minute pause after 5 wrong tries.
