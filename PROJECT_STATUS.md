@@ -1,10 +1,10 @@
 # Persen Apparel: Project Status
 
-Last updated: 2026-12-08 (Phase 1 audit, no code changes made)
+Last updated: 2026-12-08 (Phase 2A: Command Center fixes on branch `claude/busy-rubin-vn3guy`. **Not merged and not deployed.**)
 
 This file tracks the state of the Command Center, POS and supporting systems. The phases in the recovery plan update it as work progresses. Test evidence is in `TEST_REPORT.md` and changes are logged in `CHANGELOG.md`.
 
-> **Note:** the Command Center Cloudflare project serves this repository's root folder, so any file merged to `main` is publicly downloadable from admin.persenapparel.com, this one included (see finding P2-1). Keep secrets, passwords and customer data out of every file in this repo.
+> **Note:** the Command Center Cloudflare project serves this repository's root folder. Until the P2-1 fix is deployed, any file merged to `main` is publicly downloadable from admin.persenapparel.com, this one included. Even after it, keep secrets, passwords and customer data out of every file in this repo.
 
 ---
 
@@ -64,11 +64,11 @@ Evidence:
 | Area | State | Evidence |
 |---|---|---|
 | Command Center: all 19 sections render | **Works** (with healthy data) | Headless browser test: desktop and phone, empty and sample data, no JS errors |
-| Command Center: data loading | **Broken when any one source fails** | P1-2 |
-| Command Center: save forms | **Partially works.** Saves, but a double tap creates duplicates | P1-3 |
-| Customer manager (CRM) | **Partial.** Add/edit customers, notes, tags, an activity timeline and account search exist. No duplicate detection, no categories/filters, no follow-up reminders tied to a customer | code review |
+| Command Center: data loading | **Broken in production when any one source fails.** Fixed on branch, not deployed | P1-2 |
+| Command Center: save forms | **Partially works in production.** A double tap creates duplicates. Fixed on branch, not deployed | P1-3 |
+| Customer manager (CRM) | **Partial.** Add/edit customers, notes, tags, an activity timeline and account search exist. No duplicate detection in production (warning added on branch, not deployed). No categories/filters, no follow-up reminders tied to a customer | code review |
 | Quotes → estimates → invoices | **Partial.** Estimate-to-invoice conversion is guarded in the UI only | code review |
-| Invoice payments / receipts | **Works with caveats.** Balance check runs in the browser against possibly stale data | code review |
+| Invoice payments / receipts | **Works with caveats.** In production the balance check uses data loaded earlier. On the branch it re-reads the balance just before saving (not deployed) | code review, browser tests |
 | Guest quote requests | **Not enabled.** Table missing in production, so a permanent warning shows on Quotes | live probe (PGRST205) |
 | Christmas online store | **Works in tests.** SQL fixture and edge-function tests pass | TEST_REPORT.md |
 | Database permissions (public key) | **Works.** Every private table refuses the public key | live probe: 42501 on all private tables |
@@ -119,6 +119,11 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
   - show "unavailable" instead of 0 for counts that depend on a failed source.
 - **Risk of fixing:** low. It changes loading and messages only, with no database change.
 - **Testing required:** browser test with each table failing in turn; normal load unchanged.
+- **Status: fixed on branch `claude/busy-rubin-vn3guy`, not deployed.**
+  - Every source loads independently. A failed source keeps its last good data.
+  - A banner stays on screen in each affected section, naming the failed source with a Try again button.
+  - Overview counts that depend on a failed source show "—" instead of 0.
+  - Tested in `tests/command-center-browser.test.mjs`. These tests fail on `main` and pass on the branch.
 
 ### P1-3: No double-submit protection on Command Center saves
 - **Problem:** the shared form handler has no "saving…" lock, so tapping Save twice creates two records.
@@ -130,6 +135,11 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
   - later, add database uniqueness (see P1-5).
 - **Risk of fixing:** low.
 - **Testing required:** a double-submit test for every form type; normal saves still work; the button re-enables after errors.
+- **Status: fixed on branch, not deployed.**
+  - Every dashboard form, and the Marketing campaign form, ignores a second submit while a save is running. Buttons are disabled during the save and re-enabled afterwards, including after an error.
+  - Invoice and order payments re-read the invoice or order and its payments just before saving. A payment larger than the current balance is refused.
+  - Tested: double-submitting New Customer and an order payment now saves once. A payment recorded elsewhere after the page loaded is caught, for both invoices and orders.
+  - **Remaining risk:** two devices saving at the same instant can still both pass the check, because only the database can fully prevent that. A database guard needs the P1-5 baseline and your approval.
 
 ### P1-4: Code is split across two diverged lines; fixes don't reach production
 - **Problem:** the Command Center ships from `main` and the POS from `pos-domain-hostname-20261119`, and the two last shared code on Nov 2.
@@ -160,6 +170,15 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
 - **Problem:** the `commandcenter` project serves the repo root, so SQL migrations, test fixtures, CI workflows, docs and edge-function source are public. Verified 200 responses for `/supabase/migrations/*.sql`, `/tests/*.sql`, `/inventory/*.sql`, `/.github/workflows/*.yml` and `/*.md`. No secrets are in them, but they reveal database internals and business rules.
 - **Recommended fix:** add a Pages Functions middleware that returns 404 for `/supabase/`, `/tests/`, `/inventory/*.sql`, `/.github/`, `*.md` and `*.sql`. Alternatively, build into a dedicated output folder.
 - **Risk:** low. Must confirm every app file still loads.
+- **Status: fixed on branch, not deployed.**
+  - `_routes.json` sends every path except the dashboard's own files through `functions/_middleware.js`.
+  - The middleware returns 404 for repository folders (`/supabase`, `/tests`, `/inventory`, `/.github`, `/functions`, `/scripts`, `/.git`) and for root `.md/.txt/.sql/.json/.yml/...` files except `robots.txt`.
+  - It decodes and normalizes paths first, so encoded, doubled-slash or `..` forms are caught.
+  - The dashboard files bypass the Function and keep the `_headers` security headers. `/api/*` still works.
+- **Verified in the local Cloudflare simulator (wrangler `pages dev`) and in `tests/command-center-routes.test.mjs`.** Live Cloudflare behavior can only be confirmed after an approved deploy.
+- **Notes:**
+  - A new dashboard `.js`/`.css` file must be added to `exclude` in `_routes.json`; the test fails if it isn't.
+  - Requests to unknown paths now count as Pages Functions requests (100,000 a day on the free plan). That is well above this site's traffic.
 
 ### P2-2: POS "staging" and "production" are very likely the same deployment
 - **Problem:** the Cloudflare deployment for `d02adc7` on `persen-pos-staging` has no branch-preview alias, which indicates a production deployment. If so, persen-pos-staging.pages.dev is the default address of the production build, not a separate staging environment. Both currently redirect to the same Cloudflare Access app.
@@ -170,6 +189,11 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
 - **Problem:** creating a customer doesn't check for an existing email or phone.
 - **Recommended fix:** warn and offer "open existing record" before insert. Later, add a database-level guard.
 - **Risk:** low.
+- **Status: fixed on branch, not deployed.**
+  - Before creating a customer, the dashboard looks for an existing record with the same email (ignoring capitals) or the same phone number (last 10 digits, ignoring formatting).
+  - It checks loaded records, then the database by email. If it finds one, it asks before creating another; Cancel creates nothing.
+  - If the database lookup fails, the save is not blocked.
+  - A database-level guard is a later, approval-gated step.
 
 ### P2-4: Invoice numbers are generated in the browser
 - **Problem:** `invoiceNumber()` returns `PA-<year>-<last 9 digits of the clock>`. That isn't sequential, and uniqueness isn't guaranteed by anything visible in the repo.
@@ -186,20 +210,24 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
   - POS workflows run on pull requests, not on pushes to the production branch.
   - Two "disposable" suites need Docker with a `postgres:17` image.
 - **Recommended fix:** add a small `main` workflow covering JS syntax, the browser smoke test and the holiday tests.
+- **Status: added on branch.**
+  - `.github/workflows/command-center-checks.yml` runs on pushes to `main` and `claude/**`, on pull requests and on demand.
+  - Steps: JS syntax, the routes test, the holiday Edge Function test and the dashboard browser tests (fake database, no live services).
+  - It starts protecting `main` once merged. The POS workflow gaps are unchanged.
 
 ### P3 items
 - **P3-1:** `holiday-store` uses the service-role key as the guest-ID signing secret when `HOLIDAY_GUEST_ID_SECRET` is unset. Set a dedicated secret.
 - **P3-2:** `pos/sql/holiday_shipping_at_100_20261205_REVIEW_ONLY.sql` would make exactly $100 ship free. The live database and storefront both use "over $100" ($100.01+). Leave it unapplied unless both are changed together.
 - **P3-3:** Quotes shows a permanent "Guest quote service not configured" warning because `guest_quote_requests` is missing. Either enable the feature or hide the warning.
 - **P3-4:** the production register still shows "Register (Development)" in its title and includes a "Not approved for live selling" line. Verify on device and relabel.
-- **P3-5:** error notices disappear after about 4.5 seconds. Important failures should stay visible until dismissed.
+- **P3-5:** error notices disappear after about 4.5 seconds. Important failures should stay visible until dismissed. Data-loading failures now get a banner that stays on screen (on branch, P1-2). Save errors still use the short notice.
 - **P3-6:** documentation sprawl (24 POS handoff docs) and 344 branches. Consolidate after P1-4.
 
 ---
 
-## 4. Proposed repair order (awaiting approval)
+## 4. Repair order
 
-**Phase 2A: safe Command Center fixes.** Code only, no database or deploy. On branch `claude/busy-rubin-vn3guy`:
+**Phase 2A: safe Command Center fixes. Done on branch `claude/busy-rubin-vn3guy`; awaiting your review. Not merged, not deployed.** Code only, no database or deploy:
 1. P1-2: resilient data loading with per-section errors.
 2. P1-3: double-submit lock on all forms, and a fresh balance check before payments.
 3. P2-1: block non-web files from being served.
@@ -216,12 +244,18 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
 **Later phases:** CRM build-out (categories, filters, follow-up reminders, communication history), invoice numbering (P2-4), design modernization, and integrations (Gmail and Calendar need server-side OAuth; they aren't available to the deployed app automatically).
 
 ## 5. Deployment status
-- Nothing has been deployed or changed in any database during this audit.
-- Commits for this audit use `[CF-Pages-Skip]` so Cloudflare does not publish preview builds of these documents.
+- Nothing has been deployed, and no database has been changed.
+- Phase 2A is on branch `claude/busy-rubin-vn3guy` only. Its commits use `[CF-Pages-Skip]`, so Cloudflare builds no preview of it.
+- **Merging to `main` is the same as deploying to production:** Cloudflare publishes `main` to admin.persenapparel.com automatically. That needs your explicit approval.
+- After an approved merge, check on the live site:
+  - the dashboard loads and you can sign in;
+  - `/PROJECT_STATUS.md` and `/supabase/migrations/` return 404;
+  - `/robots.txt` still loads.
+- Rollback: Cloudflare dashboard → `commandcenter` → Deployments → roll back to the previous deployment, or revert the merge commit.
 
 ## 6. Security concerns (summary)
 - Core database permission rules can't be reviewed: P1-5.
-- Repo internals are public: P2-1.
+- Repo internals are public: P2-1 (fixed on branch, not deployed).
 - Stale Command Center previews are connected to the production database: P1-4.
 - No true POS staging: P2-2.
 - Service-role key is reused as an HMAC fallback: P3-1.

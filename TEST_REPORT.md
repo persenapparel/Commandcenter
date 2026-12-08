@@ -2,6 +2,53 @@
 
 Only tests that were actually run are marked as passing. Anything not run is listed with the reason.
 
+## Run 2: 2026-12-08 (Phase 2A Command Center fixes, branch `claude/busy-rubin-vn3guy`)
+
+**Environment:** cloud Linux container, Node 22.23.5, Chromium via Playwright 1.63.0, wrangler 3.114.17 (`pages dev` simulator). Fake Supabase client only: no live data read or written, no deploys.
+
+### A. Automated tests added in this phase
+
+| Test | Fixed branch | Unfixed `main` (`af733cc`) |
+|---|---|---|
+| All 19 sections render, no JS errors, no sideways scrolling, at 1366px | PASS | PASS |
+| Same at 390px (phone) | PASS | PASS |
+| Only customer accounts fail: banner with Try again; customers and orders still load | PASS | FAIL (P1-2 confirmed) |
+| Customers fail: Overview shows "—", not "0 customer records"; Try again clears the banner once the source works | PASS | FAIL |
+| New Customer submitted twice quickly: one insert | PASS | FAIL (2 inserts, P1-3) |
+| Duplicate email (different capitals): asks first; Cancel saves nothing, OK saves one | PASS | FAIL (no warning, P2-3) |
+| Duplicate phone (different formatting): asks first; Cancel saves nothing | PASS | FAIL |
+| Order payment after another device recorded $450 of $480: refused, shows $30.00 balance, nothing saved | PASS | FAIL (overpayment saved) |
+| Order payment submitted twice quickly: one insert | PASS | FAIL |
+| Invoice payment after the balance dropped to $80 elsewhere: refused, nothing saved | PASS | FAIL (overpayment saved) |
+
+**Totals:** `tests/command-center-browser.test.mjs` 10/10 pass on the branch. On `main` the same file fails 8 of 10, which shows the tests detect the original bugs.
+
+| Test | Result |
+|---|---|
+| `tests/command-center-routes.test.mjs` (7 tests): 9 allowed paths, 33 blocked paths including 13 bypass forms (encoding, double encoding, capitals, `//`, a backslash, `..`), every root doc/data file blocked, 404 response and headers, pass-through keeps existing headers, `_routes.json` covers every dashboard file and doesn't touch `/api/*` | PASS 7/7 |
+| `tests/holiday-guest-edge.test.mjs` | PASS 5/5 |
+| JS syntax of all root `*.js` and every file in `functions/` | PASS |
+| New workflow `.github/workflows/command-center-checks.yml`: each step run locally in order | PASS |
+
+### B. Cloudflare simulator (wrangler `pages dev`, local only, final files)
+
+Run twice: once with the exact committed files, and once with a copy whose middleware also stamps a test header on responses that pass through it. The stamped copy shows which requests ran the Function.
+
+| Request | Result |
+|---|---|
+| `/`, `/robots.txt`, `/admin.js`, `/config.js`, `/styles.css`, `/invoice-receipts.js?v=…`, `/assets/persen-logo.png` | 200. Served without the Function, with the `X-Frame-Options: DENY` security header from `_headers` |
+| `/index.html` | 308 redirect to `/` (normal Cloudflare Pages behavior, unchanged) |
+| `/PROJECT_STATUS.md`, `/README.txt`, `/CHANGELOG.md`, `/_routes.json`, `/_headers`, `/functions/_middleware.js`, `/supabase/migrations/`, `/tests/…` (`.sql` and `.mjs`), `/.github/workflows/…` | 404 "Not found" |
+| Bypass attempts: `/%73upabase/…`, `/tests%2F…`, `//tests/…`, `/assets/%2e%2e/tests/…`, `/TESTS/…`, `/Project_Status.MD` | 404 (the first `_routes.json` draft could be bypassed this way; fixed before this run) |
+| `GET /api/seasonal-store/dashboard` and `POST /api/seasonal-store/manage`, no sign-in | 401 "Please sign in." from the API's own code, so it is still reached |
+| `/api/seasonal-store/list` | 404 "Page unavailable." from the API's own code (`list` isn't a valid action) |
+
+### C. Not tested (and why)
+- **Live admin.persenapparel.com with these changes:** not deployed. The routing must be rechecked on the real site after an approved merge (list in `PROJECT_STATUS.md` §5).
+- **Real Supabase permissions and real concurrent saves from two devices:** fake client only. The fresh balance check narrows the window but can't close it; only a database guard can.
+- **The CI workflow on GitHub's servers:** it runs when this branch is pushed. Its result is not recorded here.
+- **Every other form's double-submit behavior:** the lock is in the shared handler used by all dashboard forms. New Customer and order payment were tested directly; invoices, tasks, manual orders and activities share the same code path but were not each tested.
+
 ## Run 1: 2026-12-08 (Phase 1 audit baseline)
 
 **Environment:** cloud Linux container, Node 22.23.5, PostgreSQL 16.15 (disposable local server, destroyed after the run), Chromium via Playwright. No live payments, no Supabase writes, no deploys.
