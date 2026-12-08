@@ -78,7 +78,7 @@ Evidence:
 | POS offline test suite | **Passes.** 23/23 steps, 292/292 node tests, 22 SQL files | TEST_REPORT.md |
 | POS buttons (offline click audit, Dec 8) | **Work.** 136 controls on 15 screens clicked one by one against a fake database: no button caused an error. 10 need the real database (returns, exchanges, badge setup, customer handoff) | TEST_REPORT.md Run 5 |
 | POS features switched off or blocked | **Not ready:** discounts block the customer handoff; Pre-orders, Custom Estimates and Invoice Management are switched off; no card payments | P2-8 |
-| POS production login | **Reported failing by owner. Root cause not yet confirmed** | P1-1 |
+| POS production login | **Working again (owner, Dec 8).** It failed at the badge + PIN step on the iPad; cause not confirmed, most likely the 15-minute pause after 5 wrong tries | P1-1 |
 | POS hardware (Epson TM-T20IV, cash drawer, scanner, iPad) | **Not verifiable from here** | needs on-site testing |
 | POS refunds / returns / exchanges | **Wired to RPCs (Dec 6). Not tested end-to-end** | commit `0d93a4a`; no live test performed |
 
@@ -91,6 +91,10 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
 **No P0 issue was found** in what could be inspected: no secret keys in code, private tables locked against the public key, and no unescaped customer text in the owner dashboard. The biggest unknown is the database permission rules for the core Command Center tables. They are not in the repo (P1-5), so they could not be reviewed.
 
 ### P1-1: POS production login failure (root cause NOT confirmed)
+- **Update, Dec 8:** the owner reports it fails at the **badge + PIN** step, on the cashier iPad, at pos.persenapparel.com. Later the same day it worked again, with no change on our side.
+  - **Most likely cause:** the sign-in pause. After 5 wrong tries in 15 minutes, `pos_staff_start_shift` refuses every badge on that owner account (not only the badge that was mistyped) for 15 minutes. It shows the same "SHIFT-DENIED" message as a wrong PIN (`pos/sql/staging_scoped_badge_rpc_alignment_20261118.sql`).
+  - **Other possibilities:** a brief connection drop (shows "SHIFT-CONNECTION"), or a badge enrolled while a different owner account was signed in. A badge only works under the owner account it was enrolled with.
+  - **Change prepared (local POS branch, not deployed):** the "SHIFT-DENIED" message now says that badge sign-in pauses for 15 minutes after 5 wrong tries.
 - **Problem:** the owner reports production POS authentication failing. I could not observe it directly. pos.persenapparel.com and persen-pos-staging.pages.dev both sit behind Cloudflare Access, the POS project's key isn't in the repo, and I have no Cloudflare or Supabase dashboard access.
 - **What is ruled out (evidence):**
   - **Builds succeed:** Cloudflare reports successful deploys of all three projects for the production commit `d02adc7` (2026-12-06).
@@ -218,13 +222,23 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
 - **Problem:** the offline audit of the live POS code (`d02adc7`) found every button wired up, but several features are not ready to use:
   - **Discounts block checkout.** The 5/10/15% buttons change the total, but Hand to Customer then refuses with "Secure customer handoff requires a 0% discount in this staging build." (`pos/register.js` line 316).
   - **Pre-orders, Custom Estimates and Invoice Management are off.** They are greyed out on Employee Home ("Not available · awaiting …"). They switch on only when the database reports the feature as available (`pos/swivel-mode.js` lines 90 and 115–117).
-  - **No card payments.** Customers choose Cash, Venmo or Apple Cash, and the cashier confirms the money by hand.
+  - **No card payments.** The customer screen offers Cash, Venmo and Apple Cash, and the cashier confirms the money by hand.
+  - **The live POS may be set to cash only (unconfirmed).** A Dec 5 change, `pos/sql/retail-production-cash-only.sql`, makes the database refuse any payment choice except cash. Its screen half only takes effect at `/pos-guest-production/`, but the live register opens `/pos-guest/` (`pos/build-pages.mjs` requires that path). So customers still see Venmo and Apple Cash. If that database change was applied, choosing either fails at submit with "Only cash is available for retail checkout". Not checked, because there is no database access from here; step 27 of the on-device checklist shows which it is.
   - **Staging wording on the live POS** (extends P3-4): "Register (Development)", "Not approved for live selling", "Inventory refreshed from staging database.", "Sign in with your staging POS account.", "Owner-only drawer access — Epson (staging)" and "Recover unfinished test checkout".
 - **Affected files:** `pos/register.js`, `pos/register.html`, `pos/admin.js`, `pos/swivel-mode.js` (POS branch `pos-domain-hostname-20261119`).
 - **Recommended fix (needs your approval, POS branch only):**
   1. Relabel the staging wording. Text only; low risk.
   2. Allow discounts through the customer handoff. This touches the checkout path and may need a database function change, so it would follow the migration process.
   3. Turning on pre-orders, estimates and invoices is a separate project for each.
+- **Status, Dec 8: items 1 and 2 done with your approval.** Both are on a local POS branch, `claude/pos-wording-discounts` (from `d02adc7`). They are **not pushed and not deployed**.
+  - **Wording:** about 80 text changes. The four release warnings are kept for staging builds and hidden by the production build.
+  - **Discounts:** no database change was needed. The database function `pos_staff_begin_checkout` (in the repo) already allows a discount on an owner-badge shift, refuses one on a cashier shift, and computes the total itself.
+    - The register now sends the discount for an owner-badge shift.
+    - A cashier badge is still refused, on the iPad and by the database.
+    - Tax stays at zero.
+  - **Not confirmed:** that the live database has this version of the function. If it doesn't, a discounted handoff fails before any checkout is created and the cart stays editable.
+  - **Customer screen:** it shows the discounted total but no "Discount" line. Adding one needs a database change and a new customer-screen deploy. The printed and email receipts show the discount.
+  - **Tests:** see TEST_REPORT.md Run 6.
 - **Testing required:** the on-device checklist, plus the POS suite and click audit after any change.
 
 ### P2-4: Invoice numbers are generated in the browser
@@ -270,14 +284,14 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
 4. P2-3: duplicate-customer warning.
 5. Add the browser smoke test and a `main` CI workflow (P2-6).
 
-**Phase 2B: POS login (P1-1).** Starts when you send the failure details. Code fixes are prepared and tested on a branch; a production POS deploy only with your explicit approval.
+**Phase 2B: POS login (P1-1).** Working again as of Dec 8; a clearer lockout message is prepared (P1-1 update). Code fixes are prepared and tested on a branch; a production POS deploy only with your explicit approval.
 
 **Phase 2C: foundations, needing your access.**
 - P1-5 schema-only dumps.
 - P1-4 branch and source-of-truth rule, Cloudflare preview settings.
 - P2-2 true POS staging.
 
-**Phase 2D: POS clean-up (P2-8). Waiting for your approval.** Relabel the staging wording, then discount support. Work on the POS branch with tests; a production POS deploy only with your explicit approval.
+**Phase 2D: POS clean-up (P2-8). Approved Dec 8; built and tested on a local POS branch, not deployed.** Relabel the staging wording, then discount support. Work on the POS branch with tests; a production POS deploy only with your explicit approval.
 
 **Later phases:** CRM build-out (categories, filters, follow-up reminders, communication history), invoice numbering (P2-4), design modernization, and integrations (Gmail and Calendar need server-side OAuth; they aren't available to the deployed app automatically).
 

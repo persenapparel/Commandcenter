@@ -2,6 +2,25 @@
 
 Only tests that were actually run are marked as passing. Anything not run is listed with the reason.
 
+## Run 6: 2026-12-08 (POS wording and discount fixes; local POS branch, not deployed)
+
+**Source:** local branch `claude/pos-wording-discounts` (`6e8f693` wording, `8cacbf3` discounts), from live POS commit `d02adc7`. Fake database and disposable local PostgreSQL 16 only. Nothing reached a real service.
+
+| Test | Result |
+|---|---|
+| POS suite (same 23 CI steps as Run 1) | 23/23 PASS |
+| POS unit tests `pos/tests/*.test.cjs` | 294/294 PASS (includes the new `production-wording` and `handoff-discount-request` tests) |
+| First run after the wording change | 3 FAIL: they checked the old wording ("staging register", "UNPAID test checkouts"). Updated to the new wording; same safeguards checked |
+| `browser-full-flow` | PASS after updating one step. The old step expected every discount to be refused before the handoff. The owner's discount now reaches the server step, which the offline fake lacks, so the test now checks the fail-closed lock: no checkout, sale or receipt created |
+| POS database chain plus new `staff-owner-discount-sql-test.sql` | PASS. Owner badge: 10% off $50.00 gives a $45.00 total (computed by the database). Out-of-range discount and tax refused. The existing test still proves a cashier badge can't give a discount |
+| Holiday checkout SQL fixture | PASS (on its own server; the first attempt shared one and clashed on role names, a test-setup issue) |
+| `retail-production-pairing.test.cjs` | 2/2 PASS |
+| Preorder disposable suite | NOT RUN: needs Docker, as in Run 1 |
+| Production build screen scan (15 screens) | No "staging", "development", "test build" or "not approved" text. Only the badge-test tool says "test", which is its purpose. A staging build still shows the four release warnings |
+| Click audit on the production build (136 controls) | Same as Run 5: 104 worked, 10 need the real database, 7 no change as expected, 2 need input, 13 audit flags checked as not faults. No script errors |
+
+**Not tested:** the live database's version of `pos_staff_begin_checkout`, a real discounted sale on the iPad, and the customer screen. That screen shows the lower total but no "Discount" line; the printed and email receipts do show the discount.
+
 ## Run 5: 2026-12-08 (Customers screen live check, and POS feature and button audit)
 
 ### A. Customers screen on admin.persenapparel.com (merge `8a5e7c2`, deployed with the owner's approval)

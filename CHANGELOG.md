@@ -2,6 +2,13 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-08: POS wording and discount fixes (owner approved; local POS branch, not deployed)
+- Built on a local branch `claude/pos-wording-discounts`, from the live POS commit `d02adc7`. Not pushed and not deployed.
+- **Wording:** "Development", "Staging" and "Test" labels removed from the production POS screens and messages. The four release warnings stay in staging builds only. Owner sign-in now says "POS owner account". A refused badge sign-in mentions the 15-minute pause after 5 wrong tries.
+- **Discounts:** an owner-badge shift can now hand a discounted cart to the customer. The database computes the total, and cashier badges are still refused. No database change.
+- **Tests:** new `production-wording`, `handoff-discount-request` and `staff-owner-discount-sql-test.sql`. Tests that checked the old wording or the old "no discount at all" rule were updated. Results are in TEST_REPORT.md Run 6.
+- **Docs:** P1-1 update (badge sign-in working again), and a P2-8 note that the live POS may be set to cash only.
+
 ## 2026-12-08: POS feature and button audit (no code changes)
 - Offline click audit of the live POS code: 136 controls on 15 screens, and no control caused an error. Features found switched off or blocked are listed in PROJECT_STATUS.md P2-8. Results are in TEST_REPORT.md Run 5.
 - Owner given an on-device checklist for what can only be tested with the real iPad, printer, drawer, scanner and database.
