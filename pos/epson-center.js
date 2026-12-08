@@ -80,7 +80,7 @@
     'Receipt requeued once. The Windows Epson agent must be running, and paper output still needs physical confirmation. No drawer command was sent.':
     'Not requeued. The job may have changed, exceeded its attempt limit, or needs owner review.');
   }catch(_){
-   text('epson-action-result','Could not requeue this receipt. Check owner access and the staging receipt-retry function. Nothing was printed from this page.');
+   text('epson-action-result','Could not requeue this receipt. Check owner access and the receipt-retry function. Nothing was printed from this page.');
   }finally{
    retrying=false;button.disabled=false;
    await refresh();
@@ -107,16 +107,16 @@
      text(i===0?'epson-receipt-queue':'epson-drawer-queue',
       records.filter(j=>j.state==='queued'&&age(j)<=DAY).length+' recent queued (latest 30)');
     }else{
-     displayJobs(names[i],[],'Queue unavailable: check staging owner permissions and connection.');
+     displayJobs(names[i],[],'Queue unavailable: check owner permissions and connection.');
      text(i===0?'epson-receipt-queue':'epson-drawer-queue','Unavailable');
     }
    });
    text('epson-monitor-status',healthy===2?
     'Receipt history: '+failed+' failed, '+held+' held over 24h (latest 30). Refresh only updates statuses; retry requires owner confirmation. This screen never operates the printer or drawer.':
-    'One or more staging queues unavailable. Do not enable unattended printing.');
+    'One or more queues unavailable. Do not enable unattended printing.');
    text('epson-last-checked','Last checked '+new Date().toLocaleTimeString());
   }catch(_){
-   text('epson-monitor-status','Unable to refresh staging queue. No printer or drawer command was sent.');
+   text('epson-monitor-status','Unable to refresh the queue. No printer or drawer command was sent.');
   }finally{loading=false;if(button)button.disabled=false;}
  }
  function attach({db:database,owner}){

@@ -26,7 +26,7 @@ function drawInventory(){
  const note=elem('p','Use Sales Products to edit a product with all its sizes together. Register stock comes from these same tables.');host.append(note);
 }
 $('inventory-search').oninput=drawInventory;
-$('refresh').onclick=async()=>{try{await loadInventory();say('Inventory refreshed from staging database.')}catch(e){say('Inventory refresh failed: '+e.message)}};
+$('refresh').onclick=async()=>{try{await loadInventory();say('Inventory refreshed.')}catch(e){say('Inventory refresh failed: '+e.message)}};
 $('create-products').onsubmit=async e=>{
  e.preventDefault();const button=$('save-products');button.disabled=true;
  try{
@@ -35,7 +35,7 @@ $('create-products').onsubmit=async e=>{
   if(!Object.values(q).some(n=>n>0))throw Error('Enter a quantity above 0 for at least one size');
   const cents=moneyToCents(f.get('price'));
   const count=await checked(db.rpc('pos_create_product_group',{p_name:String(f.get('name')||'').trim(),p_color:String(f.get('color')||'').trim(),p_category:String(f.get('category')||'Apparel').trim(),p_type:String(f.get('type')||'other'),p_supplier:String(f.get('supplier')||''),p_price_cents:cents,p_taxable:f.has('taxable'),p_sizes:q}));
-  form.reset();say('Saved '+count+' size variant'+(count===1?'':'s')+'! Stock and prices are now stored in staging.');await loadInventory();
+  form.reset();say('Saved '+count+' size variant'+(count===1?'':'s')+'! Stock and prices are saved.');await loadInventory();
  }catch(err){say('Product was not saved: '+err.message)}finally{button.disabled=false}
 };
 async function loadEvents(){events=await checked(db.from('pos_events').select('id,name,event_date,venue,status').order('event_date',{ascending:false}).limit(15));const host=$('event-list');host.replaceChildren();if(!events.length){host.append(elem('p','No events created yet.','muted'));return}for(const event of events){host.append(elem('div',event.name+' · '+event.event_date+' · '+event.status,'event-pill'))}}
@@ -172,16 +172,16 @@ $('responses-export').onclick=exportResponses;
 
 async function boot(){
  try{
-  if(!window.PA?.ready)throw Error('Staging database connection unavailable');
+  if(!window.PA?.ready)throw Error('POS database connection unavailable');
   db=PA.db;owner=await PA.me();
-  if(!owner){say('Sign in with your staging POS account.');return}
+  if(!owner){say('Sign in with your POS owner account.');return}
   if(!await PA.isAdmin(owner))throw Error('This account is not authorized to manage the POS');
   $('auth').hidden=true;$('workspace').hidden=false;
   await Promise.all([loadInventory(),loadEvents(),live()]);
   window.PersenEpsonCenter?.attach({db,owner});
    await loadResponses();
   if(liveTimer)clearInterval(liveTimer);liveTimer=setInterval(live,4000);
-  say('Back office connected to staging. Add products, edit your inventory, and watch live checkouts here.');
+  say('Back office connected. Add products, edit your inventory, and watch live checkouts here.');
  }catch(err){say('Cannot open back office: '+err.message)}
 }
 $('login').onsubmit=async e=>{e.preventDefault();try{const f=new FormData(e.target);await PA.signIn(String(f.get('email')),String(f.get('password')));await boot()}catch(err){say('Sign in failed: '+err.message)}};

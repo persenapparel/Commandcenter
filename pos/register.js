@@ -556,7 +556,7 @@ async function status(){
    checkout=c&&['awaiting_customer','contact_received'].includes(c.status)?c:null;
    document.body.classList.toggle('checkout-active',!!checkout);
    if(checkout&&document.body.classList.contains('pos-register-closed'))
-    notice('Unfinished staging checkout detected. Owner: use Recover Unfinished Test Checkout. Employee access stays locked.');
+    notice('Unfinished checkout detected. Owner: use Recover Unfinished Checkout. Employee access stays locked.');
   }
   const progressing=!!checkout;
   const progress=Wizard.monitor(checkout?.customer_step||'phone',checkout?.help_requested===true);
@@ -614,7 +614,7 @@ async function cash(){
 }
 function receipt(){if(!lastSale)return;by('receipt').hidden=false;by('receipt-id').textContent=(lastSale.totals.payment_method==='venmo'?'VENMO':lastSale.totals.payment_method==='apple_cash'?'APPLE CASH':'CASH')+' SALE '+lastSale.id.slice(0,8).toUpperCase()+' · '+lastSale.time.toLocaleString();by('receipt-items').replaceChildren();for(const x of lastSale.cart){const line=document.createElement('div');line.className='receipt-line';const a=document.createElement('span');a.textContent=x.qty+' × '+x.name+' '+x.size;const b=document.createElement('span');b.textContent=C.money(x.qty*x.unit_cents);line.append(a,b);by('receipt-items').append(line)}by('receipt-subtotal').textContent=C.money(lastSale.totals.subtotal_cents);by('receipt-discount').textContent='−'+C.money(lastSale.totals.discount_cents);by('receipt-total').textContent=C.money(lastSale.totals.total_cents);by('receipt-tender-label').textContent=lastSale.totals.payment_method==='cash'?'Cash received':'Owner-verified transfer';by('receipt-change-label').textContent=lastSale.totals.payment_method==='cash'?'Change returned':'Change';by('receipt-cash-tendered').textContent=C.money(lastSale.totals.tendered_cents);by('receipt-cash-change').textContent=C.money(lastSale.totals.change_cents);const cfg=R.presentation({headline:by('headline').value,promotion:by('promotion').value,footer:by('footer').value,review:by('review-message').value,reviewLink:reviewLink,showReview:by('receipt-review').checked,showSeason:by('receipt-seasonal').checked,season});by('receipt-headline').textContent=cfg.headline;by('receipt-season-heading').textContent=cfg.season_style.icon+'  '+cfg.season_style.label+'  '+cfg.season_style.icon;by('receipt-season-heading').hidden=!cfg.season_style.label;by('receipt-season-message').textContent=cfg.seasonal;by('receipt-season-message').hidden=!cfg.seasonal;by('receipt-promo').textContent=cfg.promotion;by('receipt-footer').textContent=cfg.footer;by('receipt-review-message').textContent=cfg.review_url?cfg.review:'';by('receipt-review-message').hidden=!cfg.review_url;const a=by('receipt-review-url');a.hidden=!cfg.review_url;if(cfg.review_url){a.href=cfg.review_url;a.textContent=cfg.review_url.split('://').slice(1).join('://')}else{a.removeAttribute('href');a.textContent=''};}
 async function saveTemplate(){try{const id=by('templates').value;const payload={owner_id:user.id,name:by('template-name').value.trim(),headline:by('headline').value,promotion:by('promotion').value,footer:by('footer').value,review_message:by('review-message').value,show_seasonal:by('receipt-seasonal').checked,show_review:by('receipt-review').checked,active:false,updated_at:new Date().toISOString()};if(!payload.name)throw Error('Template name required');if(id)await check(db.from('pos_receipt_templates').update(payload).eq('id',id));else await check(db.from('pos_receipt_templates').insert(payload));await loadTemplates();notice('Receipt template saved. Historical sale amounts are unchanged.')}catch(e){notice(e.message)}}
-async function boot(){try{if(!window.PA?.ready)throw Error('Supabase connection unavailable');db=PA.db;user=await PA.me();if(!user){notice('Sign in with your Command Center account');return}if(!await PA.isAdmin(user))throw Error('This account is not authorized for Persen POS');by('auth').hidden=true;by('workspace').hidden=false;await ensureRegister();await Promise.all([loadStock(),loadTemplates(),loadEvents(),loadSales(),reloadDrawer()]);if(sessionStorage.getItem('pos-register-open')==='1'&&stock.some(x=>x.quantity>0&&variantMeta.has(x.id)))setRegisterOpen(true);try{const contents=await check(db.from('site_content').select('key,value').in('key',['seasonal_campaigns_v1','v54_google_reviews']));const dict=Object.fromEntries((contents||[]).map(x=>[x.key,x.value]));season=C.season(dict.seasonal_campaigns_v1);reviewLink=R.reviewUrl(dict.v54_google_reviews);if(season){Experience.apply(document,season);by('seasonal-status').textContent='Active: '+season.title+' — receipt and display promotions';notice('Seasonal Studio connected: '+season.title)}else{by('seasonal-status').textContent='No published active campaign — classic receipt and customer display'}if(!reviewLink)notice('Google review link not configured in Command Center Site Studio; review invitation hidden until configured.')}catch(err){by('seasonal-status').textContent='Seasonal Studio temporarily unavailable';}await status();poll=setInterval(status,1800);db.channel('pos-owner-'+register.id).on('postgres_changes',{event:'*',schema:'public',table:'pos_checkouts',filter:'register_id=eq.'+register.id},status).subscribe();}catch(e){notice(e.message)}}
+async function boot(){try{if(!window.PA?.ready)throw Error('Supabase connection unavailable');db=PA.db;user=await PA.me();if(!user){notice('Sign in with your POS owner account');return}if(!await PA.isAdmin(user))throw Error('This account is not authorized for Persen POS');by('auth').hidden=true;by('workspace').hidden=false;await ensureRegister();await Promise.all([loadStock(),loadTemplates(),loadEvents(),loadSales(),reloadDrawer()]);if(sessionStorage.getItem('pos-register-open')==='1'&&stock.some(x=>x.quantity>0&&variantMeta.has(x.id)))setRegisterOpen(true);try{const contents=await check(db.from('site_content').select('key,value').in('key',['seasonal_campaigns_v1','v54_google_reviews']));const dict=Object.fromEntries((contents||[]).map(x=>[x.key,x.value]));season=C.season(dict.seasonal_campaigns_v1);reviewLink=R.reviewUrl(dict.v54_google_reviews);if(season){Experience.apply(document,season);by('seasonal-status').textContent='Active: '+season.title+' — receipt and display promotions';notice('Seasonal Studio connected: '+season.title)}else{by('seasonal-status').textContent='No published active campaign — classic receipt and customer display'}if(!reviewLink)notice('Google review link not configured in Command Center Site Studio; review invitation hidden until configured.')}catch(err){by('seasonal-status').textContent='Seasonal Studio temporarily unavailable';}await status();poll=setInterval(status,1800);db.channel('pos-owner-'+register.id).on('postgres_changes',{event:'*',schema:'public',table:'pos_checkouts',filter:'register_id=eq.'+register.id},status).subscribe();}catch(e){notice(e.message)}}
 
 /* Event manager: owner/admin-only RLS queries and historical immutable sale snapshots. */
 const eventOption=(id,label)=>{const o=document.createElement('option');o.value=id;o.textContent=label;return o};
@@ -907,7 +907,7 @@ async function requestOwnerDrawer(){
    ? 'Owner verified. Opening request queued to your Windows Epson station. Check the drawer physically.'
    : 'Owner verification failed or temporarily locked. Drawer stays closed.';
  }catch(_){
-  feedback.textContent='Owner drawer authorization unavailable. This staging integration may not be installed. Use the key.';
+  feedback.textContent='Owner drawer authorization unavailable. This feature may not be installed in the database. Use the key.';
  }finally{btn.disabled=false;}
 }
 async function saveOwnerDrawerCredential(){
@@ -920,7 +920,7 @@ async function saveOwnerDrawerCredential(){
   const ok=await check(db.rpc('pos_set_owner_drawer_credential',{p_method:method,p_value:value}));
   status.textContent=ok?'Owner credential saved as a protected server-side hash. Keep the original badge code secure.':'Credential not saved.';
  }catch(_){
-  status.textContent='Could not save owner credential. Confirm signed-in owner account and staging migration.';
+  status.textContent='Could not save owner credential. Confirm the signed-in owner account and the database update.';
  }finally{btn.disabled=false;}
 }
 
@@ -967,7 +967,7 @@ by('generate-owner-badge').addEventListener('click',()=>{
 by('owner-badge-enrollment').addEventListener('submit',async event=>{
  event.preventDefault();
  const form=event.currentTarget,out=by('owner-badge-message'),button=by('enroll-owner-badge');
- if(!db||!user){out.textContent='Sign in as the owner before setting up a staging badge.';return}
+ if(!db||!user){out.textContent='Sign in as the owner before setting up a badge.';return}
  const fields=new FormData(form);
  const firstName=String(fields.get('first_name')||'').trim();
  const badge=String(fields.get('badge')||'').trim();
@@ -983,11 +983,11 @@ by('owner-badge-enrollment').addEventListener('submit',async event=>{
   }));
   if(result?.enrolled!==true)throw Error('Owner badge was not enrolled');
   form.reset();
-  out.textContent='Owner badge saved for staging. You can now use Hand to Customer.';
+  out.textContent='Owner badge saved. You can now use Hand to Customer.';
  }catch(_){
   form.querySelector('[name=pin]').value='';
   form.querySelector('[name=pin_confirm]').value='';
-  out.textContent='Owner badge was not saved. Confirm this is your staging owner account and try a different badge code.';
+  out.textContent='Owner badge was not saved. Confirm this is your POS owner account and try a different badge code.';
  }finally{button.disabled=false}
 });
 
@@ -999,10 +999,10 @@ by('owner-badge-enrollment').addEventListener('submit',async event=>{
  */
 const unpaidRecoveryDialog=by('recover-unpaid-dialog');
 function openUnpaidRecoveryDialog(){
- if(!db||!user)return notice('Owner must sign in before recovering staging checkout.');
+ if(!db||!user)return notice('Owner must sign in before recovering a checkout.');
  if(window.PersenPOSSwivel?.active?.() &&
    window.PersenPOSSwivel.employee?.()?.role!=='owner')
-  return notice('Only the owner can recover a staging checkout.');
+  return notice('Only the owner can recover a checkout.');
  if(!unpaidRecoveryDialog.open)unpaidRecoveryDialog.showModal();
 }
 by('open-checkout-recovery').onclick=openUnpaidRecoveryDialog;
@@ -1015,8 +1015,8 @@ by('recover-unpaid-form').addEventListener('submit',async event=>{
  if(!data.get('confirm_unpaid')){
   output.textContent='Explicit confirmation is required. Nothing was cancelled.';return;
  }
- if(!db||!user||!register){output.textContent='Owner staging connection is unavailable.';return;}
- if(!window.confirm('Cancel unfinished, UNPAID test checkouts and revoke customer links? This cannot be undone.'))
+ if(!db||!user||!register){output.textContent='Owner connection is unavailable.';return;}
+ if(!window.confirm('Cancel unfinished, UNPAID checkouts and revoke customer links? This cannot be undone.'))
   return;
  button.disabled=true;
  output.textContent='Checking owner approval and verifying checkout is unpaid…';
@@ -1034,12 +1034,12 @@ by('recover-unpaid-form').addEventListener('submit',async event=>{
      :'Recovery not authorized. No orders were cancelled.';
    return;
   }
-  output.textContent='Recovered '+Number(result.cancelledUnpaidCheckouts||0)+' unfinished unpaid staging checkout(s). Reloading the locked register…';
+  output.textContent='Recovered '+Number(result.cancelledUnpaidCheckouts||0)+' unfinished unpaid checkout(s). Reloading the locked register…';
   // A prior employee/customer frame may still hold obsolete local tokens.
   // Force a fresh secure employee shift on this device.
   window.location.reload();
  }catch(_){
-  output.textContent='Recovery was not verified. No completed sale is affected. Check staging status before retrying.';
+  output.textContent='Recovery was not verified. No completed sale is affected. Check the register status before retrying.';
  }finally{
   form.querySelector('[name=owner_pin]').value='';
   form.querySelector('[name=owner_badge]').value='';
@@ -1062,13 +1062,13 @@ function showEmployeeRegisterAccess(status){
   /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(status.staffId)&&
   typeof status.registerAllowed==='boolean'&&!!register?.id;
  if(!ready){
-  display.textContent='Register permission controls need the reviewed staging database update. No permissions were changed.';
+  display.textContent='Register permission controls need a reviewed database update. No permissions were changed.';
   return;
  }
  const granted=status.registerAllowed===true;
  display.textContent=granted
-  ?'This employee badge is allowed on this staging register.'
-  :'This employee badge is NOT allowed on this staging register.';
+  ?'This employee badge is allowed on this register.'
+  :'This employee badge is NOT allowed on this register.';
  allow.disabled=granted;revoke.disabled=!granted;
 }
 async function refreshEmployeeSlotStatus(){
@@ -1077,7 +1077,7 @@ async function refreshEmployeeSlotStatus(){
  employeeSlotStatus=null;save.disabled=true;test.disabled=true;
  out.textContent='Checking Employee '+slot+'…';
  try{
-  if(!register?.id)throw Error('Active staging register required');
+  if(!register?.id)throw Error('Active register required');
   let status;
   try{
    status=await check(db.rpc('pos_owner_badge_slot_status',{p_slot:slot,p_register:register.id}));
@@ -1100,7 +1100,7 @@ async function refreshEmployeeSlotStatus(){
   const scopedReady=typeof status.registerAllowed==='boolean'&&
    (status.staffId==null||/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(status.staffId));
   if(!scopedReady){
-   out.textContent='Staging employee setup needs its reviewed register-scoped database update before new badges can be enrolled. Existing badges can still be tested.';
+   out.textContent='Employee setup needs its reviewed register-scoped database update before new badges can be enrolled. Existing badges can still be tested.';
   }else if(status.activated){
    out.textContent='Employee '+slot+' is active: '+status.firstName+'. Have them scan their badge and enter their PIN at Start Shift. No email is required.';
   }else{
@@ -1110,7 +1110,7 @@ async function refreshEmployeeSlotStatus(){
   test.disabled=!status.activated;
  }catch(_){
   showEmployeeRegisterAccess(null);
-  out.textContent='Cannot verify the employee badge slots. Saving is disabled until staging responds.';
+  out.textContent='Cannot verify the employee badge slots. Saving is disabled until the database responds.';
  }
 }
 async function changeEmployeeRegisterAccess(allowed){
@@ -1139,12 +1139,12 @@ async function changeEmployeeRegisterAccess(allowed){
   if(slot===Number(form.querySelector('[name=slot]').value)){
    await refreshEmployeeSlotStatus();
    by('staff-badge-setup-message').textContent=allowed
-    ?'Employee register access granted for this staging register only.'
+    ?'Employee register access granted for this register only.'
     :'Employee access revoked and active shifts invalidated. A new owner approval is required before future shifts.';
   }
  }catch(error){
   result.textContent=error?.code==='PGRST202'
-   ?'The credential-scoped permission RPC needs the staging database update. No access was changed.'
+   ?'The credential-scoped permission RPC needs a database update. No access was changed.'
    :'Could not verify the owner permission update. No success was confirmed. Refresh before retrying.';
   // Never restore stale enable/disable controls after a failed or ambiguous RPC.
   employeeSlotStatus=null;
@@ -1216,7 +1216,7 @@ by('staff-badge-setup-form').addEventListener('submit',async event=>{
  if(ownerBadge.length<8||ownerPIN.length<6){
   output.textContent='Scan your owner badge and enter your owner PIN to authorize creating this cashier badge.';return;
  }
- if(!register?.id){output.textContent='Open an authorized staging register before enrolling an employee.';return;}
+ if(!register?.id){output.textContent='Open an authorized register before enrolling an employee.';return;}
  button.disabled=true;output.textContent='Securely verifying owner and activating the employee badge…';
  try{
   const result=await check(db.rpc('pos_owner_enroll_badge',{
@@ -1229,7 +1229,7 @@ by('staff-badge-setup-form').addEventListener('submit',async event=>{
     locked:'Too many failed owner PIN attempts. Try after the lockout.',
     badge_taken:'That barcode is already assigned. Generate another.',
     slot_taken:'This employee slot already has a badge. Select another available slot.',
-    enrollment_conflict:'The employee badge could not be saved because of a database conflict. No employee was activated; contact the owner to review staging.'
+    enrollment_conflict:'The employee badge could not be saved because of a database conflict. No employee was activated; contact the owner to review it.'
    };
    output.textContent=reasons[result?.reason]||'Badge was not saved. Check your owner credentials and retry.';
    return;
@@ -1245,9 +1245,9 @@ by('staff-badge-setup-form').addEventListener('submit',async event=>{
   const migrationMissing=err?.code==='PGRST202'||
     /Could not find the function\s+(?:public\.)?pos_owner_enroll_badge/i.test(text);
   output.textContent=migrationMissing
-   ?'Employee badge enrollment needs a staging database update. No badge was activated. Owner: install the reviewed register-scoped enrollment migration first.'
+   ?'Employee badge enrollment needs a database update. No badge was activated. Owner: install the reviewed register-scoped enrollment migration first.'
    :text.includes('No active staging register')
-    ?'No active staging register was found. Open the staging register first.'
+    ?'No active register was found. Open the register first.'
     :'Unable to save the employee badge. No permissions were changed. Check your owner badge and PIN.';
   await refreshEmployeeSlotStatus();
  }finally{

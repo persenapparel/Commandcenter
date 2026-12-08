@@ -97,6 +97,8 @@ const assetVersion=/^[a-f0-9]{40}$/i.test(commit||'')?commit.slice(0,12):'local'
 for(const f of ['register.html','display.html','index.html','admin.html','inventory.html','staff-test.html']){
  let s=await readFile(join('pos',f),'utf8');
  s=s.replaceAll('../config.js','config.js').replaceAll('../backend.js','backend.js').replaceAll('../seasonal.js','seasonal.js').replaceAll('../assets/persen-logo.png','assets/persen-logo.png');
+ // Staging-only warnings ("not approved for live selling" etc.) stay visible in staging builds and are hidden in production.
+ if(production)s=s.replaceAll(' data-staging-only>',' data-staging-only hidden>');
  if(f==='register.html'){
   for(const script of ['register.js','staff-badge-print.js','secure-handoff-browser.js','swivel-mode.js']){
    s=s.replace('src="'+script+'"','src="'+script+'?v='+assetVersion+'"');

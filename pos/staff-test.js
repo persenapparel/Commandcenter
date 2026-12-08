@@ -10,7 +10,7 @@ async function ownerSession(){
 (async()=>{
  notice(await ownerSession()
   ?'Ready for badge test. Scan an active employee barcode and enter the employee PIN.'
-  :'The owner must sign into the POS staging register in this browser first. No employee email is required.');
+  :'The owner must sign into the POS register in this browser first. No employee email is required.');
 })();
 $('test-pin').addEventListener('submit',async event=>{
  event.preventDefault();
@@ -27,7 +27,7 @@ $('test-pin').addEventListener('submit',async event=>{
   notice(data?.verified===true&&data?.role==='cashier'
     ?'Employee badge and PIN verified! Start Shift in the POS register to test Sales.'
     :'Employee badge/PIN was not verified. Ask the owner to check the badge setup and PIN.');
- }catch(_){notice('Staging could not verify the cashier badge and PIN. No access was granted.')}
+ }catch(_){notice('The POS could not verify the cashier badge and PIN. No access was granted.')}
  finally{form.querySelector('[name=pin]').value='';button.disabled=false;}
 });
 })();
