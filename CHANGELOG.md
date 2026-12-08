@@ -2,8 +2,8 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
-## 2026-12-08: POS wording and discount fixes (owner approved; local POS branch, not deployed)
-- Built on a local branch `claude/pos-wording-discounts`, from the live POS commit `d02adc7`. Not pushed and not deployed.
+## 2026-12-08: POS wording and discount fixes (owner approved; deployed)
+- Deployed to pos.persenapparel.com: merge `ed766a8` on `pos-domain-hostname-20261119`, built from `claude/pos-wording-discounts` (based on `d02adc7`). The Cloudflare build succeeded. Rollback: redeploy `d02adc7`.
 - **Wording:** "Development", "Staging" and "Test" labels removed from the production POS screens and messages. The four release warnings stay in staging builds only. Owner sign-in now says "POS owner account". A refused badge sign-in mentions the 15-minute pause after 5 wrong tries.
 - **Discounts:** an owner-badge shift can now hand a discounted cart to the customer. The database computes the total, and cashier badges are still refused. No database change.
 - **Tests:** new `production-wording`, `handoff-discount-request` and `staff-owner-discount-sql-test.sql`. Tests that checked the old wording or the old "no discount at all" rule were updated. Results are in TEST_REPORT.md Run 6.

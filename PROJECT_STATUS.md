@@ -230,7 +230,7 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
   1. Relabel the staging wording. Text only; low risk.
   2. Allow discounts through the customer handoff. This touches the checkout path and may need a database function change, so it would follow the migration process.
   3. Turning on pre-orders, estimates and invoices is a separate project for each.
-- **Status, Dec 8: items 1 and 2 done with your approval.** Both are on a local POS branch, `claude/pos-wording-discounts` (from `d02adc7`). They are **not pushed and not deployed**.
+- **Status, Dec 8: items 1 and 2 done and LIVE with your approval.** Merged into `pos-domain-hostname-20261119` as `ed766a8`. Cloudflare `persen-pos-staging` built it successfully, and pos.persenapparel.com still requires the Cloudflare Access sign-in. The screens behind the sign-in were not seen from here. Rollback: Cloudflare → `persen-pos-staging` → Deployments → the `d02adc7` deployment, or revert `ed766a8`. The source branch `claude/pos-wording-discounts` is also on GitHub.
   - **Wording:** about 80 text changes. The four release warnings are kept for staging builds and hidden by the production build.
   - **Discounts:** no database change was needed. The database function `pos_staff_begin_checkout` (in the repo) already allows a discount on an owner-badge shift, refuses one on a cashier shift, and computes the total itself.
     - The register now sends the discount for an owner-badge shift.
@@ -291,7 +291,7 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
 - P1-4 branch and source-of-truth rule, Cloudflare preview settings.
 - P2-2 true POS staging.
 
-**Phase 2D: POS clean-up (P2-8). Approved Dec 8; built and tested on a local POS branch, not deployed.** Relabel the staging wording, then discount support. Work on the POS branch with tests; a production POS deploy only with your explicit approval.
+**Phase 2D: POS clean-up (P2-8). Approved and deployed Dec 8 (`ed766a8`).** Relabel the staging wording, then discount support. Work on the POS branch with tests; a production POS deploy only with your explicit approval.
 
 **Later phases:** CRM build-out (categories, filters, follow-up reminders, communication history), invoice numbering (P2-4), design modernization, and integrations (Gmail and Calendar need server-side OAuth; they aren't available to the deployed app automatically).
 
@@ -307,7 +307,8 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
   - Checked live: `admin.js`, `admin.css` and the home page match `main` exactly, repository files still return 404, and the GitHub checks and the `commandcenter` Cloudflare build passed. Details in TEST_REPORT.md Run 5.
   - **Not checked from here:** using the Customers screen with real data. Deleting a customer has never been tried on the real database (P2-7).
   - **Rollback:** Cloudflare → `commandcenter` → Deployments → the deployment before `8a5e7c2`, or revert `8a5e7c2`. No database change is involved.
-- **POS, databases, Supabase settings:** unchanged. The POS audit was offline only.
+- **POS, Dec 8:** wording and owner-discount fixes deployed with your approval: merge `ed766a8` on `pos-domain-hostname-20261119`. The Cloudflare build succeeded and Access still protects both addresses. Not seen from here: the screens behind sign-in. Rollback: redeploy `d02adc7` in Cloudflare, or revert `ed766a8`. No database change.
+- **Databases, Supabase settings:** unchanged.
 - **Reminder:** Cloudflare publishes `main` to admin.persenapparel.com automatically, so any future merge to `main` is a production deploy and needs your approval.
 
 ## 6. Security concerns (summary)
