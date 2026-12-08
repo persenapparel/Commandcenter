@@ -148,3 +148,39 @@
 .owner-load-issue ul{margin:8px 0 8px 20px;padding:0}
 .owner-load-issue p{margin:6px 0 10px}
 .owner-unavailable{color:#9a5b00;cursor:help;text-decoration:underline dotted}
+
+/* Customers: searchable list + selected customer record */
+.crm-add{margin-top:6px}
+.crm-add>summary{cursor:pointer;font-weight:800;color:#2463ec;padding:10px 0;list-style:none}
+.crm-add>summary::-webkit-details-marker{display:none}
+.crm-add[open]>summary{margin-bottom:12px}
+.crm-layout{display:grid;grid-template-columns:minmax(250px,340px) minmax(0,1fr);gap:20px;align-items:start}
+.crm-layout>.owner-section{min-width:0}
+/* The dashboard header is sticky (80px desktop, 72px phone): keep the list and the opened record clear of it. */
+.crm-list-panel{position:sticky;top:96px;max-height:calc(100vh - 112px);display:flex;flex-direction:column}
+#crm-record{scroll-margin-top:96px}
+.crm-list{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:0;border-top:1px solid #e1e8f2}
+.crm-list li{border-bottom:1px solid #eef2f8}
+.crm-row{display:block;width:100%;text-align:left;background:none;border:0;padding:12px 10px;cursor:pointer;font:inherit;color:inherit;border-radius:10px}
+.crm-row:hover,.crm-row:focus-visible{background:#f3f7fe}
+.crm-row.active{background:#eaf1ff;box-shadow:inset 3px 0 0 #2463ec}
+.crm-row strong{display:block;font-size:14px;overflow-wrap:anywhere}
+.crm-row span{display:block;font-size:12px;color:#4a5d75;overflow-wrap:anywhere}
+.crm-row small{display:block;font-size:12px;color:#7c8da0;overflow-wrap:anywhere}
+.crm-count{font-size:12px;color:#7c8da0;margin:8px 0}
+.crm-record-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.crm-record-head h2{font-size:24px;margin:4px 0;overflow-wrap:anywhere}
+.crm-record-head p{overflow-wrap:anywhere}
+.crm-actions{display:flex;flex-wrap:wrap;gap:8px}
+.crm-actions .btn{margin:0}
+.crm-record h3{font-size:15px;margin:24px 0 12px;padding-top:18px;border-top:1px solid #eef2f8}
+.crm-related h4{margin:14px 0 6px;font-size:13px}
+.crm-related ul{margin:0;padding-left:18px}
+.crm-related li,.crm-related p{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.crm-note{font-size:12px;color:#7c8da0}
+.crm-danger{margin-top:28px;border:1px solid #f3c7c7;background:#fff7f7;border-radius:14px;padding:2px 18px 18px}
+.crm-danger h3{border-top:0;color:#a12828}
+.crm-danger p{font-size:13px;color:#6b4a4a}
+.crm-delete{background:#b42318;color:#fff;border-color:#b42318}
+.crm-delete:disabled{opacity:.6;cursor:wait}
+@media(max-width:850px){.crm-layout{grid-template-columns:1fr}.crm-list-panel{position:static;max-height:none}.crm-list{max-height:420px}.crm-layout.has-selection .crm-record{order:-1}}

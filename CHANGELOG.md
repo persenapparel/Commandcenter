@@ -2,6 +2,12 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-08: Customers screen: find, select, edit, delete (branch `claude/busy-rubin-vn3guy`, not live yet)
+- Searchable customer list. Select a customer to open their record: edit details, Email/Call/Text, log a conversation, add a follow-up, see their history, start an estimate/invoice, or delete them. (`admin.js`, `admin.css`)
+- Delete always asks first, refuses customers with linked estimates/invoices/manual orders, and only reports success when the database confirms the delete.
+- Customer Accounts' "open customer" now opens that customer's record. A newly added customer opens automatically.
+- Tests: 12 new browser tests; the fake database in the test harness now adds inserted rows and removes deleted ones.
+
 ## 2026-12-08: Phase 2A deployed to admin.persenapparel.com
 - Owner approved. Merged to `main` as `ac13817`; Cloudflare published it automatically. Live checks passed (TEST_REPORT.md Run 3).
 - Rollback: Cloudflare → `commandcenter` → Deployments → previous deployment, or revert `ac13817`.

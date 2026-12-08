@@ -2,6 +2,30 @@
 
 Only tests that were actually run are marked as passing. Anything not run is listed with the reason.
 
+## Run 4: 2026-12-08 (Customers screen: find, select, edit, delete; branch only)
+
+**Environment:** as Run 2. Fake Supabase client only; not deployed.
+
+| Test (`tests/command-center-browser.test.mjs`) | Result |
+|---|---|
+| All 20 earlier tests, updated for the new layout (the New Customer form now sits under "Add a new customer") | PASS |
+| Search by name, team, tag, and phone digits typed with spaces; no-match message; search kept after opening and closing a record | PASS |
+| Selecting a customer opens only that record. Edits save to that customer (checked by ID), and the record stays open | PASS |
+| From the record: log a conversation (linked by customer ID) and add a follow-up (linked by name); both appear in History | PASS |
+| Adding a new customer opens their record | PASS |
+| Delete asks first, Cancel deletes nothing, OK deletes that customer by ID and removes them from the list | PASS |
+| Customer with a linked invoice and a manual order: delete refused with an explanation, no dialog, nothing deleted | PASS |
+| Database refuses the delete (no rows returned, or a linked-records error): the screen says nothing was removed, keeps the customer and re-enables the button | PASS |
+| "New estimate / invoice" opens Invoices with the customer selected and their name and email filled in | PASS |
+| Customer Accounts → open customer goes straight to that record | PASS |
+| Phone (390px): no sideways scrolling; the open record shows above the list | PASS |
+| Opened record isn't hidden under the sticky header (desktop and phone). Screenshots first showed it was; fixed with `scroll-margin-top` | PASS |
+| Customer text containing HTML/script is shown as text and never runs | PASS |
+
+**Totals:** browser tests 22/22. Routes 7/7 and holiday Edge Function 5/5 still pass. Syntax check passes.
+
+**Not tested:** deleting against the real database (its delete permission and its handling of linked conversations are unknown; see PROJECT_STATUS.md P2-7). Using it with real data on your own device.
+
 ## Run 3: 2026-12-08 (live check after the approved Phase 2A deploy)
 
 **What was deployed:** merge `ac13817` to `main`, with your approval. Cloudflare served the new `admin.js` about 40 seconds after the push. Checks were read-only (GET requests, plus one POST without sign-in). Nobody signed in and no data was read or changed.
