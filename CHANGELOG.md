@@ -2,6 +2,25 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: Christmas price editing live; website menu fix ready; v6 branch reviewed
+- **Christmas prices (owner approved; live).**
+  - The POS database function had not changed since testing (md5 78e4ed8b…). Migration `holiday_price` was applied; the live function now matches the tested one (md5 e4a3ae47…), still executable only by postgres and service_role.
+  - The holiday-store `manage` endpoint passes the action through unchanged; no edge function change.
+  - Command Center merge `95f019f` on `main` is live (`seasonal-tracker.js?v=20261209-prices`).
+  - Live check in a transaction that was rolled back: Crewneck 4500 → 4600 worked, a stale second edit was refused, and all prices are back at Crewneck 4500, Hoodie 4500, Long Sleeve 3000.
+  - Rollback: `supabase/rollback/20261209230000_holiday_manage_before_price.sql`, then redeploy `c4f7877`.
+- **Website menu (repo `persenapparel/website`, branch `claude/nav-fit-20261209`, `e7695c1`; NOT live).**
+  - Desktop header overflowed from 1241px to ~1440px.
+  - Fix: full-width header at 1241px and up; menu button at 1241–1320px; tighter links at 1321–1519px; Call Us hidden at 1321–1459px. styles.css cache-buster bumped.
+  - Checked with the new CSS swapped into the live site: 48/48 width/page checks (/, /events/, /#/about at 16 widths from 375px to 1920px), no page errors. Repo tests 6/6.
+- **Review of `claude/command-center-v6-20261209` (not merged).**
+  - 10 commits, 29 files: follow-up reminders, Persen Rewards, invoice numbering, a second sidebar/Today redesign, growth plan, tools, checkout pay links, deposits, thermal tickets and print station.
+  - Its own tests pass 29/29.
+  - It conflicts with live `main` in `_routes.json`, `admin.js`, `index.html` and the browser tests, and its sidebar/Today duplicates the live redesign.
+  - Its 3 `*_REVIEW_ONLY.sql` files (storefront project) are admin-gated with RLS. The public checkout functions expose one invoice by a random token. The invoice-number unique index fails if duplicate numbers already exist.
+  - Recommendation: port features one at a time onto live `main`, not merge the branch.
+- **Long Sleeve:** owner chose to leave it listed as sold out.
+
 ## 2026-12-09: POS update live; price editing waiting for approval
 - **POS bundle (owner approved; merge `71b9cdf` on the live POS branch, rollback `56444b3`)** `claude/pos-bundle-20261209` (`80aa08f`; POS suite 23/23 locally, GitHub POS checks passed):
   - product photos on quick tiles, from the public holiday-store catalog/media; read-only, no token, cached per tab;
