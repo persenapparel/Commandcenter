@@ -1,6 +1,7 @@
 /* Persen Command Center: print any order, quote, invoice or customer as an 80 mm receipt
    (Epson TM-T20IV with 80 mm paper, printed from the laptop browser). Builds a small page
-   from data already on screen; it sends nothing anywhere. */
+   from data already on screen; it sends nothing anywhere. Private internal notes are never
+   printed, because a receipt can be handed to the customer. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.PersenReceiptPrint=api;})(typeof window!=='undefined'?window:globalThis,function(){
 'use strict';
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -12,9 +13,9 @@ const shortId=id=>String(id||'').slice(0,8).toUpperCase();
 const KINDS={
  order:o=>({title:'ORDER',number:shortId(o.id),rows:[['Date',when(o.created_at)],['Customer',o.customer_name],['Phone',o.customer_phone],['Email',o.customer_email],['Status',o.status],['Payment',o.payment_status],['Pickup / ship',o.fulfillment],['Source',o.order_source],['Tracking',o.tracking_reference]],
   items:[{name:o.limited_item_title||o.title||'Order item',detail:[o.collection_name,o.item_size&&('Size '+o.item_size)].filter(Boolean).join(' · '),qty:o.item_quantity,amount:o.item_subtotal}],
-  total:o.item_subtotal,notes:[['Customer notes',o.customer_notes],['Internal notes',o.internal_notes]]}),
+  total:o.item_subtotal,notes:[['Customer notes',o.customer_notes]]}),
  'manual-order':o=>({title:'ORDER',number:shortId(o.id),rows:[['Customer',o.customer_name],['Status',o.status],['Due',day(o.due_date)]],
-  items:[{name:o.title||'Order',qty:o.quantity}],notes:[['Notes',o.internal_notes]]}),
+  items:[{name:o.title||'Order',qty:o.quantity}]}),
  quote:q=>({title:'QUOTE REQUEST',number:shortId(q.id),rows:[['Date',when(q.created_at)],['Name',q.name],['Email',q.email],['Type',q.category],['Quantity',q.quantity],['Status',q.status]],
   notes:[['Details',q.details],['Design',q.design_summary]]}),
  'guest-quote':q=>({title:'QUOTE REQUEST',number:shortId(q.id),rows:[['Date',when(q.created_at)],['Name',q.name],['Email',q.email],['Type',q.category],['Quantity',q.quantity],['Status',q.status]],

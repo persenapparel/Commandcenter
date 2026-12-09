@@ -462,6 +462,9 @@ test('Print receipt builds an 80 mm receipt for orders, quotes, invoices and cus
     assert.match(customer, /PA-2026-000000001/, 'customer receipt lists their invoices');
     // Text from the database is escaped, never run as HTML.
     assert.doesNotMatch(customer, /<script>/);
+    // Private notes never appear on a printed receipt.
+    const all = await t.page.evaluate(() => window.__receipts.join('\n'));
+    assert.doesNotMatch(all, /Navy, size L|Internal notes/);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
