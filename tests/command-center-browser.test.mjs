@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'all-orders', 'intelligence', 'messages', 'contacts', 'accounts', 'quotes', 'estimates', 'orders', 'invoices', 'receipts', 'stock', 'seasonal-tracker', 'tasks', 'products', 'content', 'studio', 'seasonal', 'marketing', 'analytics'];
+const VIEWS = ['overview', 'all-orders', 'quotes', 'estimates', 'invoices', 'receipts', 'orders', 'seasonal-tracker', 'contacts', 'messages', 'tasks', 'accounts', 'products', 'stock', 'content', 'studio', 'seasonal', 'marketing', 'analytics', 'intelligence'];
 
 let harness;
 before(async () => { harness = await startHarness(); });
@@ -39,7 +39,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
   test(`every dashboard section renders without errors at ${viewport.width}px`, async () => {
     const t = await harness.open({ viewport });
     try {
-      const nav = await t.page.$$eval('.owner-nav button', (b) => b.map((x) => x.dataset.id));
+      const nav = await t.page.$$eval('.owner-nav button[data-id]', (b) => b.map((x) => x.dataset.id));
       assert.deepEqual(nav, VIEWS, 'navigation sections changed; update VIEWS in this test');
       for (const view of VIEWS) {
         await t.go(view);
@@ -64,6 +64,42 @@ test('one failed source shows a warning but the rest of the dashboard still load
     assert.equal(await t.page.$('.owner-load-issue'), null, 'customers view should not warn about accounts');
     await t.go('orders');
     assert.ok(await t.page.$('[data-form="order-payment"][data-id="o1"]'), 'orders did not load when only accounts failed');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Phone layout: bottom bar and More menu reach every section', async () => {
+  const t = await harness.open({ viewport: { width: 390, height: 844 } });
+  try {
+    assert.equal(await t.page.isVisible('#cc-menu'), false, 'menu starts closed on a phone');
+    for (const id of ['overview', 'all-orders', 'contacts', 'products']) assert.ok(await t.page.isVisible(`.cc-bottom button[data-id="${id}"]`), id + ' in bottom bar');
+    await t.page.click('.cc-bottom button[data-id="all-orders"]');
+    await t.page.waitForSelector('#all-orders-root');
+    assert.equal(await t.page.textContent('.cc-page-head h1'), 'All Orders');
+    await t.page.click('.cc-more');
+    assert.equal(await t.page.getAttribute('.cc-more', 'aria-expanded'), 'true');
+    assert.ok(await t.page.isVisible('#cc-menu button[data-id="seasonal-tracker"]'));
+    await t.page.keyboard.press('Escape');
+    assert.equal(await t.page.isVisible('#cc-menu'), false, 'Escape closes the menu');
+    await t.page.click('.cc-more'); await t.page.click('#cc-menu .cc-close');
+    assert.equal(await t.page.isVisible('#cc-menu'), false, 'X closes the menu');
+    await t.page.click('.cc-more'); await t.page.click('#cc-menu button[data-id="seasonal-tracker"]');
+    assert.equal(await t.page.isVisible('#cc-menu'), false, 'choosing a screen closes the menu');
+    assert.equal(await t.page.textContent('.cc-page-head h1'), 'Christmas Store');
+    const bar = await t.page.$eval('.cc-bottom', (b) => b.getBoundingClientRect().bottom);
+    assert.ok(Math.abs(bar - 844) <= 1, 'bottom bar sits at the bottom of the screen');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Today shows tappable tiles that open each section', async () => {
+  const t = await harness.open();
+  try {
+    const tiles = await t.page.$$eval('.cc-todo-tile', (x) => x.map((n) => n.dataset.id + ':' + n.innerText.replace(/\s+/g, ' ').trim()));
+    assert.deepEqual(tiles, ['all-orders:🧾 All Orders Christmas, website, in person Open', 'messages:✉️ Unread messages In your inbox 1', 'quotes:📝 New quote requests Waiting for a reply 1', 'tasks:✅ Open follow-ups Calls and to-dos 1', 'stock:📦 Low stock Items to reorder 1', 'invoices:💵 Draft invoices Not sent yet 0', 'contacts:👥 Customer records Saved contacts 1']);
+    await t.page.click('.cc-todo-tile[data-id="tasks"]');
+    assert.equal(await t.page.textContent('.cc-page-head h1'), 'Follow-Ups');
+    assert.equal(await t.page.getAttribute('#cc-menu button[data-id="tasks"]', 'aria-current'), 'page');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
@@ -474,7 +510,7 @@ test('Orders and Overview point to the All Orders screen', async () => {
     const t = await harness.open();
     try {
       await t.go(view);
-      const btn = t.page.locator('[data-click="view"][data-id="all-orders"]', { hasText: 'Open All Orders' });
+      const btn = t.page.locator('.owner-main [data-click="view"][data-id="all-orders"]', { hasText: view === 'overview' ? 'All Orders' : 'Open All Orders' });
       assert.equal(await btn.count(), 1, view + ' has the button');
       await btn.click();
       await t.page.waitForSelector('#all-orders-root');

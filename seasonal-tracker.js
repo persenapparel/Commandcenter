@@ -12,7 +12,7 @@ async function token(){const pa=window.PA;if(!pa?.ready)throw Error('Account con
 async function request(path,body){const headers={Authorization:'Bearer '+await token()};if(body)headers['Content-Type']='application/json';const r=await fetch(endpoint+'/'+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,cache:'no-store',redirect:'error'});let data;try{data=await r.json();}catch{throw Error('Store service unavailable.');}if(!r.ok){const e=Error(typeof data?.error==='string'?data.error:'Store service unavailable.');e.status=r.status;throw e;}return data;}
 function mount(){const root=document.getElementById('seasonal-tracker-root');if(!root||root.dataset.mounted)return;root.dataset.mounted='true';let pending=null,loading=false; const uncertain=E('div',null,'owner-actions');
 const notice=E('p','Loading authoritative inventory…','owner-flag');notice.setAttribute('role','status');
-const content=E('div');const toolbar=E('div',null,'owner-row');toolbar.append(E('h2','Seasonal Store Tracker'),B('Refresh',()=>load()));
+const content=E('div');const toolbar=E('div',null,'owner-row');toolbar.append(E('h2','Christmas Store'),B('Refresh',()=>load()));
 root.replaceChildren(toolbar,E('p','This view reads the same event stock source used by online orders and the register. Use this view for seasonal stock changes, not the separate legacy inventory copy.'),notice,uncertain,content);
 function section(title){const x=E('section',null,'owner-section');x.append(E('h2',title));content.append(x);return x;}
 function metric(name,value){const x=E('div',null,'owner-metric');x.append(E('span',name),E('strong',value));return x;}
