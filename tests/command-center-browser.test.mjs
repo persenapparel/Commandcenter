@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'intelligence', 'messages', 'contacts', 'accounts', 'quotes', 'estimates', 'orders', 'invoices', 'receipts', 'stock', 'seasonal-tracker', 'tasks', 'products', 'content', 'studio', 'seasonal', 'marketing', 'analytics'];
+const VIEWS = ['overview', 'tasks', 'messages', 'quotes', 'estimates', 'invoices', 'orders', 'receipts', 'contacts', 'accounts', 'products', 'stock', 'seasonal-tracker', 'content', 'studio', 'seasonal', 'marketing', 'intelligence', 'analytics'];
 
 let harness;
 before(async () => { harness = await startHarness(); });
@@ -590,5 +590,61 @@ test('customers who have not signed up show no tier, and Sign up adds the reward
     assert.deepEqual(u[0].eq, [['id', 'c1']]);
     assert.equal(u[0].payload.tags, 'team, rewards');
     assert.match(await t.page.textContent('#crm-record .loy-card'), /Silver member/);
+  } finally { await t.close(); }
+});
+
+// ---- v6 shell: Today, search, menu counts ----
+test('Today shows key numbers and needs-attention items that open the right page', async () => {
+  const t = await harness.open();
+  try {
+    const kpis = await t.page.$$eval('.cc-kpi span', (s) => s.map((x) => x.textContent));
+    assert.deepEqual(kpis, ['Collected this month', 'Owed to you', 'Open quotes', 'Orders in progress', 'Customers']);
+    assert.match(await t.page.textContent('.cc-kpi[data-id="invoices"] strong'), /\$380\.00/, 'balance = 480 total - 100 paid');
+    assert.match(await t.page.textContent('.cc-attention'), /Invoice overdue/);
+    await t.page.click('.cc-att[data-id="invoices"]');
+    assert.equal(await t.page.textContent('.cc-top h1'), 'Invoices');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('menu shows counts for new messages, overdue invoices and low stock', async () => {
+  const t = await harness.open();
+  try {
+    const count = (id) => t.page.$eval(`.owner-nav button[data-id="${id}"]`, (b) => b.querySelector('.cc-count')?.textContent || '');
+    assert.equal(await count('messages'), '1');
+    assert.equal(await count('invoices'), '1');
+    assert.equal(await count('stock'), '1');
+    assert.equal(await count('products'), '');
+  } finally { await t.close(); }
+});
+
+test('search finds a customer by phone digits and opens their record', async () => {
+  const t = await harness.open();
+  try {
+    await t.page.fill('#cc-search', '555-0100');
+    await t.page.waitForSelector('.cc-result');
+    const kinds = await t.page.$$eval('.cc-result small', (s) => s.map((x) => x.textContent));
+    assert.ok(kinds.includes('Customer'));
+    await t.page.click('.cc-result[data-view="contacts"]');
+    await t.page.waitForSelector('#crm-record');
+    assert.match(await t.page.textContent('#crm-record h2'), /Sam Rivera/);
+    await t.page.fill('#cc-search', 'PA-2026-000000001');
+    await t.page.keyboard.press('Enter');
+    assert.equal(await t.page.textContent('.cc-top h1'), 'Invoices');
+    await t.page.fill('#cc-search', 'zzzz');
+    assert.match(await t.page.textContent('#cc-search-results'), /Nothing matches/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('search results are escaped text, never markup', async () => {
+  const d = sampleData();
+  d.customer_contacts[0].full_name = '<img src=x onerror=alert(1)>Sam';
+  const t = await harness.open({ tables: d });
+  try {
+    await t.page.fill('#cc-search', 'sam');
+    await t.page.waitForSelector('.cc-result');
+    assert.equal(await t.page.$('#cc-search-results img'), null);
+    assert.deepEqual(t.dialogs, []);
   } finally { await t.close(); }
 });

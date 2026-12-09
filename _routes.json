@@ -14,6 +14,7 @@
     "/agreement-client.js",
     "/backend.js",
     "/bulk-media.js",
+    "/cc-shell.css",
     "/config.js",
     "/followups.js",
     "/intelligence.js",
