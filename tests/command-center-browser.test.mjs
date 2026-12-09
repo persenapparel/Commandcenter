@@ -482,3 +482,26 @@ test('Orders and Overview point to Christmas shop orders in Store Tracker', asyn
     } finally { await t.close(); }
   }
 });
+
+test('Store Tracker shows Christmas online orders first, newest first, with the date placed', async () => {
+  const t = await harness.open();
+  try {
+    const order = (id, status, created_at, paid) => ({ id, status, created_at, paid, total: 4500, refunded: 0, method: 'venmo', fulfillment: 'pickup', contact_name: 'Pat', email: 'p@example.com', phone: '555', items: [] });
+    const dashboard = {
+      metrics: { revenue: 4500, units: 1, remaining: 10, outstanding: 0, profit: null, unallocated: 0 },
+      stock: [{ name: 'Snow Hoodie', color: 'Red', size: 'M', sku: 'SH-R-M', available: 10, price: 4500, unit_cost: 1500, stock_id: '11111111-1111-4111-8111-111111111111' }],
+      online: [order('aaaaaaaa-0000-4000-8000-000000000001', 'expired', '2026-12-01T05:13:20Z', 0), order('d6bc2d0a-0000-4000-8000-000000000002', 'confirmed', '2026-12-09T16:00:47Z', 4500)],
+      pos: [], discounts: [],
+    };
+    await t.page.route('**/api/seasonal-store/**', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(dashboard) }));
+    await t.go('seasonal-tracker');
+    await t.page.waitForSelector('#christmas-online-orders h3');
+    const firstSection = await t.page.$eval('#seasonal-tracker-root section.owner-section h2', (h) => h.textContent);
+    assert.equal(firstSection, 'Online orders (2)');
+    const titles = await t.page.$$eval('#christmas-online-orders h3', (hs) => hs.map((h) => h.textContent));
+    assert.match(titles[0], /^Order D6BC2D0A · confirmed · placed Dec 9/);
+    assert.match(titles[1], /^Order AAAAAAAA · expired/);
+    assert.match(await t.page.textContent('#christmas-online-orders'), /1 active order\(s\) to handle/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
