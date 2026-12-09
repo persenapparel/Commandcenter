@@ -7,6 +7,7 @@ on:
       - 'supabase/functions/owner-order-alerts/**'
       - 'supabase/functions/owner-alerts/**'
       - 'supabase/migrations/20261209200000_owner_alerts.sql'
+      - 'supabase/migrations/20261209210000_owner_alerts_push.sql'
       - 'tests/owner-alerts*'
       - 'tests/owner-order-alerts*'
       - '.github/workflows/owner-order-alerts.yml'

@@ -1,13 +1,14 @@
 // @ts-nocheck
 // Persen Apparel owner alerts. Runs on the POS / Christmas shop project every 2 minutes (pg_cron).
-//  - New Christmas shop order  -> short text to the owner's phone (the shop already emails).
-//  - New website quote request or online order (storefront project) -> email + short text.
+//  - New Christmas shop order  -> phone alert (ntfy app) (the shop already emails).
+//  - New website quote request or online order (storefront project) -> email + phone alert.
 // It only READS orders, so it can never block or slow a checkout.
 // Uses the email secrets the Christmas shop already has (RESEND_TRANSACTIONAL_API_KEY, RESEND_RECEIPTS_FROM).
 
 const MAX_ATTEMPTS = 5;
 const OWNER_EMAIL = "service@persenapparel.com";
-const OWNER_TEXT = "6316440633@vtext.com"; // Verizon email-to-text for (631) 644-0633
+// Phone alerts go to the free ntfy app; the private topic name is kept in the database vault.
+const NTFY_URL = "https://ntfy.sh/";
 const ADMIN_URL = "https://admin.persenapparel.com/";
 const STOREFRONT_URL = "https://icxeuhkqxxhdkfdappio.supabase.co";
 // Public "publishable" key, the same one the storefront website serves in config.js.
@@ -28,7 +29,7 @@ export function buildMessage(source, row) {
     const pay = row.method === "venmo" ? "Venmo" : row.method === "cash" ? "cash" : clip(row.method, 20);
     const sms = clip("Persen: new Christmas order " + ref + " - " + (clip(row.name, 40) || "customer") + ", " +
       dollars(Number(row.total) / 100) + " " + pay + ", " + clip(row.fulfillment, 20) +
-      (row.items ? ". " + clip(row.items, 60) : "") + (row.phone ? ". " + clip(row.phone, 20) : ""), 155);
+      (row.items ? ". " + clip(row.items, 60) : ""), 155);
     return { sms };
   }
   const lines = source === "quote"
@@ -52,9 +53,8 @@ export function buildMessage(source, row) {
       '</td><td style="padding:6px 0;white-space:pre-wrap">' + escapeHTML(v) + "</td></tr>").join("") + "</table>" +
     '<p style="margin-top:18px"><a href="' + ADMIN_URL + '" style="background:#0c2547;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Open Command Center</a></p>' +
     '<p style="color:#789;font-size:12px">Persen Apparel · automatic alert</p></div>';
-  const contact = clip(source === "quote" ? (row.contact_phone || row.email) : (row.customer_phone || row.customer_email), 40);
   const sms = clip((source === "quote" ? "Persen: new quote - " : "Persen: new order - ") + what + (who ? " from " + who : "") +
-    (contact ? " " + contact : "") + " #" + ref, 155);
+    " #" + ref + ". Details in your email.", 155);
   return { subject, text, html, sms, replyTo: replyTo(source === "quote" ? row.email : row.customer_email) };
 }
 
@@ -79,7 +79,22 @@ export async function handle(req, env, fetchImpl = fetch) {
   const key = env.RESEND_TRANSACTIONAL_API_KEY || "", from = env.RESEND_RECEIPTS_FROM || "";
   if (!key || !from) return respond({ error: "Email not configured", waiting: true }, 503);
   const emailTo = env.OWNER_ALERT_TO || OWNER_EMAIL;
-  const texts = textTargets(env.OWNER_ALERT_TEXT_TO || OWNER_TEXT);
+  const texts = textTargets(env.OWNER_ALERT_TEXT_TO);
+  let topic = "";
+  try { const t = await db("/rpc/owner_alert_push_topic", { method: "POST", body: "{}" }); if (typeof t === "string" && /^[a-z0-9-]{20,64}$/.test(t)) topic = t; } catch { /* no push */ }
+  const push = async (title, message, tags) => {
+    const r = await fetchImpl(NTFY_URL + topic, { method: "POST", headers: { Title: title, Tags: tags, Priority: "high" }, body: message, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw Error("Phone alert rejected: " + r.status);
+    return "ntfy";
+  };
+  // Every phone channel (push first, then any email-to-text address); throws only if none worked.
+  const phone = async (title, message, tags, idemBase) => {
+    let okCount = 0, last = "No phone alert set";
+    if (topic) { try { await push(title, message, tags); okCount++; } catch (e) { last = e.message; } }
+    for (const t of texts) { try { await send(t, { subject: "Persen", text: message }, idemBase + "-" + t); okCount++; } catch (e) { last = e.message; } }
+    if (!okCount) throw Error(last);
+    return "phone";
+  };
   const send = async (to, payload, idem) => {
     const r = await fetchImpl("https://api.resend.com/emails", {
       method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json", "Idempotency-Key": idem },
@@ -93,10 +108,9 @@ export async function handle(req, env, fetchImpl = fetch) {
   // One-off test text, only for a caller that passed the secret check.
   const body = await req.json().catch(() => ({}));
   if (body && body.test === true) {
-    if (!texts.length) return respond({ error: "No text address set" }, 503);
     try {
-      for (const t of texts) await send(t, { subject: "Persen", text: "Persen: test alert - new order texts are working." }, "owner-text-test-" + new Date().toISOString().slice(0, 16) + "-" + t);
-      return respond({ test: "sent", to: texts.length });
+      await phone("Persen test alert", "New order alerts are working. You'll get one of these for every order.", "white_check_mark", "owner-text-test-" + new Date().toISOString().slice(0, 16));
+      return respond({ test: "sent" });
     } catch (e) { return respond({ test: "failed", detail: String(e.message).slice(0, 120) }, 502); }
   }
 
@@ -138,12 +152,11 @@ export async function handle(req, env, fetchImpl = fetch) {
         const m = buildMessage(source, row);
         let providerId = "";
         if (source === "christmas") {
-          // Text is the only new channel here, so it must succeed (retries otherwise).
-          if (!texts.length) throw Error("No text address set");
-          for (const t of texts) providerId = await send(t, { subject: "Persen", text: m.sms }, "owner-text-" + source + "-" + row.id + "-" + t);
+          // The phone alert is the only new channel here, so it must succeed (retries otherwise).
+          providerId = await phone("New Christmas order", m.sms, "christmas_tree", "owner-text-" + source + "-" + row.id);
         } else {
           providerId = await send(emailTo, { subject: m.subject, text: m.text, html: m.html, reply_to: m.replyTo }, "owner-alert-" + source + "-" + row.id);
-          for (const t of texts) await send(t, { subject: "Persen", text: m.sms }, "owner-text-" + source + "-" + row.id + "-" + t).catch(() => {});
+          await phone(source === "quote" ? "New quote request" : "New order", m.sms, "shopping_bags", "owner-text-" + source + "-" + row.id).catch(() => {});
         }
         await db(where, { method: "PATCH", body: JSON.stringify({ status: "sent", sent_at: new Date().toISOString(), provider_id: providerId.slice(0, 150), last_error: null }) });
         sent++;
