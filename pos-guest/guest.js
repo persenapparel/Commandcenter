@@ -56,6 +56,8 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
 
   const steps = ['review', 'phone', 'email', 'payment', 'confirm'];
   const paymentNames = Object.freeze({cash:'Cash', venmo:'Venmo', applecash:'Apple Cash'});
+  // Where to send Venmo / Apple Cash (owner approved Dec 8). The cashier and owner still confirm it arrived.
+  const payTo = Object.freeze({venmo:'@persenapparel', applecash:'(631) 644-0633'});
   const answers = {phone:'', email:'', payment:'', marketing:false, signature:'', exception:false};
   let phase = 'loading', snapshot = null, stepIndex = 0, busy = false;
   const doc = root.ownerDocument;
@@ -145,6 +147,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       line(panel, 'h1', 'Thank you!');
       line(panel, 'p', 'Your information was received. Please return the iPad to your cashier.', 'guest-muted');
       line(panel, 'div', 'Selected method: ' + paymentNames[answers.payment], 'guest-selected-payment');
+      if (payTo[answers.payment]) line(panel, 'div', 'Send ' + (snapshot ? snapshot.total : 'your total') + ' by ' + paymentNames[answers.payment] + ' to ' + payTo[answers.payment], 'guest-selected-payment');
       line(panel, 'p', 'Your cashier must verify payment and finish the order. This screen does not mean you have paid.', 'guest-notice');
       return;
     }
@@ -230,8 +233,8 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       line(options, 'legend', 'Payment method', 'guest-sr-only');
       const choices = [
         ['cash', '💵', 'Cash', 'Pay your cashier directly'],
-        ['venmo', 'V', 'Venmo', 'Your cashier will confirm the transfer'],
-        ['applecash', '●', 'Apple Cash', 'Your cashier will confirm the transfer']
+        ['venmo', 'V', 'Venmo', 'Send to ' + payTo.venmo + ' · your cashier confirms'],
+        ['applecash', '●', 'Apple Cash', 'Send to ' + payTo.applecash + ' · your cashier confirms']
       ];
       choices.forEach(choice => {
         const label = line(options, 'label', undefined, 'guest-payment-option');
@@ -264,7 +267,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin }) {
       line(panel, 'h1', 'One last thing.');
       line(panel, 'p', 'Please acknowledge your order before handing the iPad back.', 'guest-muted');
       const recap = line(panel, 'div', undefined, 'guest-confirm-recap');
-      line(recap, 'span', 'Payment choice: ' + paymentNames[answers.payment]);
+      line(recap, 'span', 'Payment choice: ' + paymentNames[answers.payment] + (payTo[answers.payment] ? ' · send to ' + payTo[answers.payment] : ''));
       line(recap, 'strong', snapshot.total);
       const signature = field(panel, 'Type your name to acknowledge the order', 'text', answers.signature, null);
       signature.addEventListener('input', () => { answers.signature = signature.value; });
