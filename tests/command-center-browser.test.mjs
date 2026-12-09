@@ -645,3 +645,24 @@ test('All Orders fits a phone screen', async () => {
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+test('All Orders: sales totals count only money received, by day placed', async () => {
+  const t = await harness.open();
+  try {
+    await openAllOrders(t, { manual: [{ id: 'm1', customer_name: 'Ann', title: 'Hoodie', quantity: 1, status: 'Completed', internal_notes: 'Price: $90.00\nPaid: Yes', created_at: new Date().toISOString(), contact_id: null },
+      { id: 'm2', customer_name: 'Bo', title: 'Tee', quantity: 1, status: 'Received', internal_notes: 'Price: $20.00\nPaid: No', created_at: new Date().toISOString(), contact_id: null }] });
+    const tiles = await t.page.$$eval('#all-orders-root .ao-tile', (x) => x.map((n) => n.innerText.replace(/\s+/g, ' ')));
+    assert.equal(tiles.length, 4);
+    assert.match(tiles[0], /Today \$90\.00 1 paid order$/, 'only the paid added order is today');
+    assert.match(tiles[3], /Christmas shop \(all\) \$45\.00 1 paid order$/, 'register sale counts; unpaid Christmas orders do not');
+    const r = await t.page.evaluate(() => window.PersenAllOrders.salesTotals([
+      { kind: 'register', created: '2026-12-09T10:00:00', received: 45 },
+      { kind: 'christmas', created: '2026-12-05T10:00:00', received: 30.1 },
+      { kind: 'website', created: '2026-11-30T10:00:00', received: 20 },
+      { kind: 'manual', created: '2026-12-09T09:00:00', received: 0 },
+      { kind: 'website', created: 'bad date', received: 5 },
+    ], new Date('2026-12-09T20:00:00')));
+    assert.deepEqual(r, { today: { amount: 45, count: 1 }, week: { amount: 75.1, count: 2 }, month: { amount: 75.1, count: 2 }, christmas: { amount: 75.1, count: 2 } });
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});

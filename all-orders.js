@@ -52,7 +52,7 @@ function fromChristmas(o) {
   return { kind: 'christmas', id: o.id, created: o.created_at, name: o.contact_name, phone: o.phone, email: o.email,
     what: items || 'Christmas order', total: Number(o.total) / 100, paidText: paid ? 'Paid · ' + (o.method === 'venmo' ? 'Venmo' : o.method) : 'Not paid yet · ' + (o.method === 'venmo' ? 'Venmo' : o.method),
     fulfillment: o.fulfillment === 'shipping' ? 'Shipping' : o.fulfillment === 'delivery' ? 'Delivery' : 'Pickup', status, stage: stageOf('christmas', o.status),
-    notes: o.gift_message ? 'Gift message: ' + o.gift_message : '', raw: o };
+    notes: o.gift_message ? 'Gift message: ' + o.gift_message : '', received: Math.max(0, Number(o.paid || 0) - Number(o.refunded || 0)) / 100, raw: o };
 }
 function fromWebsite(o, payments) {
   const paid = payments.filter((p) => p.order_id === o.id).reduce((n, p) => n + Number(p.amount || 0), 0);
@@ -60,7 +60,7 @@ function fromWebsite(o, payments) {
   return { kind: 'website', id: o.id, created: o.created_at, name: o.customer_name, phone: o.customer_phone, email: o.customer_email,
     what: [o.limited_item_title || o.title, o.item_size && 'Size ' + o.item_size, o.item_quantity && '×' + o.item_quantity].filter(Boolean).join(' '),
     total: total || null, paidText: total ? (paid >= total ? 'Paid' : paid > 0 ? 'Paid ' + usd(paid) + ' of ' + usd(total) : 'Not paid yet') : '',
-    fulfillment: o.fulfillment || '', status: o.status, stage: stageOf('website', o.status), notes: o.customer_notes ? 'Customer notes: ' + o.customer_notes : '', raw: o };
+    fulfillment: o.fulfillment || '', status: o.status, stage: stageOf('website', o.status), notes: o.customer_notes ? 'Customer notes: ' + o.customer_notes : '', received: paid, raw: o };
 }
 function fromManual(o, contacts) {
   const n = parseNotes(o.internal_notes); const c = contacts.find((x) => x.id === o.contact_id) || {};
@@ -68,11 +68,27 @@ function fromManual(o, contacts) {
   return { kind: 'manual', id: o.id, created: o.created_at, name: o.customer_name, phone: n.Phone || c.phone, email: n.Email || c.email,
     what: o.title + (o.quantity > 1 ? ' ×' + o.quantity : ''), total: Number.isFinite(price) ? price : null,
     paidText: n.Paid === 'Yes' ? 'Paid' : n.Paid === 'No' ? 'Not paid yet' : '', fulfillment: o.due_date ? 'Due ' + o.due_date : '',
-    status: o.status, stage: stageOf('manual', o.status), notes: n.rest, raw: o };
+    status: o.status, stage: stageOf('manual', o.status), notes: n.rest, received: n.Paid === 'Yes' && Number.isFinite(price) ? price : 0, raw: o };
 }
 function fromRegister(p) {
   return { kind: 'register', id: p.id, created: p.created_at, name: 'Walk-in customer', what: 'Register sale' + (p.returned ? ' (returned)' : ''),
-    total: Number(p.total) / 100, paidText: 'Paid in person' + (p.method ? ' · ' + p.method : ''), fulfillment: '', status: p.returned ? 'Returned' : 'Paid', stage: 'done', notes: '', raw: p };
+    total: Number(p.total) / 100, paidText: 'Paid in person' + (p.method ? ' · ' + p.method : ''), fulfillment: '', status: p.returned ? 'Returned' : 'Paid', stage: 'done', notes: '', received: Math.max(0, Number(p.net ?? (Number(p.total || 0) - Number(p.refund || 0)))) / 100, raw: p };
+}
+
+// Sales = money received (paid orders and register sales, less refunds), grouped by the day the order was placed.
+function salesTotals(orders, now = new Date()) {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const ranges = { today: day, week: day - 6 * 864e5, month: new Date(now.getFullYear(), now.getMonth(), 1).getTime() };
+  const out = {}; for (const k in ranges) out[k] = { amount: 0, count: 0 };
+  out.christmas = { amount: 0, count: 0 };
+  for (const o of orders) {
+    const r = Number(o.received) || 0; if (r <= 0) continue;
+    const t = Date.parse(o.created);
+    for (const k in ranges) if (Number.isFinite(t) && t >= ranges[k] && t <= now.getTime() + 864e5) { out[k].amount += r; out[k].count++; }
+    if (o.kind === 'christmas' || o.kind === 'register') { out.christmas.amount += r; out.christmas.count++; }
+  }
+  for (const k in out) out[k].amount = Math.round(out[k].amount * 100) / 100;
+  return out;
 }
 
 function mount() {
@@ -93,9 +109,10 @@ function mount() {
   const chips = E('div', null, 'ao-chips'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Show');
   const FILTERS = [['active', 'To do'], ['all', 'All'], ['christmas', 'Christmas'], ['website', 'Website'], ['manual', 'Added by you'], ['register', 'In person'], ['done', 'Done']];
   for (const [k, label] of FILTERS) { const b = E('button', label, 'ao-chip'); b.type = 'button'; b.dataset.filter = k; chips.append(b); }
+  const sales = E('section', null, 'ao-sales'); sales.setAttribute('aria-label', 'Sales totals');
   const formBox = E('div'); formBox.hidden = true;
   const list = E('div', null, 'ao-list');
-  root.replaceChildren(head, E('p', 'Every order in one place: Christmas shop, website, ones you added, and in-person sales. Newest first.', 'owner-mini'), search, chips, status, formBox, list);
+  root.replaceChildren(head, E('p', 'Every order in one place: Christmas shop, website, ones you added, and in-person sales. Newest first.', 'owner-mini'), sales, search, chips, status, formBox, list);
 
   async function token() {
     if (!PA?.ready) throw Error('Account connection unavailable.');
@@ -143,6 +160,10 @@ function mount() {
     const shown = visible();
     const todo = orders.filter((o) => ['new', 'making', 'ready'].includes(o.stage)).length;
     title.textContent = 'All Orders (' + orders.length + ')';
+    const tot = salesTotals(orders);
+    const tile = (label, x) => { const d = E('div', null, 'ao-tile'); d.append(E('span', label, 'ao-tile-label'), E('strong', usd(x.amount), 'ao-tile-amount'), E('span', x.count + ' paid order' + (x.count === 1 ? '' : 's'), 'ao-tile-sub')); return d; };
+    sales.replaceChildren(tile('Today', tot.today), tile('Last 7 days', tot.week), tile('This month', tot.month), tile('🎄 Christmas shop (all)', tot.christmas),
+      E('p', 'Money received: paid orders and in-person sales, less refunds. Unpaid orders are not counted.' + (problems.length ? ' Some orders did not load, so these may be low.' : ''), 'ao-sales-note'));
     status.textContent = (problems.length ? '⚠ Some orders could not load: ' + problems.join(' · ') + '. ' : '') + todo + ' order(s) to do.';
     list.replaceChildren(...(shown.length ? shown.map(card) : [E('div', filter === 'active' ? 'Nothing to do right now. Tap "All" to see every order.' : 'No orders match.', 'owner-empty')]));
   }
@@ -268,5 +289,5 @@ function mount() {
   chips.addEventListener('click', (e) => { const b = e.target.closest('[data-filter]'); if (!b) return; filter = b.dataset.filter; draw(); });
   load();
 }
-window.PersenAllOrders = { mount, parseNotes, buildNotes };
+window.PersenAllOrders = { salesTotals, mount, parseNotes, buildNotes };
 })();
