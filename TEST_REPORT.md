@@ -2,6 +2,14 @@
 
 Only tests that were actually run are marked as passing. Anything not run is listed with the reason.
 
+## Run 10: 2026-12-09 (production-readiness review)
+- **Live health (curl):** persenapparel.com 200; admin.persenapparel.com 200; `/receipt-print.js` 200; repo-only files (`/PROJECT_STATUS.md`, `/supabase/functions/...`) 404; pos.persenapparel.com 302 to Cloudflare Access sign-in.
+- **Live = code:** live `admin.js`, `receipt-print.js`, `invoice-receipts.js`, `backend.js` and the home page are byte-identical to `main` (`4237d3b`).
+- **Command Center:** browser suite 23/23 and routes 7/7 PASS on branch `claude/cc-review-fixes` (`f8e41c4`).
+- **POS:** GitHub Actions "Persen POS development checks" PASS on `claude/pos-ci-on-push` (`22120a4`, run 48362327629). Local suite 23/23 on the live code (Run 9).
+- **Shop quote form:** live `config.js` has `guestQuoteEnabled: false`; visitors without an account are asked to sign in, and signed-in quotes insert into `quote_requests`. No quote requests go to the missing guest table.
+- NOT RUN: real orders, real payments, the iPad, the Epson printer, live database queries.
+
 ## Run 9: 2026-12-09 (POS clean look; branch `claude/pos-clean-look`; deployed as `dfea89b`, Cloudflare build success)
 - Full local POS suite: **23/23 steps PASS**.
 - New `pos/tests/clean-look.test.cjs` (3 tests, PASS): stylesheet loaded last and shipped by the build; every rule is scoped to the clean look (Simple black untouched); automatic holiday is December only.
