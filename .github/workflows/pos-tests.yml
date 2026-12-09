@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - feature/persen-pos-foundation
+      # The live POS branch and POS work branches: every change is tested after it is pushed.
+      - pos-domain-hostname-20261119
+      - 'claude/pos-**'
     paths:
       - 'pos/**'
       - 'supabase/functions/pos-receipt-email/**'
