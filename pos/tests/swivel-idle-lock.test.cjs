@@ -44,27 +44,27 @@ function harness({mountShowroom=false,documentAvailability,role='cashier'}={}){
   event(type){let prevented=false,stopped=false;events[type]({preventDefault(){prevented=true},stopImmediatePropagation(){stopped=true}});return {prevented,stopped}}
  };
 }
-test('30-second idle gate closes top-layer dialogs and makes underlying cashier inert',async()=>{
+test('2-minute idle gate closes top-layer dialogs and makes underlying cashier inert',async()=>{
  const h=harness();await h.start();assert.equal(h.document.body.dataset.employeeHome,'true');h.dialog.open=true;
- h.time(29999);h.tick();assert.equal(h.bridge.state().locked,false);
- h.time(30000);h.tick();assert.equal(h.bridge.state().locked,true);
+ h.time(119999);h.tick();assert.equal(h.bridge.state().locked,false);
+ h.time(120000);h.tick();assert.equal(h.bridge.state().locked,true);
  assert.equal(h.main.inert,true);assert.equal(h.header.inert,true);assert.equal(h.dialog.open,false);
  assert.equal(h.element('swivel-overlay').hidden,false);
  assert.equal(h.element('swivel-keep-customer').hidden,true);
  h.element('swivel-return-badge').value='wrong';await h.submit();assert.equal(h.main.inert,true);
  h.element('swivel-return-badge').value='correct';await h.submit();
  assert.equal(h.main.inert,false);assert.equal(h.element('swivel-overlay').hidden,true);
- h.time(59999);h.tick();assert.equal(h.bridge.state().locked,false);
- h.time(60000);h.tick();assert.equal(h.bridge.state().locked,true);
+ h.time(239999);h.tick();assert.equal(h.bridge.state().locked,false);
+ h.time(240000);h.tick();assert.equal(h.bridge.state().locked,true);
 });
 test('activity resets idle deadline but an event after suspended timers is blocked before cart mutation',async()=>{
  const h=harness();await h.start();h.time(20000);h.event('pointerdown');
- h.time(49000);h.tick();assert.equal(h.bridge.state().locked,false);
- h.time(50001);assert.deepEqual(h.event('keydown'),{prevented:true,stopped:true});
+ h.time(139000);h.tick();assert.equal(h.bridge.state().locked,false);
+ h.time(140001);assert.deepEqual(h.event('keydown'),{prevented:true,stopped:true});
  assert.equal(h.bridge.state().locked,true);
 });
 test('backgrounding locks cashier immediately and never interrupts customer entry',async()=>{
- const h=harness();await h.start();h.phase('guest');h.time(31000);h.tick();
+ const h=harness();await h.start();h.phase('guest');h.time(121000);h.tick();
  assert.equal(h.bridge.state().locked,false);
  h.document.hidden=true;h.event('visibilitychange');assert.equal(h.bridge.state().locked,false);
  h.phase('payment');h.event('visibilitychange');assert.equal(h.bridge.state().locked,true);
@@ -75,18 +75,18 @@ test('actual cashier mounts navigation with all release gates off and synchronou
  assert.deepEqual({...n.features},{estimate:false,invoice:false,preorder:false,paidPreorder:false});
  assert.equal(n.isAuthorized(),true);assert.equal(n.isCartClear(),true);assert.equal(n.getPreorderAdapter(),null);
  assert.equal(h.element('employee-home-invoice').disabled,true);assert.equal(h.element('employee-home-estimate').disabled,true);assert.equal(h.element('employee-home-preorder').disabled,true);
- h.simulatePrivateView();h.time(29999);h.tick();assert.equal(h.closedViews(),0);
- h.time(30000);h.tick();assert.equal(h.closedViews(),1);assert.equal(n.host.hidden,true);assert.equal(h.main.inert,true);assert.equal(n.isAuthorized(),false);
+ h.simulatePrivateView();h.time(119999);h.tick();assert.equal(h.closedViews(),0);
+ h.time(120000);h.tick();assert.equal(h.closedViews(),1);assert.equal(n.host.hidden,true);assert.equal(h.main.inert,true);assert.equal(n.isAuthorized(),false);
  h.element('swivel-return-badge').value='correct';await h.submit();assert.equal(n.host.hidden,true);assert.equal(h.closedViews(),1);
 });
 
 test('one-shot timer follows the precise activity deadline independently of the polling interval',async()=>{
- const h=harness();await h.start();assert.equal(h.deadline(),30000);
- h.time(12345);h.event('pointerdown');assert.equal(h.deadline(),42345);
- h.time(42344);h.fireDeadline();assert.equal(h.bridge.state().locked,false);assert.equal(h.deadline(),42345);
- h.time(42345);h.fireDeadline();assert.equal(h.bridge.state().locked,true);assert.equal(h.main.inert,true);
- h.element('swivel-return-badge').value='correct';await h.submit();assert.equal(h.deadline(),72345);
- h.time(72345);h.fireDeadline();assert.equal(h.bridge.state().locked,true);
+ const h=harness();await h.start();assert.equal(h.deadline(),120000);
+ h.time(12345);h.event('pointerdown');assert.equal(h.deadline(),132345);
+ h.time(132344);h.fireDeadline();assert.equal(h.bridge.state().locked,false);assert.equal(h.deadline(),132345);
+ h.time(132345);h.fireDeadline();assert.equal(h.bridge.state().locked,true);assert.equal(h.main.inert,true);
+ h.element('swivel-return-badge').value='correct';await h.submit();assert.equal(h.deadline(),252345);
+ h.time(252345);h.fireDeadline();assert.equal(h.bridge.state().locked,true);
 });
 
 
@@ -98,7 +98,7 @@ test('idle lock invalidates pending document availability and unlock refreshes i
  await h.start();
  assert.equal(requests.length,1);
  assert.equal(h.element('employee-home-estimate').disabled,true);
- h.time(30000);h.fireDeadline();
+ h.time(120000);h.fireDeadline();
  assert.equal(h.element('employee-home-estimate').disabled,true);
  h.element('swivel-return-badge').value='correct';await h.submit();
  assert.equal(requests.length,2);
@@ -107,7 +107,7 @@ test('idle lock invalidates pending document availability and unlock refreshes i
  assert.equal(h.element('employee-home-invoice').disabled,false);
  requests[0]({estimate:false,invoice:false});await flush();
  assert.equal(h.element('employee-home-estimate').disabled,false);
- h.time(60000);h.fireDeadline();
+ h.time(240000);h.fireDeadline();
  assert.equal(h.element('employee-home-estimate').disabled,true);
  h.element('swivel-return-badge').value='correct';await h.submit();
  assert.equal(requests.length,3);

@@ -52,7 +52,7 @@ test('local pending recovery or active showroom blocks competing transactions bu
 });
 test('layout scopes hidden and landscape rules to employee home; existing lock path remains',()=>{
  assert.ok(css.includes('repeat(4,minmax(0,1fr))')&&css.includes('#employee-home [hidden]'));
- assert.ok(src.includes('Date.now()-lastActivity<30000')&&src.includes('await bridge.unlockNextSale(badge)')&&src.includes('coverCashier(true)'));
+ assert.ok(src.includes('Date.now()-lastActivity<IDLE_LOCK_MS')&&src.includes('const IDLE_LOCK_MS=120000')&&src.includes('await bridge.unlockNextSale(badge)')&&src.includes('coverCashier(true)'));
  assert.match(src,/state\(\)\?\.phase!=='cashier'\|\|!canUseRegister\(\)/);
 });
 
