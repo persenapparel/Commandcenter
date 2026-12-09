@@ -14,6 +14,10 @@ const KINDS={
  order:o=>({title:'ORDER',number:shortId(o.id),rows:[['Date',when(o.created_at)],['Customer',o.customer_name],['Phone',o.customer_phone],['Email',o.customer_email],['Status',o.status],['Payment',o.payment_status],['Pickup / ship',o.fulfillment],['Source',o.order_source],['Tracking',o.tracking_reference]],
   items:[{name:o.limited_item_title||o.title||'Order item',detail:[o.collection_name,o.item_size&&('Size '+o.item_size)].filter(Boolean).join(' · '),qty:o.item_quantity,amount:o.item_subtotal}],
   total:o.item_subtotal,notes:[['Customer notes',o.customer_notes]]}),
+ christmas:o=>{const c=v=>Number.isFinite(Number(v))?Number(v)/100:null;const items=(Array.isArray(o.items)?o.items:[]).map(l=>({name:l.name,detail:[l.color,l.size&&('Size '+l.size)].filter(Boolean).join(' · '),qty:l.qty,amount:c(Number(l.qty)*Number(l.unit_price))}));
+  const extra=[];if(Number(o.discount_cents)>0)extra.push(['Discount','-'+money(c(o.discount_cents))]);if(Number(o.shipping_cents)>0)extra.push(['Shipping',money(c(o.shipping_cents))]);
+  return {title:'CHRISTMAS ORDER',number:shortId(o.id),rows:[['Date',when(o.created_at)],['Customer',o.contact_name],['Phone',o.phone],['Email',o.email],['Status',o.status],['Payment',(o.method==='venmo'?'Venmo':o.method)+(Number(o.paid)>=Number(o.total)&&Number(o.total)>0?' · paid':' · not paid yet')],['Pickup / ship',o.fulfillment],['Address',o.address]],
+  items,totals:extra,total:c(o.total),notes:[['Gift message',o.gift_message]]}},
  'manual-order':o=>({title:'ORDER',number:shortId(o.id),rows:[['Customer',o.customer_name],['Status',o.status],['Due',day(o.due_date)]],
   items:[{name:o.title||'Order',qty:o.quantity}]}),
  quote:q=>({title:'QUOTE REQUEST',number:shortId(q.id),rows:[['Date',when(q.created_at)],['Name',q.name],['Email',q.email],['Type',q.category],['Quantity',q.quantity],['Status',q.status]],

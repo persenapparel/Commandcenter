@@ -1,0 +1,35 @@
+/* All Orders screen. Big, finger-friendly controls; works on a phone. */
+#all-orders-root .ao-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#all-orders-root .ao-head h2{margin:0;flex:1 1 auto}
+#all-orders-root .ao-search{width:100%;margin:10px 0;font-size:16px;min-height:44px}
+#all-orders-root .ao-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+#all-orders-root .ao-chip{flex:0 0 auto;min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid #c9d5e3;background:#fff;color:#0c2547;font:inherit;font-weight:700;cursor:pointer}
+#all-orders-root .ao-chip[aria-pressed="true"]{background:#0c2547;color:#fff;border-color:#0c2547}
+#all-orders-root .ao-list{display:grid;gap:12px;margin-top:12px}
+#all-orders-root .ao-card{background:#fff;border:1px solid #d8e1eb;border-left:6px solid #9fb3c8;border-radius:14px;padding:14px 16px}
+#all-orders-root .ao-card.ao-new{border-left-color:#d97706}
+#all-orders-root .ao-card.ao-making{border-left-color:#2563eb}
+#all-orders-root .ao-card.ao-ready{border-left-color:#059669}
+#all-orders-root .ao-card.ao-cancelled{opacity:.7}
+#all-orders-root .ao-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+#all-orders-root .ao-name{font-size:18px;display:block;color:#0c2547}
+#all-orders-root .ao-sub{color:#5b6b7f;font-size:13px;margin-top:2px}
+#all-orders-root .ao-pill{flex:0 0 auto;font-size:12px;font-weight:800;padding:5px 10px;border-radius:999px;background:#eef2f7;color:#334155;white-space:nowrap}
+#all-orders-root .ao-pill-new{background:#fef3c7;color:#92400e}
+#all-orders-root .ao-pill-making{background:#dbeafe;color:#1e40af}
+#all-orders-root .ao-pill-ready{background:#d1fae5;color:#065f46}
+#all-orders-root .ao-what{margin:10px 0 4px;font-weight:700;color:#0c2547}
+#all-orders-root .ao-facts,#all-orders-root .ao-notes{margin:2px 0;color:#334155;white-space:pre-wrap}
+#all-orders-root .ao-notes{color:#5b6b7f;font-size:14px}
+#all-orders-root .ao-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#all-orders-root .ao-actions .btn{min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
+#all-orders-root .ao-status{border-top:1px dashed #d8e1eb;padding-top:10px}
+#all-orders-root .ao-form{display:grid;gap:10px;margin:12px 0;border:2px solid #0c2547}
+#all-orders-root .ao-field{display:grid;gap:4px}
+#all-orders-root .ao-field .field,#all-orders-root .ao-field .textarea{font-size:16px;min-height:44px}
+#all-orders-root .ao-check{display:flex;align-items:center;gap:8px;font-weight:700;min-height:44px}
+#all-orders-root .ao-check input{width:22px;height:22px}
+@media (max-width:640px){
+  #all-orders-root .ao-top{flex-direction:column}
+  #all-orders-root .ao-actions .btn{flex:1 1 calc(50% - 8px);justify-content:center}
+}
