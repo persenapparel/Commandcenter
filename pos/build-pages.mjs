@@ -56,7 +56,7 @@ await mkdir(join(dest,'assets'),{recursive:true});
 await copyFile(join('assets','persen-logo.png'),join(dest,'assets','persen-logo.png'));
 await copyFile(join('pos','christmas-tree.svg'),join(dest,'christmas-tree.svg'));
 await copyFile(join('pos','christmas-garland.svg'),join(dest,'christmas-garland.svg'));
-for(const f of ['pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','staff-badge-print.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js','showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','showroom-navigation.js','preorder-checkout-model.js','preorder-receipt.js','preorder-checkout-view.js','preorder-inquiry-contract.js','preorder-recovery-panel.js','showroom-inquiry-recovery.js','showroom-inquiry-recovery-panel.js','showroom-inquiry-adapter.js']){
+for(const f of ['pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','staff-badge-print.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js','showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','showroom-navigation.js','preorder-checkout-model.js','preorder-receipt.js','preorder-checkout-view.js','preorder-inquiry-contract.js','preorder-recovery-panel.js','showroom-inquiry-recovery.js','showroom-inquiry-recovery-panel.js','showroom-inquiry-adapter.js','pin-pad.js']){
  await copyFile(join('pos',f),join(dest,f));
 }
 // Estimate validation is shared between browser and Edge Function; fail build on drift.
@@ -100,7 +100,7 @@ for(const f of ['register.html','display.html','index.html','admin.html','invent
  // Staging-only warnings ("not approved for live selling" etc.) stay visible in staging builds and are hidden in production.
  if(production)s=s.replaceAll(' data-staging-only>',' data-staging-only hidden>');
  if(f==='register.html'){
-  for(const script of ['register.js','staff-badge-print.js','secure-handoff-browser.js','swivel-mode.js']){
+  for(const script of ['register.js','staff-badge-print.js','secure-handoff-browser.js','swivel-mode.js','pin-pad.js']){
    s=s.replace('src="'+script+'"','src="'+script+'?v='+assetVersion+'"');
   }
  }
@@ -137,6 +137,8 @@ await writeFile(join(dest,'_headers'),[
  '/secure-handoff-browser.js',
  '  Cache-Control: no-store',
  '/swivel-mode.js',
+ '  Cache-Control: no-store',
+ '/pin-pad.js',
  '  Cache-Control: no-store',
  ''].join('\n'));
 await writeFile(join(dest,'deployment.json'),JSON.stringify({environment,commit:/^[a-f0-9]{40}$/i.test(commit||'')?commit:null,guestEntryUrl:guestEntry,guestOrigin:new URL(guestEntry).origin})+'\n');
