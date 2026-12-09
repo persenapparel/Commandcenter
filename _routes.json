@@ -29,6 +29,7 @@
     "/styles.css",
     "/all-orders.js",
     "/all-orders.css",
-    "/layout.css"
+    "/layout.css",
+    "/fix-it.js"
   ]
 }

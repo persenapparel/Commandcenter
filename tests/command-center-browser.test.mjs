@@ -729,3 +729,31 @@ test('All Orders: Edit details on a Christmas order sends only contact fields', 
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+test('Fix it: asks first, refuses to reload when offline, and reloads cleanly when online', async () => {
+  for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+    const t = await harness.open({ viewport });
+    try {
+      const btn = t.page.locator('.owner-header [data-fix-it]');
+      assert.ok(await btn.isVisible(), 'Fix it is in the top bar at ' + viewport.width);
+      await t.page.evaluate(() => { window.__marker = 1; });
+      t.page.dialogAnswer = false; await btn.click(); await t.page.waitForTimeout(300);
+      assert.equal(await t.page.evaluate(() => window.__marker), 1, 'Cancel does nothing');
+      // Offline: the page must stay as it is.
+      await t.page.route('**/index.html?ping=*', (r) => r.abort());
+      t.page.dialogAnswer = true; await btn.click();
+      await t.page.waitForFunction(() => /No internet connection/.test(document.getElementById('owner-toast').textContent));
+      assert.equal(await t.page.evaluate(() => window.__marker), 1, 'no reload while offline');
+      assert.equal(await btn.isEnabled(), true);
+      await t.page.unroute('**/index.html?ping=*');
+      // Online: reloads with fresh files, then cleans the address bar and confirms.
+      await Promise.all([t.page.waitForEvent('load'), btn.click()]);
+      await t.page.locator('[data-click="view"][data-id="overview"]:visible').first().waitFor();
+      assert.equal(await t.page.evaluate(() => window.__marker), undefined, 'page reloaded');
+      assert.doesNotMatch(t.page.url(), /fixed=/);
+      await t.page.waitForFunction(() => /Fixed/.test(document.getElementById('owner-toast').textContent), null, { timeout: 5000 });
+      assert.ok(t.dialogs.some((d) => /orders, customers and payments are saved/.test(d)));
+      assert.deepEqual(t.errors, []);
+    } finally { await t.close(); }
+  }
+});

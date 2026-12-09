@@ -50,3 +50,8 @@
 .cc-todo-tile:first-child{grid-column:1/-1}
 @media (max-width:1100px){.cc-todo{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.cc-todo{grid-template-columns:1fr;gap:8px}.cc-todo-tile{min-height:60px;padding:10px 14px}}
+/* Fix it button in the top bar */
+.owner-header .cc-fix{background:#ffffff1a;color:#fff;border-color:#ffffff40}
+.owner-header .cc-fix:hover{background:#ffffff2e}
+.owner-header .cc-fix:disabled{opacity:.7;cursor:wait}
+@media (max-width:900px){#owner-toast{bottom:calc(80px + env(safe-area-inset-bottom, 0px))}}
