@@ -268,6 +268,8 @@ function crmList(title,list,fn,empty){return `<div class="crm-related"><h4>${tit
  * Only customers tagged "rewards" are members. Spend = payments received this season
  * on the customer's invoices. POS event sales and online drop orders do not count. */
 const LOY=()=>window.PersenLoyalty;
+// Read-only access for other dashboard modules (Marketing Center growth tools).
+window.PersenCC=Object.freeze({data:()=>data,loyaltyFor:c=>loyaltyFor(c)});
 function loyaltyFor(c){
  if(!LOY())return null;
  const inv=new Set(crmLinks(c).invoices.filter(i=>i.document_type!=='Estimate').map(i=>i.id));

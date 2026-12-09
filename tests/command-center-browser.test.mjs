@@ -648,3 +648,42 @@ test('search results are escaped text, never markup', async () => {
     assert.deepEqual(t.dialogs, []);
   } finally { await t.close(); }
 });
+
+// ---- Marketing Center: growth plan and audiences ----
+test('Marketing opens on the Growth Plan with moments, checklist and lists', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('marketing');
+    await t.page.waitForSelector('.mkt-score');
+    assert.match(await t.page.textContent('.mkt-score'), /Marketing health: \d of 4/);
+    assert.ok(await t.page.$('.mkt-moment'), 'no selling moments listed');
+    await t.page.click('.mkt-moment [data-mkt="moment-kit"]');
+    assert.match(await t.page.textContent('.mkt-moment .mkt-kit'), /#PersenApparel/);
+    await t.page.click('.mkt-moment [data-mkt="moment-task"]');
+    await waitForToast(t, /Reminder added/);
+    const ins = await t.writes('insert', 'business_tasks');
+    assert.equal(ins.length, 1);
+    assert.match(ins[0].payload.title, /^Marketing: /);
+    await t.page.click('.mkt-moment [data-mkt="moment-email"]');
+    await t.page.waitForSelector('#mkt-campaign-form');
+    assert.ok(await t.page.$('#mkt-kit-panel'), 'builder shows the social & text kit');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Who to Reach lists people with personal email links, escaped', async () => {
+  const d = sampleData();
+  d.quote_requests[0].name = '<b>Sam</b> Rivera';
+  d.quote_requests[0].created_at = '2026-01-01T10:00:00Z';
+  const t = await harness.open({ tables: d });
+  try {
+    await t.go('marketing');
+    await t.page.waitForSelector('.mkt-score');
+    await t.page.click('[data-mkt="seg-open"][data-key="quotes"]');
+    await t.page.waitForSelector('#seg-quotes .mkt-person');
+    assert.equal(await t.page.$('#seg-quotes .mkt-person b'), null, 'names must be text');
+    const href = await t.page.getAttribute('#seg-quotes .mkt-person a[href^="mailto:"]', 'href');
+    assert.match(href, /^mailto:sam%40example\.com\?subject=/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
