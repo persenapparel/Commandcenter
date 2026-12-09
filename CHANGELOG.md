@@ -2,6 +2,9 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: Customer screen shows Venmo @persenapparel and Apple Cash (631) 644-0633 (built; owner switches it on)
+- Branch `claude/pos-guest-payto` (`2dd41cf`) on top of the live customer screen's commit `0e21c82`. Cloudflare preview `7b04ef14.commandcenter-4yg.pages.dev/pos-guest/`. Goes live when `POS_GUEST_ENTRY_URL` is changed in Cloudflare (steps in PROJECT_STATUS.md P2-8).
+
 ## 2026-12-09: POS phone-style PIN keypad (owner approved; deployed)
 - Deployed: merge `42c23d0` on `pos-domain-hostname-20261119`; the Cloudflare build succeeded. Rollback: redeploy `776c4f4`.
 - New `pos/pin-pad.js`: a 1-9 / Clear 0 ⌫ dial under every PIN field; the iPad keyboard stays closed. No database change. Tests in TEST_REPORT.md Run 8.
