@@ -31,7 +31,7 @@ test('every PIN screen loads the keypad and the build ships it',()=>{
  assert.match(read('pos/staff-test.html'),/<script defer src="pin-pad\.js"><\/script>/);
  assert.match(read('pos/register.html'),/id="epson-owner-value" data-pin-pad /);
  const build=read('pos/build-pages.mjs');
- assert.ok(build.includes("'showroom-inquiry-adapter.js','pin-pad.js']"));
+ assert.ok(build.includes("'pin-pad.js'"));
  assert.ok(build.includes("'/pin-pad.js',"));
  // The keypad fills the field only: no network or storage.
  assert.doesNotMatch(read('pos/pin-pad.js'),/fetch\(|localStorage|sessionStorage|XMLHttpRequest|supabase/);

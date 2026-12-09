@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="epson-center.css">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="../config.js"></script><script defer src="../backend.js"></script>
-<script defer src="epson-center.js"></script><script defer src="admin.js"></script>
+<script defer src="epson-center.js"></script><script defer src="daily-summary.js"></script><script defer src="admin.js"></script>
 </head><body>
 <header class="top"><div class="brand"><img src="assets/persen-logo.png" alt="" onerror="this.hidden=true">PERSEN <span>POS</span><small>BACK OFFICE</small></div>
 <nav><a href="index.html">Dashboard</a><a href="inventory.html">Sales Products &amp; Inventory</a><a href="register.html">Open Cashier</a><a href="#customer-insights">Customer Responses</a><a href="#print-center">Epson Print Center</a></nav></header>
@@ -57,6 +57,11 @@
   <div class="epson-queues"><div><h3>Recent receipts</h3><div id="epson-receipt-list" aria-live="polite"></div></div><div><h3>Recent drawer commands</h3><div id="epson-drawer-list" aria-live="polite"></div></div></div>
   <div class="epson-actions"><a href="https://github.com/persenapparel/Commandcenter/blob/feature/pos-epson-t20iv-staging-20261113/pos/epson-station/START-HERE.md" target="_blank" rel="noopener noreferrer">Windows Epson station setup guide ↗</a><a href="register.html">Open cashier register ↗</a></div>
  </section>
+<section class="surface daily-summary" id="daily-summary" aria-labelledby="daily-summary-title">
+ <div class="section-head"><div><span class="eyebrow">DAILY SALES</span><h2 id="daily-summary-title">Daily sales summary</h2></div>
+ <div class="daily-actions"><label>Day <input type="date" id="daily-summary-date"></label><button type="button" id="daily-summary-print" disabled>🧾 Print summary</button></div></div>
+ <div id="daily-summary-body"><p class="daily-items">Sign in to see today's sales.</p></div>
+</section>
 <section class="surface customer-insights" id="customer-insights" aria-labelledby="customer-insights-title">
  <div class="section-head insights-head">
   <div><span class="eyebrow">05 · CUSTOMER RESPONSES</span><h2 id="customer-insights-title">Checkout Insights</h2></div>

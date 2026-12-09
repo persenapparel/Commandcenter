@@ -45,3 +45,14 @@ footer{text-align:center;padding:0 20px 30px;color:#778ca6;font-size:11px}
 .response-items{font-size:13px;color:#395c85;line-height:1.7}.insights-privacy{margin-top:17px}
 @media(max-width:780px){.insights-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.insights-filters{grid-template-columns:1fr}.response-grid{grid-template-columns:1fr}}
 @media(max-width:500px){.insights-head{align-items:flex-start}.insights-actions{width:100%}.insights-actions button{flex:1}.response-card{grid-template-columns:1fr}.response-total{font-size:16px}}
+
+/* Daily sales summary (daily-summary.js) */
+.daily-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.daily-actions label{display:flex;gap:8px;align-items:center;font-weight:700}
+.daily-actions input{margin:0;width:auto}
+.daily-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px}
+.daily-tile{border:1px solid #e3e6eb;border-radius:14px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:3px}
+.daily-tile strong{font-size:24px;color:#0c2547}
+.daily-tile span{font-weight:700}
+.daily-tile small{color:#6b7380}
+.daily-items{color:#4b5563;margin-top:12px}
