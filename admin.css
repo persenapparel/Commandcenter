@@ -184,3 +184,11 @@
 .crm-delete{background:#b42318;color:#fff;border-color:#b42318}
 .crm-delete:disabled{opacity:.6;cursor:wait}
 @media(max-width:850px){.crm-layout{grid-template-columns:1fr}.crm-list-panel{position:static;max-height:none}.crm-list{max-height:420px}.crm-layout.has-selection .crm-record{order:-1}}
+
+/* Follow-up reminders */
+.fu-panel{border-left:4px solid #2875e8}.fu-panel.fu-clear{border-left-color:#2f9e6b}.fu-panel.fu-clear h2{margin:2px 0 4px}
+.fu-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}.fu-item{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid #e1e8f2;border-radius:12px;background:#fff}
+.fu-item p{margin:3px 0 0;font-size:13px;color:#5d7090}.fu-item strong{overflow-wrap:anywhere}.fu-actions{display:flex;gap:6px;flex-wrap:wrap}
+.fu-overdue .fu-due{color:#b42318;font-weight:800}.fu-today .fu-due{color:#9a5b00;font-weight:800}.fu-item.fu-overdue{border-color:#f3c0bb;background:#fff8f7}.fu-item.fu-today{border-color:#f1d9a6;background:#fffbf2}
+.fu-suggest{border-style:dashed}.fu-head{margin:18px 0 4px;font-size:15px}.fu-head.fu-overdue{color:#b42318}
+.fu-edit{margin-top:18px}.fu-edit summary{cursor:pointer;font-weight:800;color:#0b356d;padding:8px 0}

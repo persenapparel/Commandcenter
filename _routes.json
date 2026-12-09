@@ -15,6 +15,7 @@
     "/backend.js",
     "/bulk-media.js",
     "/config.js",
+    "/followups.js",
     "/intelligence.js",
     "/inventory-hub.css",
     "/inventory-hub.js",

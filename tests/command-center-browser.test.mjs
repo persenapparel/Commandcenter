@@ -429,3 +429,89 @@ test('customer text is shown as text, never run as code', async () => {
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+// ---- Follow-up reminders ----
+function followupTables() {
+  const d = sampleData();
+  const day = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  d.business_tasks = [
+    { id: 't1', title: 'Call Sam', status: 'Open', priority: 'High', due_date: day(0), created_at: new Date().toISOString() },
+    { id: 't2', title: 'Send mockup to Lee', customer_name: 'Lee Park', status: 'Open', priority: 'Normal', due_date: day(-2), created_at: new Date().toISOString() },
+    { id: 't3', title: 'Order blanks', status: 'Open', priority: 'Normal', due_date: day(5), created_at: new Date().toISOString() },
+    { id: 't4', title: 'Old task', status: 'Done', priority: 'Normal', due_date: day(-9), created_at: new Date().toISOString() },
+  ];
+  const old = new Date(Date.now() - 6 * 86400000).toISOString();
+  d.business_invoices = [...d.business_invoices, { id: 'e9', invoice_number: 'PA-2026-0042', document_type: 'Estimate', status: 'Sent', total: 300, customer_name: 'Rocky Point Fishing Club', line_items: [], created_at: old, updated_at: old }];
+  return { d, day };
+}
+
+test('overview shows overdue and today follow-ups, and the tab title counts them', async () => {
+  const { d } = followupTables();
+  const t = await harness.open({ tables: d });
+  try {
+    const panel = await t.page.textContent('.fu-panel');
+    assert.match(panel, /2 due today or overdue/);
+    assert.match(panel, /Send mockup to Lee/);
+    assert.match(panel, /2 days overdue/);
+    assert.match(panel, /Call Sam/);
+    assert.doesNotMatch(panel, /Order blanks|Old task/);
+    assert.match(panel, /Rocky Point Fishing Club/, 'sent estimate with no reply should be suggested');
+    assert.match(await t.page.title(), /^\(2\) /);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Done and Snooze update only that follow-up', async () => {
+  const { d, day } = followupTables();
+  const t = await harness.open({ tables: d });
+  try {
+    await t.page.click('.fu-panel [data-click="task-done"][data-id="t2"]');
+    await waitForToast(t, /marked done/);
+    let u = await t.writes('update', 'business_tasks');
+    assert.equal(u.length, 1);
+    assert.deepEqual(u[0].eq, [['id', 't2']]);
+    assert.equal(u[0].payload.status, 'Done');
+    await t.page.click('.fu-panel [data-click="task-snooze"][data-id="t1"][data-days="3"]');
+    await waitForToast(t, /Snoozed/);
+    u = await t.writes('update', 'business_tasks');
+    assert.equal(u.length, 2);
+    assert.deepEqual(u[1].eq, [['id', 't1']]);
+    assert.equal(u[1].payload.due_date, day(3));
+    assert.equal(u[1].payload.status, undefined, 'snooze must not change status');
+  } finally { await t.close(); }
+});
+
+test('suggested follow-up adds one task for today, once', async () => {
+  const { d, day } = followupTables();
+  const t = await harness.open({ tables: d });
+  try {
+    await t.page.click('.fu-panel [data-click="suggest-followup"][data-id="e9"]');
+    await waitForToast(t, /Follow-up added/);
+    const ins = await t.writes('insert', 'business_tasks');
+    assert.equal(ins.length, 1);
+    assert.equal(ins[0].payload.customer_name, 'Rocky Point Fishing Club');
+    assert.equal(ins[0].payload.due_date, day(0));
+    assert.match(ins[0].payload.title, /PA-2026-0042/);
+  } finally { await t.close(); }
+});
+
+test('Follow-Ups page groups by overdue, today, this week; edit forms still available', async () => {
+  const { d } = followupTables();
+  const t = await harness.open({ tables: d });
+  try {
+    await t.go('tasks');
+    const heads = await t.page.$$eval('.fu-head', (h) => h.map((x) => x.textContent));
+    assert.deepEqual(heads.slice(0, 3), ['Overdue (1)', 'Today (1)', 'This week (1)']);
+    assert.ok(heads.some((h) => /estimates waiting/.test(h)));
+    assert.equal(await t.page.$$eval('[data-form="task"]', (f) => f.length), 4, 'every task keeps its edit form');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('no follow-up panel noise when the tasks source fails', async () => {
+  const t = await harness.open({ fail: { business_tasks: 'permission denied for table business_tasks' } });
+  try {
+    assert.equal(await t.page.$('.fu-panel'), null);
+    assert.doesNotMatch(await t.page.title(), /^\(\d+\)/);
+  } finally { await t.close(); }
+});
