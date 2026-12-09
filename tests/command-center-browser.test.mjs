@@ -757,3 +757,33 @@ test('Fix it: asks first, refuses to reload when offline, and reloads cleanly wh
     } finally { await t.close(); }
   }
 });
+
+test('Christmas Store: Change price asks, then sends the price action with the price that was on screen', async () => {
+  const t = await harness.open();
+  try {
+    const v = (id, name, color, size, price) => ({ id, name, color, size, sku: name.slice(0, 2) + '-' + color + '-' + size, available: 5, price, unit_cost: 1500 });
+    const dashboard = {
+      metrics: { revenue: 0, units: 0, remaining: 10, outstanding: 0, profit: null, unallocated: 0 },
+      stock: [v('a0000000-0000-4000-8000-000000000001', 'Christmas Collection Hoodie', 'Red', 'S', 4500), v('a0000000-0000-4000-8000-000000000002', 'Christmas Collection Hoodie', 'Green', 'M', 4500), v('a0000000-0000-4000-8000-000000000003', 'Christmas Collection Crewneck', 'Red', 'S', 4000)],
+      online: [], pos: [], discounts: [],
+    };
+    const manage = [];
+    await t.page.route('**/api/seasonal-store/**', (route) => {
+      if (route.request().url().endsWith('/manage')) { manage.push(JSON.parse(route.request().postData())); return route.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); }
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify(dashboard) });
+    });
+    await t.go('seasonal-tracker');
+    const prices = t.page.locator('#seasonal-tracker-root section.owner-section', { has: t.page.locator('h2', { hasText: /^Prices$/ }) });
+    await prices.waitFor();
+    assert.equal(await prices.locator('button', { hasText: 'Change price' }).count(), 2, 'one row per product');
+    const answers = ['39.00']; t.page.removeAllListeners('dialog');
+    t.page.on('dialog', async (d) => { t.dialogs.push(d.message()); if (d.type() === 'prompt') await d.accept(answers.shift()); else await d.accept(); });
+    await prices.locator('.owner-row', { hasText: 'Christmas Collection Hoodie' }).locator('button').click();
+    await t.page.waitForFunction(() => true);
+    await t.page.waitForTimeout(500);
+    assert.equal(manage.length, 1);
+    assert.deepEqual(manage[0].change, { action: 'price', variant: 'a0000000-0000-4000-8000-000000000001', cents: 3900, expected: 4500 });
+    assert.ok(t.dialogs.some((d) => /Change Christmas Collection Hoodie from \$45\.00 to \$39\.00\?/.test(d)));
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
