@@ -133,11 +133,15 @@ export async function startHarness() {
       return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"external requests are refused in tests"}' });
     });
     await page.goto(base + '/index.html');
-    await page.waitForSelector('.owner-nav button', { timeout: 20000 });
+    await page.locator('[data-click="view"][data-id="overview"]:visible').first().waitFor({ timeout: 20000 });
     return {
       page, errors, dialogs,
       close: () => context.close(),
-      go: async (view) => { await page.click(`.owner-nav button[data-id="${view}"]`); await page.waitForTimeout(250); },
+      go: async (view) => {
+        const btn = page.locator(`.owner-nav button[data-id="${view}"]`);
+        if (!(await btn.isVisible())) await page.click('.cc-more'); // phone layout: open the menu first
+        await btn.click(); await page.waitForTimeout(250);
+      },
       mainText: () => page.evaluate(() => document.querySelector('.owner-main')?.innerText || ''),
       toast: () => page.evaluate(() => document.getElementById('owner-toast')?.textContent || ''),
       writes: (op, table) => page.evaluate(([o, t]) => window.__fake.calls.filter((c) => c.op === o && c.table === t), [op, table]),

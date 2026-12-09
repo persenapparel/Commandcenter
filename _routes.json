@@ -28,6 +28,7 @@
     "/seasonal.js",
     "/styles.css",
     "/all-orders.js",
-    "/all-orders.css"
+    "/all-orders.css",
+    "/layout.css"
   ]
 }

@@ -202,7 +202,7 @@ function mount() {
       if (r.status === 'reserved' && (r.method !== 'venmo' || r.paid === r.total)) out.push(button('👍 Confirm order', 'primary', () => christmas(o, { action: 'confirm', order: r.id }, 'Confirm this order?')));
       if (r.status === 'confirmed') out.push(button('📦 Ready', 'primary', () => christmas(o, { action: 'ready', order: r.id }, 'Mark this order ready for ' + (r.fulfillment === 'shipping' ? 'shipping' : 'pickup') + '?')));
       if (r.status === 'ready' && r.paid === r.total && r.refunded === 0 && r.total > 0) {
-        if (r.fulfillment === 'shipping') out.push(button('🚚 Add tracking (Store Tracker)', 'ghost', () => { document.querySelector('.owner-nav button[data-id="seasonal-tracker"]')?.click(); }));
+        if (r.fulfillment === 'shipping') out.push(button('🚚 Add tracking (Christmas Store)', 'ghost', () => { document.querySelector('.owner-nav button[data-id="seasonal-tracker"]')?.click(); }));
         else out.push(button('🎉 Picked up', 'primary', () => christmas(o, { action: 'fulfill', order: r.id }, 'Mark this order picked up?')));
       }
       if (r.paid === 0) out.push(button('✖ Cancel order', 'ghost', () => christmas(o, { action: 'cancel', order: r.id }, 'Cancel this unpaid order and put its items back in stock?')));
