@@ -1,0 +1,3826 @@
+{
+ "constraints": [
+  {
+   "def": "PRIMARY KEY (user_id)",
+   "name": "admin_users_pkey",
+   "table": "admin_users"
+  },
+  {
+   "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+   "name": "admin_users_user_id_fkey",
+   "table": "admin_users"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "actions_pkey",
+   "table": "holiday_shop.actions"
+  },
+  {
+   "def": "CHECK (((value > 0) AND (((kind = 'fixed'::text) AND (value <= 100000)) OR ((kind = 'percent'::text) AND (value <= 90)))))",
+   "name": "discount_codes_check",
+   "table": "holiday_shop.discount_codes"
+  },
+  {
+   "def": "CHECK ((ends_at > starts_at))",
+   "name": "discount_codes_check1",
+   "table": "holiday_shop.discount_codes"
+  },
+  {
+   "def": "CHECK ((code ~ '^[A-Z0-9-]{3,32}$'::text))",
+   "name": "discount_codes_code_check",
+   "table": "holiday_shop.discount_codes"
+  },
+  {
+   "def": "CHECK ((kind = ANY (ARRAY['fixed'::text, 'percent'::text])))",
+   "name": "discount_codes_kind_check",
+   "table": "holiday_shop.discount_codes"
+  },
+  {
+   "def": "CHECK (((max_uses >= 1) AND (max_uses <= 100000)))",
+   "name": "discount_codes_max_uses_check",
+   "table": "holiday_shop.discount_codes"
+  },
+  {
+   "def": "CHECK ((minimum_cents >= 0))",
+   "name": "discount_codes_minimum_cents_check",
+   "table": "holiday_shop.discount_codes"
+  },
+  {
+   "def": "CHECK (((per_customer >= 1) AND (per_customer <= 100)))",
+   "name": "discount_codes_per_customer_check",
+   "table": "holiday_shop.discount_codes"
+  },
+  {
+   "def": "PRIMARY KEY (code)",
+   "name": "discount_codes_pkey",
+   "table": "holiday_shop.discount_codes"
+  },
+  {
+   "def": "CHECK (((returned >= 0) AND (returned <= qty)))",
+   "name": "lines_check",
+   "table": "holiday_shop.lines"
+  },
+  {
+   "def": "FOREIGN KEY (order_id) REFERENCES holiday_shop.orders(id)",
+   "name": "lines_order_id_fkey",
+   "table": "holiday_shop.lines"
+  },
+  {
+   "def": "PRIMARY KEY (order_id, stock_id)",
+   "name": "lines_pkey",
+   "table": "holiday_shop.lines"
+  },
+  {
+   "def": "CHECK ((qty > 0))",
+   "name": "lines_qty_check",
+   "table": "holiday_shop.lines"
+  },
+  {
+   "def": "FOREIGN KEY (stock_id) REFERENCES holiday_shop.variants(stock_id)",
+   "name": "lines_stock_id_fkey",
+   "table": "holiday_shop.lines"
+  },
+  {
+   "def": "CHECK (((kind = ANY (ARRAY['customer'::text, 'studio'::text])) OR (kind ~ '^event-(paid|estimate|ready|ship|cancel|fulfill)-[0-9a-f-]{36}$'::text)))",
+   "name": "mail_kind_check",
+   "table": "holiday_shop.mail"
+  },
+  {
+   "def": "FOREIGN KEY (order_id) REFERENCES holiday_shop.orders(id)",
+   "name": "mail_order_id_fkey",
+   "table": "holiday_shop.mail"
+  },
+  {
+   "def": "PRIMARY KEY (order_id, kind)",
+   "name": "mail_pkey",
+   "table": "holiday_shop.mail"
+  },
+  {
+   "def": "PRIMARY KEY (key)",
+   "name": "media_pkey",
+   "table": "holiday_shop.media"
+  },
+  {
+   "def": "CHECK ((carrier = ANY (ARRAY['USPS'::text, 'UPS'::text, 'FedEx'::text, 'Other'::text])))",
+   "name": "orders_carrier_check",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "CHECK (((0 <= refunded) AND (refunded <= paid) AND (paid <= total)))",
+   "name": "orders_check",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "CHECK (((shipping_cents = ANY (ARRAY[0, 895])) AND (shipping_cents <= total)))",
+   "name": "orders_check1",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "CHECK ((discount_cents >= 0))",
+   "name": "orders_discount_cents_check",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "FOREIGN KEY (discount_code) REFERENCES holiday_shop.discount_codes(code)",
+   "name": "orders_discount_code_fkey",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "CHECK ((fulfillment = ANY (ARRAY['pickup'::text, 'delivery'::text, 'shipping'::text])))",
+   "name": "orders_fulfillment_check",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "CHECK ((length(gift_message) <= 250))",
+   "name": "orders_gift_message_check",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "CHECK ((method = ANY (ARRAY['cash'::text, 'venmo'::text])))",
+   "name": "orders_method_check",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "orders_pkey",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "UNIQUE (request_id)",
+   "name": "orders_request_id_key",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "CHECK ((status = ANY (ARRAY['reserved'::text, 'confirmed'::text, 'ready'::text, 'fulfilled'::text, 'cancelled'::text, 'expired'::text])))",
+   "name": "orders_status_check",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "CHECK ((total >= 0))",
+   "name": "orders_total_check",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "CHECK ((tracking_number ~ '^[A-Za-z0-9-]{5,64}$'::text))",
+   "name": "orders_tracking_number_check",
+   "table": "holiday_shop.orders"
+  },
+  {
+   "def": "PRIMARY KEY (sale_id, stock_id)",
+   "name": "pos_costs_pkey",
+   "table": "holiday_shop.pos_costs"
+  },
+  {
+   "def": "FOREIGN KEY (sale_id) REFERENCES pos_sales(id)",
+   "name": "pos_costs_sale_id_fkey",
+   "table": "holiday_shop.pos_costs"
+  },
+  {
+   "def": "FOREIGN KEY (stock_id) REFERENCES holiday_shop.variants(stock_id)",
+   "name": "pos_costs_stock_id_fkey",
+   "table": "holiday_shop.pos_costs"
+  },
+  {
+   "def": "CHECK (id)",
+   "name": "settings_id_check",
+   "table": "holiday_shop.settings"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "settings_pkey",
+   "table": "holiday_shop.settings"
+  },
+  {
+   "def": "PRIMARY KEY (bucket)",
+   "name": "traffic_pkey",
+   "table": "holiday_shop.traffic"
+  },
+  {
+   "def": "UNIQUE (barcode)",
+   "name": "variants_barcode_key",
+   "table": "holiday_shop.variants"
+  },
+  {
+   "def": "PRIMARY KEY (stock_id)",
+   "name": "variants_pkey",
+   "table": "holiday_shop.variants"
+  },
+  {
+   "def": "FOREIGN KEY (stock_id) REFERENCES stock_items(id)",
+   "name": "variants_stock_id_fkey",
+   "table": "holiday_shop.variants"
+  },
+  {
+   "def": "CHECK ((unit_cost >= 0))",
+   "name": "variants_unit_cost_check",
+   "table": "holiday_shop.variants"
+  },
+  {
+   "def": "CHECK ((inventory_type = ANY (ARRAY['blanks'::text, 'sales'::text])))",
+   "name": "inventory_catalog_inventory_type_check",
+   "table": "inventory_catalog"
+  },
+  {
+   "def": "CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 140)))",
+   "name": "inventory_catalog_name_len",
+   "table": "inventory_catalog"
+  },
+  {
+   "def": "PRIMARY KEY (name)",
+   "name": "inventory_catalog_pkey",
+   "table": "inventory_catalog"
+  },
+  {
+   "def": "CHECK (((price_cents >= 0) AND (price_cents <= 100000000)))",
+   "name": "inventory_catalog_price_cents_check",
+   "table": "inventory_catalog"
+  },
+  {
+   "def": "CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 100)))",
+   "name": "inventory_event_profiles_name_len",
+   "table": "inventory_event_profiles"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "inventory_event_profiles_pkey",
+   "table": "inventory_event_profiles"
+  },
+  {
+   "def": "FOREIGN KEY (event_id) REFERENCES inventory_event_profiles(id) ON DELETE CASCADE",
+   "name": "inventory_event_quick_products_event_id_fkey",
+   "table": "inventory_event_quick_products"
+  },
+  {
+   "def": "PRIMARY KEY (event_id, product_name)",
+   "name": "inventory_event_quick_products_pkey",
+   "table": "inventory_event_quick_products"
+  },
+  {
+   "def": "FOREIGN KEY (product_name) REFERENCES inventory_catalog(name) ON DELETE CASCADE",
+   "name": "inventory_event_quick_products_product_name_fkey",
+   "table": "inventory_event_quick_products"
+  },
+  {
+   "def": "CHECK (((sort_order >= 0) AND (sort_order <= 100)))",
+   "name": "inventory_event_quick_products_sort_order_check",
+   "table": "inventory_event_quick_products"
+  },
+  {
+   "def": "FOREIGN KEY (auth_user_id) REFERENCES auth.users(id)",
+   "name": "pos_checkout_handoffs_auth_user_id_fkey",
+   "table": "pos_checkout_handoffs"
+  },
+  {
+   "def": "FOREIGN KEY (checkout_id) REFERENCES pos_checkouts(id)",
+   "name": "pos_checkout_handoffs_checkout_id_fkey",
+   "table": "pos_checkout_handoffs"
+  },
+  {
+   "def": "CHECK ((phase = ANY (ARRAY['claimed'::text, 'guest'::text, 'customer_complete'::text, 'cashier'::text, 'closed'::text])))",
+   "name": "pos_checkout_handoffs_phase_check",
+   "table": "pos_checkout_handoffs"
+  },
+  {
+   "def": "PRIMARY KEY (checkout_id)",
+   "name": "pos_checkout_handoffs_pkey",
+   "table": "pos_checkout_handoffs"
+  },
+  {
+   "def": "FOREIGN KEY (register_id) REFERENCES pos_registers(id)",
+   "name": "pos_checkout_handoffs_register_id_fkey",
+   "table": "pos_checkout_handoffs"
+  },
+  {
+   "def": "FOREIGN KEY (shift_id) REFERENCES pos_staff_shifts(id)",
+   "name": "pos_checkout_handoffs_shift_id_fkey",
+   "table": "pos_checkout_handoffs"
+  },
+  {
+   "def": "CHECK (((phase <> 'guest'::text) OR ((capability_digest IS NOT NULL) AND (capability_expires_at IS NOT NULL))))",
+   "name": "pos_guest_capability_phase",
+   "table": "pos_checkout_handoffs"
+  },
+  {
+   "def": "CHECK (((accessibility_exception AND (typed_name IS NULL)) OR ((NOT accessibility_exception) AND ((length(typed_name) >= 1) AND (length(typed_name) <= 160)))))",
+   "name": "pos_checkout_signatures_check",
+   "table": "pos_checkout_signatures"
+  },
+  {
+   "def": "FOREIGN KEY (checkout_id) REFERENCES pos_checkouts(id)",
+   "name": "pos_checkout_signatures_checkout_id_fkey",
+   "table": "pos_checkout_signatures"
+  },
+  {
+   "def": "PRIMARY KEY (checkout_id)",
+   "name": "pos_checkout_signatures_pkey",
+   "table": "pos_checkout_signatures"
+  },
+  {
+   "def": "CHECK ((custom_interest = ANY (ARRAY['yes'::text, 'maybe'::text, 'no'::text, 'not_answered'::text])))",
+   "name": "pos_checkouts_custom_interest_check",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "CHECK ((customer_step = ANY (ARRAY['phone'::text, 'receipt'::text, 'email'::text, 'payment'::text, 'promos'::text, 'rating'::text, 'custom'::text, 'review'::text])))",
+   "name": "pos_checkouts_customer_step_check",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "CHECK (((discount_bps >= 0) AND (discount_bps <= 10000)))",
+   "name": "pos_checkouts_discount_bps_check",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "CHECK ((discount_cents >= 0))",
+   "name": "pos_checkouts_discount_cents_check",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "FOREIGN KEY (event_id) REFERENCES pos_events(id)",
+   "name": "pos_checkouts_event_id_fkey",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "CHECK ((marketing_response = ANY (ARRAY['yes'::text, 'no'::text, 'not_answered'::text])))",
+   "name": "pos_checkouts_marketing_response_check",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_checkouts_owner_id_fkey",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "CHECK ((payment_preference = ANY (ARRAY['cash'::text, 'venmo_info'::text, 'apple_cash_info'::text])))",
+   "name": "pos_checkouts_payment_preference_check",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_checkouts_pkey",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "CHECK (((rating >= 1) AND (rating <= 5)))",
+   "name": "pos_checkouts_rating_check",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "FOREIGN KEY (register_id) REFERENCES pos_registers(id)",
+   "name": "pos_checkouts_register_id_fkey",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "CHECK ((status = ANY (ARRAY['awaiting_customer'::text, 'contact_received'::text, 'completed'::text, 'cancelled'::text])))",
+   "name": "pos_checkouts_status_check",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "CHECK ((subtotal_cents >= 0))",
+   "name": "pos_checkouts_subtotal_cents_check",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "CHECK ((tax_cents >= 0))",
+   "name": "pos_checkouts_tax_cents_check",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "CHECK (((tax_milli >= 0) AND (tax_milli <= 20000)))",
+   "name": "pos_checkouts_tax_milli_check",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "CHECK ((total_cents >= 0))",
+   "name": "pos_checkouts_total_cents_check",
+   "table": "pos_checkouts"
+  },
+  {
+   "def": "CHECK (((failures >= 0) AND (failures <= 5)))",
+   "name": "pos_drawer_credentials_failures_check",
+   "table": "pos_drawer_credentials"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_drawer_credentials_owner_id_fkey",
+   "table": "pos_drawer_credentials"
+  },
+  {
+   "def": "PRIMARY KEY (owner_id)",
+   "name": "pos_drawer_credentials_pkey",
+   "table": "pos_drawer_credentials"
+  },
+  {
+   "def": "CHECK ((((kind = 'cash-sale'::text) AND (sale_id IS NOT NULL) AND (reason = 'completed-cash-sale'::text)) OR ((kind = 'owner-manual'::text) AND (sale_id IS NULL) AND (reason <> 'completed-cash-sale'::text))))",
+   "name": "pos_drawer_open_jobs_check",
+   "table": "pos_drawer_open_jobs"
+  },
+  {
+   "def": "CHECK ((kind = ANY (ARRAY['cash-sale'::text, 'owner-manual'::text])))",
+   "name": "pos_drawer_open_jobs_kind_check",
+   "table": "pos_drawer_open_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_drawer_open_jobs_owner_id_fkey",
+   "table": "pos_drawer_open_jobs"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_drawer_open_jobs_pkey",
+   "table": "pos_drawer_open_jobs"
+  },
+  {
+   "def": "CHECK ((reason = ANY (ARRAY['completed-cash-sale'::text, 'cash-count'::text, 'change-float'::text, 'drawer-reconcile'::text, 'supervisor-access'::text])))",
+   "name": "pos_drawer_open_jobs_reason_check",
+   "table": "pos_drawer_open_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (register_id) REFERENCES pos_registers(id)",
+   "name": "pos_drawer_open_jobs_register_id_fkey",
+   "table": "pos_drawer_open_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (sale_id) REFERENCES pos_sales(id)",
+   "name": "pos_drawer_open_jobs_sale_id_fkey",
+   "table": "pos_drawer_open_jobs"
+  },
+  {
+   "def": "CHECK ((state = ANY (ARRAY['queued'::text, 'claimed'::text, 'command-sent'::text, 'unconfirmed'::text])))",
+   "name": "pos_drawer_open_jobs_state_check",
+   "table": "pos_drawer_open_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_drawer_recounts_owner_id_fkey",
+   "table": "pos_drawer_recounts"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_drawer_recounts_pkey",
+   "table": "pos_drawer_recounts"
+  },
+  {
+   "def": "FOREIGN KEY (register_id) REFERENCES pos_registers(id)",
+   "name": "pos_drawer_recounts_register_id_fkey",
+   "table": "pos_drawer_recounts"
+  },
+  {
+   "def": "CHECK ((estimate_number ~ '^EST-POS-[A-F0-9]{48}$'::text))",
+   "name": "pos_estimate_email_jobs_estimate_number_check",
+   "table": "pos_estimate_email_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_estimate_email_jobs_owner_id_fkey",
+   "table": "pos_estimate_email_jobs"
+  },
+  {
+   "def": "PRIMARY KEY (estimate_number)",
+   "name": "pos_estimate_email_jobs_pkey",
+   "table": "pos_estimate_email_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (register_id) REFERENCES pos_registers(id)",
+   "name": "pos_estimate_email_jobs_register_id_fkey",
+   "table": "pos_estimate_email_jobs"
+  },
+  {
+   "def": "CHECK ((state = ANY (ARRAY['claimed'::text, 'submitted'::text, 'failed'::text])))",
+   "name": "pos_estimate_email_jobs_state_check",
+   "table": "pos_estimate_email_jobs"
+  },
+  {
+   "def": "CHECK (((confirmed_number IS NULL) = (confirmed_at IS NULL)))",
+   "name": "pos_estimate_owner_approvals_check",
+   "table": "pos_estimate_owner_approvals"
+  },
+  {
+   "def": "CHECK (((acknowledged_at IS NULL) OR (confirmed_at IS NOT NULL)))",
+   "name": "pos_estimate_owner_approvals_check1",
+   "table": "pos_estimate_owner_approvals"
+  },
+  {
+   "def": "CHECK ((details_sha256 ~ '^[0-9a-f]{64}$'::text))",
+   "name": "pos_estimate_owner_approvals_details_sha256_check",
+   "table": "pos_estimate_owner_approvals"
+  },
+  {
+   "def": "CHECK ((document_kind = ANY (ARRAY['Estimate'::text, 'Invoice'::text])))",
+   "name": "pos_estimate_owner_approvals_document_kind_check",
+   "table": "pos_estimate_owner_approvals"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_estimate_owner_approvals_owner_id_fkey",
+   "table": "pos_estimate_owner_approvals"
+  },
+  {
+   "def": "FOREIGN KEY (owner_staff_id) REFERENCES pos_staff_credentials(id)",
+   "name": "pos_estimate_owner_approvals_owner_staff_id_fkey",
+   "table": "pos_estimate_owner_approvals"
+  },
+  {
+   "def": "PRIMARY KEY (staff_id, register_id, request_id)",
+   "name": "pos_estimate_owner_approvals_pkey",
+   "table": "pos_estimate_owner_approvals"
+  },
+  {
+   "def": "FOREIGN KEY (register_id) REFERENCES pos_registers(id)",
+   "name": "pos_estimate_owner_approvals_register_id_fkey",
+   "table": "pos_estimate_owner_approvals"
+  },
+  {
+   "def": "FOREIGN KEY (shift_id) REFERENCES pos_staff_shifts(id)",
+   "name": "pos_estimate_owner_approvals_shift_id_fkey",
+   "table": "pos_estimate_owner_approvals"
+  },
+  {
+   "def": "FOREIGN KEY (staff_id) REFERENCES pos_staff_credentials(id)",
+   "name": "pos_estimate_owner_approvals_staff_id_fkey",
+   "table": "pos_estimate_owner_approvals"
+  },
+  {
+   "def": "CHECK (((length(estimate_number) >= 1) AND (length(estimate_number) <= 70)))",
+   "name": "pos_estimate_print_jobs_estimate_number_check",
+   "table": "pos_estimate_print_jobs"
+  },
+  {
+   "def": "UNIQUE (estimate_number)",
+   "name": "pos_estimate_print_jobs_estimate_number_key",
+   "table": "pos_estimate_print_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_estimate_print_jobs_owner_id_fkey",
+   "table": "pos_estimate_print_jobs"
+  },
+  {
+   "def": "CHECK ((jsonb_typeof(payload) = 'object'::text))",
+   "name": "pos_estimate_print_jobs_payload_check",
+   "table": "pos_estimate_print_jobs"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_estimate_print_jobs_pkey",
+   "table": "pos_estimate_print_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (register_id) REFERENCES pos_registers(id)",
+   "name": "pos_estimate_print_jobs_register_id_fkey",
+   "table": "pos_estimate_print_jobs"
+  },
+  {
+   "def": "CHECK ((state = ANY (ARRAY['queued'::text, 'claimed'::text, 'submitted'::text, 'failed'::text])))",
+   "name": "pos_estimate_print_jobs_state_check",
+   "table": "pos_estimate_print_jobs"
+  },
+  {
+   "def": "PRIMARY KEY (singleton)",
+   "name": "pos_estimate_release_state_pkey",
+   "table": "pos_estimate_release_state"
+  },
+  {
+   "def": "CHECK (singleton)",
+   "name": "pos_estimate_release_state_singleton_check",
+   "table": "pos_estimate_release_state"
+  },
+  {
+   "def": "PRIMARY KEY (register_id, staff_id)",
+   "name": "pos_estimate_staff_grants_pkey",
+   "table": "pos_estimate_staff_grants"
+  },
+  {
+   "def": "FOREIGN KEY (register_id) REFERENCES pos_registers(id)",
+   "name": "pos_estimate_staff_grants_register_id_fkey",
+   "table": "pos_estimate_staff_grants"
+  },
+  {
+   "def": "FOREIGN KEY (staff_id) REFERENCES pos_staff_credentials(id)",
+   "name": "pos_estimate_staff_grants_staff_id_fkey",
+   "table": "pos_estimate_staff_grants"
+  },
+  {
+   "def": "FOREIGN KEY (inventory_profile_id) REFERENCES inventory_event_profiles(id)",
+   "name": "pos_events_inventory_profile_id_fkey",
+   "table": "pos_events"
+  },
+  {
+   "def": "CHECK (((length(TRIM(BOTH FROM name)) >= 1) AND (length(TRIM(BOTH FROM name)) <= 100)))",
+   "name": "pos_events_name_check",
+   "table": "pos_events"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_events_owner_id_fkey",
+   "table": "pos_events"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_events_pkey",
+   "table": "pos_events"
+  },
+  {
+   "def": "CHECK ((status = ANY (ARRAY['open'::text, 'closed'::text])))",
+   "name": "pos_events_status_check",
+   "table": "pos_events"
+  },
+  {
+   "def": "CHECK ((length(venue) <= 140))",
+   "name": "pos_events_venue_check",
+   "table": "pos_events"
+  },
+  {
+   "def": "FOREIGN KEY (approved_by) REFERENCES auth.users(id)",
+   "name": "pos_external_payment_approvals_approved_by_fkey",
+   "table": "pos_external_payment_approvals"
+  },
+  {
+   "def": "FOREIGN KEY (checkout_id) REFERENCES pos_checkouts(id)",
+   "name": "pos_external_payment_approvals_checkout_id_fkey",
+   "table": "pos_external_payment_approvals"
+  },
+  {
+   "def": "CHECK ((method = ANY (ARRAY['venmo'::text, 'apple_cash'::text])))",
+   "name": "pos_external_payment_approvals_method_check",
+   "table": "pos_external_payment_approvals"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_external_payment_approvals_owner_id_fkey",
+   "table": "pos_external_payment_approvals"
+  },
+  {
+   "def": "PRIMARY KEY (checkout_id)",
+   "name": "pos_external_payment_approvals_pkey",
+   "table": "pos_external_payment_approvals"
+  },
+  {
+   "def": "FOREIGN KEY (sale_id) REFERENCES pos_sales(id)",
+   "name": "pos_external_payment_approvals_sale_id_fkey",
+   "table": "pos_external_payment_approvals"
+  },
+  {
+   "def": "UNIQUE (sale_id)",
+   "name": "pos_external_payment_approvals_sale_id_key",
+   "table": "pos_external_payment_approvals"
+  },
+  {
+   "def": "CHECK ((total_cents > 0))",
+   "name": "pos_external_payment_approvals_total_cents_check",
+   "table": "pos_external_payment_approvals"
+  },
+  {
+   "def": "FOREIGN KEY (original_id) REFERENCES stock_items(id)",
+   "name": "pos_item_exchanges_original_id_fkey",
+   "table": "pos_item_exchanges"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_item_exchanges_pkey",
+   "table": "pos_item_exchanges"
+  },
+  {
+   "def": "FOREIGN KEY (replacement_id) REFERENCES stock_items(id)",
+   "name": "pos_item_exchanges_replacement_id_fkey",
+   "table": "pos_item_exchanges"
+  },
+  {
+   "def": "FOREIGN KEY (sale_id) REFERENCES pos_sales(id)",
+   "name": "pos_item_exchanges_sale_id_fkey",
+   "table": "pos_item_exchanges"
+  },
+  {
+   "def": "FOREIGN KEY (staff_id) REFERENCES pos_staff_credentials(id)",
+   "name": "pos_item_exchanges_staff_id_fkey",
+   "table": "pos_item_exchanges"
+  },
+  {
+   "def": "CHECK ((amount_cents > 0))",
+   "name": "pos_manual_refunds_amount_cents_check",
+   "table": "pos_manual_refunds"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_manual_refunds_pkey",
+   "table": "pos_manual_refunds"
+  },
+  {
+   "def": "CHECK (((length(TRIM(BOTH FROM reason)) >= 1) AND (length(TRIM(BOTH FROM reason)) <= 250)))",
+   "name": "pos_manual_refunds_reason_check",
+   "table": "pos_manual_refunds"
+  },
+  {
+   "def": "CHECK ((reimbursement_method = ANY (ARRAY['cash'::text, 'venmo'::text, 'apple_pay'::text])))",
+   "name": "pos_manual_refunds_reimbursement_method_check",
+   "table": "pos_manual_refunds"
+  },
+  {
+   "def": "FOREIGN KEY (sale_id) REFERENCES pos_sales(id)",
+   "name": "pos_manual_refunds_sale_id_fkey",
+   "table": "pos_manual_refunds"
+  },
+  {
+   "def": "FOREIGN KEY (staff_id) REFERENCES pos_staff_credentials(id)",
+   "name": "pos_manual_refunds_staff_id_fkey",
+   "table": "pos_manual_refunds"
+  },
+  {
+   "def": "PRIMARY KEY (sale_id)",
+   "name": "pos_merchandise_returns_pkey",
+   "table": "pos_merchandise_returns"
+  },
+  {
+   "def": "CHECK (((length(TRIM(BOTH FROM reason)) >= 1) AND (length(TRIM(BOTH FROM reason)) <= 250)))",
+   "name": "pos_merchandise_returns_reason_check",
+   "table": "pos_merchandise_returns"
+  },
+  {
+   "def": "FOREIGN KEY (sale_id) REFERENCES pos_sales(id)",
+   "name": "pos_merchandise_returns_sale_id_fkey",
+   "table": "pos_merchandise_returns"
+  },
+  {
+   "def": "FOREIGN KEY (staff_id) REFERENCES pos_staff_credentials(id)",
+   "name": "pos_merchandise_returns_staff_id_fkey",
+   "table": "pos_merchandise_returns"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+   "name": "pos_owner_badge_slots_owner_id_fkey",
+   "table": "pos_owner_badge_slots"
+  },
+  {
+   "def": "PRIMARY KEY (owner_id, slot)",
+   "name": "pos_owner_badge_slots_pkey",
+   "table": "pos_owner_badge_slots"
+  },
+  {
+   "def": "CHECK ((slot = ANY (ARRAY[1, 2])))",
+   "name": "pos_owner_badge_slots_slot_check",
+   "table": "pos_owner_badge_slots"
+  },
+  {
+   "def": "FOREIGN KEY (staff_id) REFERENCES pos_staff_credentials(id)",
+   "name": "pos_owner_badge_slots_staff_id_fkey",
+   "table": "pos_owner_badge_slots"
+  },
+  {
+   "def": "UNIQUE (staff_id)",
+   "name": "pos_owner_badge_slots_staff_id_key",
+   "table": "pos_owner_badge_slots"
+  },
+  {
+   "def": "UNIQUE (badge_digest)",
+   "name": "pos_pending_employee_badges_badge_digest_key",
+   "table": "pos_pending_employee_badges"
+  },
+  {
+   "def": "CHECK (((length(employee_email) >= 3) AND (length(employee_email) <= 250)))",
+   "name": "pos_pending_employee_badges_employee_email_check",
+   "table": "pos_pending_employee_badges"
+  },
+  {
+   "def": "CHECK (((length(first_name) >= 1) AND (length(first_name) <= 80)))",
+   "name": "pos_pending_employee_badges_first_name_check",
+   "table": "pos_pending_employee_badges"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+   "name": "pos_pending_employee_badges_owner_id_fkey",
+   "table": "pos_pending_employee_badges"
+  },
+  {
+   "def": "PRIMARY KEY (owner_id, slot)",
+   "name": "pos_pending_employee_badges_pkey",
+   "table": "pos_pending_employee_badges"
+  },
+  {
+   "def": "CHECK ((slot = ANY (ARRAY[1, 2])))",
+   "name": "pos_pending_employee_badges_slot_check",
+   "table": "pos_pending_employee_badges"
+  },
+  {
+   "def": "CHECK (((attempts >= 0) AND (attempts <= 5)))",
+   "name": "pos_pending_employee_pin_checks_attempts_check",
+   "table": "pos_pending_employee_pin_checks"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+   "name": "pos_pending_employee_pin_checks_owner_id_fkey",
+   "table": "pos_pending_employee_pin_checks"
+  },
+  {
+   "def": "PRIMARY KEY (owner_id, slot)",
+   "name": "pos_pending_employee_pin_checks_pkey",
+   "table": "pos_pending_employee_pin_checks"
+  },
+  {
+   "def": "CHECK ((slot = ANY (ARRAY[1, 2])))",
+   "name": "pos_pending_employee_pin_checks_slot_check",
+   "table": "pos_pending_employee_pin_checks"
+  },
+  {
+   "def": "CHECK (((attempts >= 0) AND (attempts <= 10)))",
+   "name": "pos_print_jobs_attempts_check",
+   "table": "pos_print_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_print_jobs_owner_id_fkey",
+   "table": "pos_print_jobs"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_print_jobs_pkey",
+   "table": "pos_print_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (register_id) REFERENCES pos_registers(id)",
+   "name": "pos_print_jobs_register_id_fkey",
+   "table": "pos_print_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (sale_id) REFERENCES pos_sales(id)",
+   "name": "pos_print_jobs_sale_id_fkey",
+   "table": "pos_print_jobs"
+  },
+  {
+   "def": "UNIQUE (sale_id)",
+   "name": "pos_print_jobs_sale_id_key",
+   "table": "pos_print_jobs"
+  },
+  {
+   "def": "CHECK ((state = ANY (ARRAY['queued'::text, 'printing'::text, 'submitted_to_browser'::text, 'failed'::text])))",
+   "name": "pos_print_jobs_state_check",
+   "table": "pos_print_jobs"
+  },
+  {
+   "def": "CHECK (((attempts >= 0) AND (attempts <= 5)))",
+   "name": "pos_receipt_delivery_jobs_attempts_check",
+   "table": "pos_receipt_delivery_jobs"
+  },
+  {
+   "def": "CHECK ((channel = 'email'::text))",
+   "name": "pos_receipt_delivery_jobs_channel_check",
+   "table": "pos_receipt_delivery_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_receipt_delivery_jobs_owner_id_fkey",
+   "table": "pos_receipt_delivery_jobs"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_receipt_delivery_jobs_pkey",
+   "table": "pos_receipt_delivery_jobs"
+  },
+  {
+   "def": "UNIQUE (sale_id, channel)",
+   "name": "pos_receipt_delivery_jobs_sale_id_channel_key",
+   "table": "pos_receipt_delivery_jobs"
+  },
+  {
+   "def": "FOREIGN KEY (sale_id) REFERENCES pos_sales(id)",
+   "name": "pos_receipt_delivery_jobs_sale_id_fkey",
+   "table": "pos_receipt_delivery_jobs"
+  },
+  {
+   "def": "CHECK ((status = ANY (ARRAY['awaiting_sender'::text, 'queued'::text, 'sending'::text, 'sent'::text, 'failed'::text])))",
+   "name": "pos_receipt_delivery_jobs_status_check",
+   "table": "pos_receipt_delivery_jobs"
+  },
+  {
+   "def": "CHECK (((length(name) >= 1) AND (length(name) <= 80)))",
+   "name": "pos_receipt_templates_name_check",
+   "table": "pos_receipt_templates"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_receipt_templates_owner_id_fkey",
+   "table": "pos_receipt_templates"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_receipt_templates_pkey",
+   "table": "pos_receipt_templates"
+  },
+  {
+   "def": "CHECK ((length(review_message) <= 130))",
+   "name": "pos_receipt_templates_review_message_check",
+   "table": "pos_receipt_templates"
+  },
+  {
+   "def": "UNIQUE (display_secret)",
+   "name": "pos_registers_display_secret_key",
+   "table": "pos_registers"
+  },
+  {
+   "def": "CHECK (((jsonb_typeof(draft_snapshot) = 'object'::text) AND (octet_length((draft_snapshot)::text) <= 32768)))",
+   "name": "pos_registers_draft_snapshot_safe",
+   "table": "pos_registers"
+  },
+  {
+   "def": "CHECK ((drawer_version >= 0))",
+   "name": "pos_registers_drawer_version_check",
+   "table": "pos_registers"
+  },
+  {
+   "def": "CHECK (((length(label) >= 1) AND (length(label) <= 80)))",
+   "name": "pos_registers_label_check",
+   "table": "pos_registers"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_registers_owner_id_fkey",
+   "table": "pos_registers"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_registers_pkey",
+   "table": "pos_registers"
+  },
+  {
+   "def": "CHECK ((change_cents >= 0))",
+   "name": "pos_sales_change_cents_check",
+   "table": "pos_sales"
+  },
+  {
+   "def": "FOREIGN KEY (checkout_id) REFERENCES pos_checkouts(id)",
+   "name": "pos_sales_checkout_id_fkey",
+   "table": "pos_sales"
+  },
+  {
+   "def": "UNIQUE (checkout_id)",
+   "name": "pos_sales_checkout_id_key",
+   "table": "pos_sales"
+  },
+  {
+   "def": "FOREIGN KEY (event_id) REFERENCES pos_events(id)",
+   "name": "pos_sales_event_id_fkey",
+   "table": "pos_sales"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_sales_owner_id_fkey",
+   "table": "pos_sales"
+  },
+  {
+   "def": "CHECK ((payment_method = ANY (ARRAY['cash'::text, 'venmo'::text, 'apple_cash'::text])))",
+   "name": "pos_sales_payment_method_check",
+   "table": "pos_sales"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_sales_pkey",
+   "table": "pos_sales"
+  },
+  {
+   "def": "CHECK ((tendered_cents >= 0))",
+   "name": "pos_sales_tendered_cents_check",
+   "table": "pos_sales"
+  },
+  {
+   "def": "PRIMARY KEY (auth_user_id)",
+   "name": "pos_staff_auth_attempts_pkey",
+   "table": "pos_staff_auth_attempts"
+  },
+  {
+   "def": "FOREIGN KEY (auth_user_id) REFERENCES auth.users(id)",
+   "name": "pos_staff_credentials_auth_user_id_fkey",
+   "table": "pos_staff_credentials"
+  },
+  {
+   "def": "UNIQUE (badge_digest)",
+   "name": "pos_staff_credentials_badge_digest_key",
+   "table": "pos_staff_credentials"
+  },
+  {
+   "def": "CHECK (((length(first_name) >= 1) AND (length(first_name) <= 80)))",
+   "name": "pos_staff_credentials_first_name_check",
+   "table": "pos_staff_credentials"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_staff_credentials_pkey",
+   "table": "pos_staff_credentials"
+  },
+  {
+   "def": "CHECK ((staff_role = ANY (ARRAY['owner'::text, 'cashier'::text])))",
+   "name": "pos_staff_credentials_staff_role_check",
+   "table": "pos_staff_credentials"
+  },
+  {
+   "def": "FOREIGN KEY (granted_by) REFERENCES auth.users(id)",
+   "name": "pos_staff_register_grants_granted_by_fkey",
+   "table": "pos_staff_register_grants"
+  },
+  {
+   "def": "FOREIGN KEY (owner_id) REFERENCES auth.users(id)",
+   "name": "pos_staff_register_grants_owner_id_fkey",
+   "table": "pos_staff_register_grants"
+  },
+  {
+   "def": "PRIMARY KEY (register_id, staff_id)",
+   "name": "pos_staff_register_grants_pkey",
+   "table": "pos_staff_register_grants"
+  },
+  {
+   "def": "FOREIGN KEY (register_id) REFERENCES pos_registers(id)",
+   "name": "pos_staff_register_grants_register_id_fkey",
+   "table": "pos_staff_register_grants"
+  },
+  {
+   "def": "FOREIGN KEY (staff_id) REFERENCES pos_staff_credentials(id)",
+   "name": "pos_staff_register_grants_staff_id_fkey",
+   "table": "pos_staff_register_grants"
+  },
+  {
+   "def": "FOREIGN KEY (auth_user_id) REFERENCES auth.users(id)",
+   "name": "pos_staff_shifts_auth_user_id_fkey",
+   "table": "pos_staff_shifts"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "pos_staff_shifts_pkey",
+   "table": "pos_staff_shifts"
+  },
+  {
+   "def": "UNIQUE (secret_digest)",
+   "name": "pos_staff_shifts_secret_digest_key",
+   "table": "pos_staff_shifts"
+  },
+  {
+   "def": "FOREIGN KEY (staff_id) REFERENCES pos_staff_credentials(id)",
+   "name": "pos_staff_shifts_staff_id_fkey",
+   "table": "pos_staff_shifts"
+  },
+  {
+   "def": "CHECK ((length(category) <= 90))",
+   "name": "pos_variant_details_category_check",
+   "table": "pos_variant_details"
+  },
+  {
+   "def": "CHECK ((length(description) <= 500))",
+   "name": "pos_variant_details_description_check",
+   "table": "pos_variant_details"
+  },
+  {
+   "def": "PRIMARY KEY (stock_id)",
+   "name": "pos_variant_details_pkey",
+   "table": "pos_variant_details"
+  },
+  {
+   "def": "CHECK (((price_cents >= 0) AND (price_cents <= 10000000)))",
+   "name": "pos_variant_details_price_cents_check",
+   "table": "pos_variant_details"
+  },
+  {
+   "def": "CHECK ((length(product_type) <= 40))",
+   "name": "pos_variant_details_product_type_check",
+   "table": "pos_variant_details"
+  },
+  {
+   "def": "FOREIGN KEY (stock_id) REFERENCES stock_items(id) ON DELETE CASCADE",
+   "name": "pos_variant_details_stock_id_fkey",
+   "table": "pos_variant_details"
+  },
+  {
+   "def": "PRIMARY KEY (key)",
+   "name": "site_content_pkey",
+   "table": "site_content"
+  },
+  {
+   "def": "PRIMARY KEY (id)",
+   "name": "stock_items_pkey",
+   "table": "stock_items"
+  },
+  {
+   "def": "CHECK (((quantity >= 0) AND (quantity <= 1000000)))",
+   "name": "stock_items_quantity_check",
+   "table": "stock_items"
+  },
+  {
+   "def": "CHECK (((reorder_at >= 0) AND (reorder_at <= 1000000)))",
+   "name": "stock_items_reorder_at_check",
+   "table": "stock_items"
+  },
+  {
+   "def": "CHECK (((length(sku) >= 2) AND (length(sku) <= 100)))",
+   "name": "stock_items_sku_check",
+   "table": "stock_items"
+  },
+  {
+   "def": "UNIQUE (sku)",
+   "name": "stock_items_sku_key",
+   "table": "stock_items"
+  }
+ ],
+ "functions": [
+  "holiday_shop.discount_amount(p_code text, p_customer uuid, p_subtotal integer, p_lock boolean)",
+  "holiday_shop.expire()",
+  "holiday_shop.online_opens()",
+  "holiday_shop.opens()",
+  "holiday_shop.pos_sale_guard()",
+  "holiday_shop.release_order(p_id uuid)",
+  "holiday_shop.shipping_fee(p_subtotal integer, p_fulfillment text)",
+  "holiday_shop.tick()",
+  "public.holiday_account(p_customer uuid)",
+  "public.holiday_catalog()",
+  "public.holiday_dashboard()",
+  "public.holiday_discounts()",
+  "public.holiday_film()",
+  "public.holiday_job_allowed(p_token text)",
+  "public.holiday_mail_claim()",
+  "public.holiday_mail_sent(p_order uuid, p_kind text)",
+  "public.holiday_manage(p_actor uuid, p_request uuid, p_change jsonb)",
+  "public.holiday_order(p_request uuid, p_customer uuid, p_details jsonb, p_lines jsonb)",
+  "public.holiday_photo(p_key text)",
+  "public.holiday_quote(p_customer uuid, p_code text, p_lines jsonb, p_fulfillment text)",
+  "public.holiday_rate(p_bucket text)",
+  "public.holiday_release_status()",
+  "public.inventory_activate_event(p_event uuid)",
+  "public.inventory_save_event_tiles(p_event uuid, p_names text[])",
+  "public.inventory_save_size_grid(p_name text, p_type text, p_price_cents integer, p_items jsonb)",
+  "public.is_persen_admin()",
+  "public.pos_authorize_manual_drawer(p_register uuid, p_reason text, p_method text, p_value text)",
+  "public.pos_begin_checkout(p_register uuid, p_items jsonb, p_discount_bps integer, p_tax_milli integer, p_event uuid)",
+  "public.pos_cancel_checkout(p_checkout uuid)",
+  "public.pos_claim_drawer_open_job(p_job uuid)",
+  "public.pos_claim_estimate_print_job()",
+  "public.pos_claim_print_job(p_job uuid)",
+  "public.pos_close_paid_handoff_before_claim()",
+  "public.pos_complete_cash(p_checkout uuid, p_tender_cents integer, p_received_breakdown jsonb, p_change_breakdown jsonb, p_expected_drawer_version integer)",
+  "public.pos_create_product_group(p_name text, p_color text, p_category text, p_type text, p_supplier text, p_price_cents integer, p_taxable boolean, p_sizes jsonb)",
+  "public.pos_customer_cart_preview(p_secret uuid)",
+  "public.pos_customer_view(p_secret uuid)",
+  "public.pos_estimate_acknowledge(p_shift uuid, p_secret text, p_register uuid, p_request uuid, p_number text)",
+  "public.pos_estimate_approve(p_shift uuid, p_secret text, p_register uuid, p_request uuid, p_details_sha256 text, p_owner_badge text, p_owner_pin text, p_document_kind text)",
+  "public.pos_estimate_authorize(p_shift uuid, p_secret text, p_register uuid)",
+  "public.pos_estimate_destination_key()",
+  "public.pos_estimate_mark_confirmed(p_staff uuid, p_register uuid, p_request uuid, p_details_sha256 text, p_number text)",
+  "public.pos_estimate_recovery_status(p_shift uuid, p_secret text, p_register uuid)",
+  "public.pos_estimate_register_enabled(p_shift uuid, p_secret text, p_register uuid)",
+  "public.pos_finish_drawer_open_job(p_job uuid, p_command_sent boolean, p_error text)",
+  "public.pos_finish_estimate_print_job(p_job uuid, p_submitted boolean)",
+  "public.pos_finish_order(p_checkout uuid)",
+  "public.pos_finish_print_job(p_job uuid, p_error text)",
+  "public.pos_handoff_claim(p_checkout uuid, p_shift_id uuid, p_shift_secret text)",
+  "public.pos_handoff_guest_submit(p_checkout uuid, p_capability text, p_answers jsonb)",
+  "public.pos_handoff_guest_view(p_checkout uuid, p_capability text)",
+  "public.pos_handoff_issue_guest(p_checkout uuid, p_shift_id uuid, p_shift_secret text)",
+  "public.pos_handoff_resume(p_checkout uuid, p_shift_id uuid, p_shift_secret text, p_badge text)",
+  "public.pos_handoff_revoke(p_checkout uuid, p_shift_id uuid, p_shift_secret text)",
+  "public.pos_handoff_status(p_checkout uuid, p_shift_id uuid, p_shift_secret text)",
+  "public.pos_handoff_verify_paid(p_checkout uuid, p_shift_id uuid, p_shift_secret text)",
+  "public.pos_issue_display_pairing(p_register uuid)",
+  "public.pos_manual_adjustment(p_shift uuid, p_secret text, p_register uuid, p_action text, p_sale uuid, p_request uuid, p_amount integer, p_method text, p_reason text, p_confirmed boolean, p_original uuid, p_replacement uuid)",
+  "public.pos_manual_adjustment_internal(p_shift uuid, p_secret text, p_register uuid, p_action text, p_sale uuid, p_request uuid, p_amount integer, p_method text, p_reason text, p_confirmed boolean)",
+  "public.pos_owner_activate_pending_employee_badge(p_slot integer, p_owner_badge text, p_owner_pin text)",
+  "public.pos_owner_badge_slot_status(p_slot integer, p_register uuid)",
+  "public.pos_owner_badge_slot_status(p_slot integer)",
+  "public.pos_owner_confirm_external_payment(p_checkout uuid, p_owner_badge text, p_owner_pin text, p_cashier_confirmed boolean, p_owner_verified boolean)",
+  "public.pos_owner_employee_slot_status(p_slot integer)",
+  "public.pos_owner_enroll_badge(p_slot integer, p_first_name text, p_badge text, p_pin text, p_owner_badge text, p_owner_pin text, p_register_id uuid)",
+  "public.pos_owner_enroll_badge(p_slot integer, p_first_name text, p_badge text, p_pin text, p_owner_badge text, p_owner_pin text)",
+  "public.pos_owner_enroll_staff_self(p_badge text, p_pin text, p_first_name text)",
+  "public.pos_owner_pending_employee_badges()",
+  "public.pos_owner_prepare_employee_badge(p_slot integer, p_first_name text, p_email text, p_badge text, p_pin text, p_owner_badge text, p_owner_pin text)",
+  "public.pos_owner_recover_unpaid_staging_checkout(p_register uuid, p_owner_badge text, p_owner_pin text)",
+  "public.pos_owner_set_badge_register_access(p_register uuid, p_staff_id uuid, p_allowed boolean)",
+  "public.pos_owner_test_pending_employee_badge(p_slot integer, p_badge text, p_pin text)",
+  "public.pos_retry_print_job(p_job uuid)",
+  "public.pos_save_event_selection(p_event uuid, p_name text, p_date date, p_names text[])",
+  "public.pos_set_cash_drawer(p_register uuid, p_counts jsonb, p_expected_version integer)",
+  "public.pos_set_customer_progress(p_secret uuid, p_checkout uuid, p_step text, p_need_help boolean)",
+  "public.pos_set_owner_drawer_credential(p_method text, p_value text)",
+  "public.pos_staff_begin_checkout(p_shift_id uuid, p_shift_secret text, p_register uuid, p_items jsonb, p_discount_bps integer, p_tax_milli integer, p_event uuid)",
+  "public.pos_staff_complete_cash(p_shift_id uuid, p_shift_secret text, p_checkout uuid, p_tender_cents integer, p_received_breakdown jsonb, p_change_breakdown jsonb, p_expected_drawer_version integer)",
+  "public.pos_staff_finish_order(p_shift_id uuid, p_shift_secret text, p_checkout uuid)",
+  "public.pos_staff_resume_shift(p_shift_id uuid, p_shift_secret text, p_badge text, p_register uuid)",
+  "public.pos_staff_set_register_access(p_register uuid, p_staff_user uuid, p_allowed boolean)",
+  "public.pos_staff_start_shift(p_badge text, p_pin text, p_register uuid)",
+  "public.pos_staff_test_badge_pin(p_badge text, p_pin text)",
+  "public.pos_submit_customer(p_secret uuid, p_checkout uuid, p_phone text, p_email text, p_marketing_opt_in boolean, p_rating integer, p_interest text, p_payment_preference text, p_print_receipt boolean, p_email_receipt boolean)",
+  "public.pos_submit_customer_v2(p_secret uuid, p_checkout uuid, p_phone text, p_email text, p_marketing_choice text, p_rating integer, p_interest text, p_payment_preference text, p_print_receipt boolean, p_email_receipt boolean)",
+  "public.pos_update_product_variant(p_stock uuid, p_name text, p_color text, p_size text, p_quantity integer, p_price_cents integer, p_taxable boolean, p_category text, p_type text)"
+ ],
+ "policies": [
+  {
+   "check": null,
+   "cmd": "SELECT",
+   "name": "pos_staging_admin_self_read",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.admin_users",
+   "using": "(user_id = ( SELECT auth.uid() AS uid))"
+  },
+  {
+   "check": "is_persen_admin()",
+   "cmd": "ALL",
+   "name": "persen owners manage inventory catalog",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.inventory_catalog",
+   "using": "is_persen_admin()"
+  },
+  {
+   "check": "is_persen_admin()",
+   "cmd": "ALL",
+   "name": "persen owners manage inventory event profiles",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.inventory_event_profiles",
+   "using": "is_persen_admin()"
+  },
+  {
+   "check": "is_persen_admin()",
+   "cmd": "ALL",
+   "name": "persen owners manage event quick products",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.inventory_event_quick_products",
+   "using": "is_persen_admin()"
+  },
+  {
+   "check": null,
+   "cmd": "SELECT",
+   "name": "pos_checkout_owner_select",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_checkouts",
+   "using": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())"
+  },
+  {
+   "check": null,
+   "cmd": "SELECT",
+   "name": "pos_drawer_open_owner_read",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_drawer_open_jobs",
+   "using": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())"
+  },
+  {
+   "check": null,
+   "cmd": "SELECT",
+   "name": "pos_drawer_recounts_owner_read",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_drawer_recounts",
+   "using": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())"
+  },
+  {
+   "check": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())",
+   "cmd": "INSERT",
+   "name": "pos_event_admin_add",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_events",
+   "using": null
+  },
+  {
+   "check": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())",
+   "cmd": "UPDATE",
+   "name": "pos_event_admin_edit",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_events",
+   "using": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())"
+  },
+  {
+   "check": null,
+   "cmd": "SELECT",
+   "name": "pos_event_admin_read",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_events",
+   "using": "is_persen_admin()"
+  },
+  {
+   "check": null,
+   "cmd": "SELECT",
+   "name": "pos_print_jobs_owner_read",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_print_jobs",
+   "using": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())"
+  },
+  {
+   "check": null,
+   "cmd": "SELECT",
+   "name": "pos_receipt_delivery_owner_read",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_receipt_delivery_jobs",
+   "using": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())"
+  },
+  {
+   "check": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())",
+   "cmd": "ALL",
+   "name": "pos_template_owner",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_receipt_templates",
+   "using": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())"
+  },
+  {
+   "check": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())",
+   "cmd": "INSERT",
+   "name": "pos_register_owner_insert",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_registers",
+   "using": null
+  },
+  {
+   "check": null,
+   "cmd": "SELECT",
+   "name": "pos_register_owner_select",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_registers",
+   "using": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())"
+  },
+  {
+   "check": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())",
+   "cmd": "UPDATE",
+   "name": "pos_register_owner_update",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_registers",
+   "using": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())"
+  },
+  {
+   "check": null,
+   "cmd": "SELECT",
+   "name": "pos_sale_owner_select",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_sales",
+   "using": "((owner_id = ( SELECT auth.uid() AS uid)) AND is_persen_admin())"
+  },
+  {
+   "check": null,
+   "cmd": "DELETE",
+   "name": "pos_variant_owner_delete",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_variant_details",
+   "using": "is_persen_admin()"
+  },
+  {
+   "check": "is_persen_admin()",
+   "cmd": "INSERT",
+   "name": "pos_variant_owner_insert",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_variant_details",
+   "using": null
+  },
+  {
+   "check": null,
+   "cmd": "SELECT",
+   "name": "pos_variant_owner_select",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_variant_details",
+   "using": "is_persen_admin()"
+  },
+  {
+   "check": "is_persen_admin()",
+   "cmd": "UPDATE",
+   "name": "pos_variant_owner_update",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.pos_variant_details",
+   "using": "is_persen_admin()"
+  },
+  {
+   "check": null,
+   "cmd": "SELECT",
+   "name": "site_content_owner_read",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.site_content",
+   "using": "is_persen_admin()"
+  },
+  {
+   "check": "is_persen_admin()",
+   "cmd": "UPDATE",
+   "name": "site_content_owner_update",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.site_content",
+   "using": "is_persen_admin()"
+  },
+  {
+   "check": "is_persen_admin()",
+   "cmd": "INSERT",
+   "name": "site_content_owner_write",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.site_content",
+   "using": null
+  },
+  {
+   "check": null,
+   "cmd": "DELETE",
+   "name": "stock_items_owner_delete",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.stock_items",
+   "using": "is_persen_admin()"
+  },
+  {
+   "check": "is_persen_admin()",
+   "cmd": "INSERT",
+   "name": "stock_items_owner_insert",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.stock_items",
+   "using": null
+  },
+  {
+   "check": null,
+   "cmd": "SELECT",
+   "name": "stock_items_owner_read",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.stock_items",
+   "using": "is_persen_admin()"
+  },
+  {
+   "check": "is_persen_admin()",
+   "cmd": "UPDATE",
+   "name": "stock_items_owner_update",
+   "roles": [
+    "authenticated"
+   ],
+   "table": "public.stock_items",
+   "using": "is_persen_admin()"
+  }
+ ],
+ "tables": [
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "actor",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "request",
+     "nullable": "NO",
+     "type": "jsonb"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "holiday_shop.actions"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "code",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "kind",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "value",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "0",
+     "name": "minimum_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "max_uses",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "1",
+     "name": "per_customer",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "now()",
+     "name": "starts_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "ends_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "false",
+     "name": "active",
+     "nullable": "NO",
+     "type": "boolean"
+    }
+   ],
+   "rls": true,
+   "table": "holiday_shop.discount_codes"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "order_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "stock_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "name",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "color",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "size",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "qty",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "unit_price",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "unit_cost",
+     "nullable": "YES",
+     "type": "integer"
+    },
+    {
+     "default": "0",
+     "name": "returned",
+     "nullable": "NO",
+     "type": "integer"
+    }
+   ],
+   "rls": true,
+   "table": "holiday_shop.lines"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "order_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "kind",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "sent_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "now()",
+     "name": "retry_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "0",
+     "name": "attempts",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "'{}'::jsonb",
+     "name": "snapshot",
+     "nullable": "NO",
+     "type": "jsonb"
+    }
+   ],
+   "rls": true,
+   "table": "holiday_shop.mail"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "key",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "data",
+     "nullable": "NO",
+     "type": "text"
+    }
+   ],
+   "rls": true,
+   "table": "holiday_shop.media"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "id",
+     "nullable": "YES",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "sku",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "quantity",
+     "nullable": "YES",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "updated_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "holiday_shop.opening_stock_before"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "request_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "fingerprint",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "customer_id",
+     "nullable": "YES",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "contact_name",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "email",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "phone",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "fulfillment",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "address",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "total",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "0",
+     "name": "paid",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "0",
+     "name": "refunded",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "'reserved'::text",
+     "name": "status",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "estimated_date",
+     "nullable": "YES",
+     "type": "date"
+    },
+    {
+     "default": null,
+     "name": "expires_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "'cash'::text",
+     "name": "method",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "0",
+     "name": "shipping_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "''::text",
+     "name": "gift_message",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "carrier",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "tracking_number",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "shipped_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "discount_code",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": "0",
+     "name": "discount_cents",
+     "nullable": "NO",
+     "type": "integer"
+    }
+   ],
+   "rls": true,
+   "table": "holiday_shop.orders"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "sale_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "stock_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "unit_cost",
+     "nullable": "YES",
+     "type": "integer"
+    }
+   ],
+   "rls": true,
+   "table": "holiday_shop.pos_costs"
+  },
+  {
+   "columns": [
+    {
+     "default": "true",
+     "name": "id",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": null,
+     "name": "video_path",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "poster_path",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": "false",
+     "name": "owner_approved",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "false",
+     "name": "launch_ready",
+     "nullable": "NO",
+     "type": "boolean"
+    }
+   ],
+   "rls": true,
+   "table": "holiday_shop.settings"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "bucket",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "hits",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "resets_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "holiday_shop.traffic"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "stock_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "family",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "barcode",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "unit_cost",
+     "nullable": "YES",
+     "type": "integer"
+    }
+   ],
+   "rls": true,
+   "table": "holiday_shop.variants"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "user_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": "now()",
+     "name": "added_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.admin_users"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "name",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "'blanks'::text",
+     "name": "inventory_type",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "price_cents",
+     "nullable": "YES",
+     "type": "integer"
+    },
+    {
+     "default": "true",
+     "name": "is_active",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "now()",
+     "name": "updated_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.inventory_catalog"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "name",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "event_date",
+     "nullable": "YES",
+     "type": "date"
+    },
+    {
+     "default": "false",
+     "name": "active",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "now()",
+     "name": "updated_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.inventory_event_profiles"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "event_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "product_name",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "0",
+     "name": "sort_order",
+     "nullable": "NO",
+     "type": "integer"
+    }
+   ],
+   "rls": true,
+   "table": "public.inventory_event_quick_products"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "checkout_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "register_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "shift_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "auth_user_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "phase",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "capability_digest",
+     "nullable": "YES",
+     "type": "bytea"
+    },
+    {
+     "default": null,
+     "name": "capability_expires_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "guest_issued_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "resumed_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "closed_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "now()",
+     "name": "updated_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_checkout_handoffs"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "checkout_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "typed_name",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": "false",
+     "name": "accessibility_exception",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "now()",
+     "name": "acknowledged_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_checkout_signatures"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "register_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": "'awaiting_customer'::text",
+     "name": "status",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "'phone'::text",
+     "name": "customer_step",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "false",
+     "name": "help_requested",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "now()",
+     "name": "progress_updated_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "items",
+     "nullable": "NO",
+     "type": "jsonb"
+    },
+    {
+     "default": "0",
+     "name": "discount_bps",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "0",
+     "name": "tax_milli",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "0",
+     "name": "subtotal_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "0",
+     "name": "discount_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "0",
+     "name": "tax_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "0",
+     "name": "total_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "phone",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "email",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": "false",
+     "name": "marketing_opt_in",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "'cash'::text",
+     "name": "payment_preference",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "true",
+     "name": "receipt_print",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "false",
+     "name": "receipt_email",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "now()",
+     "name": "updated_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "event_id",
+     "nullable": "YES",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "rating",
+     "nullable": "YES",
+     "type": "smallint"
+    },
+    {
+     "default": "'not_answered'::text",
+     "name": "custom_interest",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "consent_updated_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "false",
+     "name": "cash_handoff_complete",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "'not_answered'::text",
+     "name": "marketing_response",
+     "nullable": "NO",
+     "type": "text"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_checkouts"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "pin_hash",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "badge_hash",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": "0",
+     "name": "failures",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "locked_until",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "now()",
+     "name": "updated_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_drawer_credentials"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "sale_id",
+     "nullable": "YES",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "register_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "kind",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "reason",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "'queued'::text",
+     "name": "state",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "claimed_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "finished_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "last_error",
+     "nullable": "YES",
+     "type": "text"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_drawer_open_jobs"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "register_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "before_counts",
+     "nullable": "NO",
+     "type": "jsonb"
+    },
+    {
+     "default": null,
+     "name": "after_counts",
+     "nullable": "NO",
+     "type": "jsonb"
+    },
+    {
+     "default": null,
+     "name": "before_version",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "after_version",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_drawer_recounts"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "estimate_number",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "register_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": "'claimed'::text",
+     "name": "state",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "provider_id",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "finished_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_estimate_email_jobs"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "staff_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "register_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "request_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "shift_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_staff_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "details_sha256",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "approved_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "confirmed_number",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "confirmed_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "acknowledged_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "'Estimate'::text",
+     "name": "document_kind",
+     "nullable": "NO",
+     "type": "text"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_estimate_owner_approvals"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "estimate_number",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "register_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "payload",
+     "nullable": "NO",
+     "type": "jsonb"
+    },
+    {
+     "default": "'queued'::text",
+     "name": "state",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "claimed_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "finished_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_estimate_print_jobs"
+  },
+  {
+   "columns": [
+    {
+     "default": "true",
+     "name": "singleton",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "false",
+     "name": "enabled",
+     "nullable": "NO",
+     "type": "boolean"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_estimate_release_state"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "register_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "staff_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": "false",
+     "name": "active",
+     "nullable": "NO",
+     "type": "boolean"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_estimate_staff_grants"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "name",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "event_date",
+     "nullable": "NO",
+     "type": "date"
+    },
+    {
+     "default": "''::text",
+     "name": "venue",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "'open'::text",
+     "name": "status",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "inventory_profile_id",
+     "nullable": "YES",
+     "type": "uuid"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_events"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "checkout_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "sale_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "method",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "total_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "approved_by",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": "now()",
+     "name": "approved_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_external_payment_approvals"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "sale_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "original_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "replacement_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "staff_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_item_exchanges"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "sale_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "staff_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "amount_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "reimbursement_method",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "reason",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_manual_refunds"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "sale_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "staff_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "reason",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_merchandise_returns"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "slot",
+     "nullable": "NO",
+     "type": "smallint"
+    },
+    {
+     "default": null,
+     "name": "staff_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_owner_badge_slots"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "slot",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "first_name",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "employee_email",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "badge_digest",
+     "nullable": "NO",
+     "type": "bytea"
+    },
+    {
+     "default": null,
+     "name": "pin_hash",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "prepared_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_pending_employee_badges"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "slot",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "0",
+     "name": "attempts",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "now()",
+     "name": "window_started",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "blocked_until",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_pending_employee_pin_checks"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "sale_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "register_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": "'queued'::text",
+     "name": "state",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "0",
+     "name": "attempts",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "claimed_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "submitted_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "last_error",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_print_jobs"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "sale_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "channel",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "'awaiting_sender'::text",
+     "name": "status",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "0",
+     "name": "attempts",
+     "nullable": "NO",
+     "type": "smallint"
+    },
+    {
+     "default": null,
+     "name": "sent_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "provider_id",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "last_error",
+     "nullable": "YES",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_receipt_delivery_jobs"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "name",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "'YOU LOOK GOOD IN PERSEN!'::text",
+     "name": "headline",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "'See new drops at persenapparel.com'::text",
+     "name": "promotion",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "'Made with care on Long Island'::text",
+     "name": "footer",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "'Enjoyed your experience? Leave an honest Google review.'::text",
+     "name": "review_message",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "true",
+     "name": "show_review",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "true",
+     "name": "show_seasonal",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "false",
+     "name": "active",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "now()",
+     "name": "updated_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_receipt_templates"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": "gen_random_uuid()",
+     "name": "display_secret",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": "'Front register'::text",
+     "name": "label",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "'{}'::jsonb",
+     "name": "cash_drawer",
+     "nullable": "NO",
+     "type": "jsonb"
+    },
+    {
+     "default": "false",
+     "name": "drawer_configured",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "0",
+     "name": "drawer_version",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "true",
+     "name": "active",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "display_expires_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "'{}'::jsonb",
+     "name": "draft_snapshot",
+     "nullable": "NO",
+     "type": "jsonb"
+    },
+    {
+     "default": null,
+     "name": "draft_updated_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_registers"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "checkout_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "snapshot",
+     "nullable": "NO",
+     "type": "jsonb"
+    },
+    {
+     "default": null,
+     "name": "subtotal_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "discount_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "tax_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "total_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": null,
+     "name": "payment_method",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "0",
+     "name": "tendered_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "0",
+     "name": "change_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "'{}'::jsonb",
+     "name": "change_breakdown",
+     "nullable": "NO",
+     "type": "jsonb"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "event_id",
+     "nullable": "YES",
+     "type": "uuid"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_sales"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "auth_user_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": "0",
+     "name": "attempts",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "now()",
+     "name": "window_started",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "blocked_until",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_staff_auth_attempts"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "auth_user_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "first_name",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "staff_role",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": null,
+     "name": "badge_digest",
+     "nullable": "NO",
+     "type": "bytea"
+    },
+    {
+     "default": null,
+     "name": "pin_hash",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "true",
+     "name": "enabled",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "1",
+     "name": "credential_version",
+     "nullable": "NO",
+     "type": "bigint"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_staff_credentials"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "register_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "staff_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "owner_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "granted_by",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": "true",
+     "name": "active",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_staff_register_grants"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "staff_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "auth_user_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "secret_digest",
+     "nullable": "NO",
+     "type": "bytea"
+    },
+    {
+     "default": null,
+     "name": "credential_version",
+     "nullable": "NO",
+     "type": "bigint"
+    },
+    {
+     "default": null,
+     "name": "expires_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": null,
+     "name": "revoked_at",
+     "nullable": "YES",
+     "type": "timestamp with time zone"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_staff_shifts"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "stock_id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "price_cents",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "true",
+     "name": "taxable",
+     "nullable": "NO",
+     "type": "boolean"
+    },
+    {
+     "default": "'Apparel'::text",
+     "name": "category",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "'other'::text",
+     "name": "product_type",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "''::text",
+     "name": "description",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "created_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.pos_variant_details"
+  },
+  {
+   "columns": [
+    {
+     "default": null,
+     "name": "key",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "''::text",
+     "name": "value",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "updated_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.site_content"
+  },
+  {
+   "columns": [
+    {
+     "default": "gen_random_uuid()",
+     "name": "id",
+     "nullable": "NO",
+     "type": "uuid"
+    },
+    {
+     "default": null,
+     "name": "sku",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "''::text",
+     "name": "product_name",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "''::text",
+     "name": "color",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "''::text",
+     "name": "size",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "0",
+     "name": "quantity",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "5",
+     "name": "reorder_at",
+     "nullable": "NO",
+     "type": "integer"
+    },
+    {
+     "default": "''::text",
+     "name": "supplier",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "''::text",
+     "name": "internal_notes",
+     "nullable": "NO",
+     "type": "text"
+    },
+    {
+     "default": "now()",
+     "name": "updated_at",
+     "nullable": "NO",
+     "type": "timestamp with time zone"
+    }
+   ],
+   "rls": true,
+   "table": "public.stock_items"
+  }
+ ]
+}

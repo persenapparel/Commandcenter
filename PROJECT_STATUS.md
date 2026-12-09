@@ -167,15 +167,17 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
 - **Risk of fixing:** medium. Branch policy changes affect deploys, so they're done in the dashboard by you, with my checklist.
 - **Testing required:** confirm each Cloudflare project builds the intended branch after the change.
 
-### P1-5: Core database structure and permission rules are not in version control
-- **Problem:** `customer_contacts`, `business_invoices`, `invoice_payments`, `customer_activities`, `business_tasks`, `quote_requests`, `customer_orders`, `customer_account_directory` and their security policies are not defined anywhere in the repo, on either branch. Migrations for the two Supabase projects are mixed together (holiday-shop migrations on `main` target the POS project). Without a baseline, database changes can't be reviewed, tested in staging, or rolled back safely.
-- **Evidence:** a search of `main` and the POS branch finds no `create table` for these. The live probe shows the tables exist.
-- **Recommended fix:**
-  1. You run a **schema-only** dump of each project. This copies structure, never customer data: `supabase db dump --schema-only` or `pg_dump --schema-only`.
-  2. Commit the dumps as a baseline, one folder per project.
-  3. Review security policies and constraints, such as uniqueness of `invoice_number` and of `source_estimate_id` on invoices.
-- **Risk of fixing:** none for the dump, which is read-only. Any follow-up database change goes through the approval process.
-- **Testing required:** restore the baseline into a disposable PostgreSQL and confirm it applies cleanly.
+### P1-5: Core database structure and permission rules — BASELINE DONE (2026-12-09)
+- **Done:** read-only, structure-only snapshots of both projects are in `supabase/baseline/` (no customer data, no keys; blocked from the website by the middleware).
+  - Storefront/Command Center: 46 tables, 246 constraints, 87 policies, 58 functions.
+  - POS (`public` + `holiday_shop`): 46 tables, 223 constraints, 28 policies, 87 functions.
+  - RLS is on for every table in both.
+- **Review of the core tables:**
+  - `customer_contacts`, `business_invoices`, `invoice_payments`, `customer_activities`, `business_tasks`: admin only (`is_persen_admin()`).
+  - `quote_requests` and `customer_orders`: the customer sees only their own rows; the admin sees all.
+  - `business_invoices.invoice_number` is already UNIQUE, so the database itself blocks duplicate invoice numbers.
+  - Deleting a customer **deletes their activity log** (`ON DELETE CASCADE`). Invoices and manual orders are kept but unlinked (`SET NULL`).
+- **Still open:** `source_estimate_id` is not unique (two invoices could come from one estimate; the screen checks for this). The baseline is a JSON description, not a restorable SQL dump, so the "restore into a disposable PostgreSQL" test remains open.
 
 ### P2-1: Repo internals are publicly downloadable from admin.persenapparel.com
 - **Problem:** the `commandcenter` project serves the repo root, so SQL migrations, test fixtures, CI workflows, docs and edge-function source are public. Verified 200 responses for `/supabase/migrations/*.sql`, `/tests/*.sql`, `/inventory/*.sql`, `/.github/workflows/*.yml` and `/*.md`. No secrets are in them, but they reveal database internals and business rules.
@@ -215,7 +217,7 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
     - It always asks first, and Cancel changes nothing.
     - Customers with linked estimates, invoices or manual orders can't be deleted, so financial records keep their customer.
     - If the database refuses, the screen says nothing was removed.
-  - **Unverified:** whether the live database permits deleting customers, and what it does with their logged conversations (removes them, keeps them unlinked, or blocks the delete). Those rules aren't in the repo (P1-5). The screen reports whichever happens, and never claims success unless the database confirms the row was deleted.
+  - **Verified from the baseline (P1-5):** deleting a customer removes their logged conversations; their invoices and manual orders stay but are unlinked. The screen reports whichever happens, and never claims success unless the database confirms the row was deleted.
   - Follow-ups link to a customer by name (the follow-ups table has no customer ID), so renaming a customer separates their older follow-ups.
 
 ### P2-8: POS features switched off, blocked or still labelled as staging (audit, Dec 8)
