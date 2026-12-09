@@ -23,6 +23,7 @@
     "/invoice-receipts.js",
     "/marketing-ui.js",
     "/marketing.css",
+    "/receipt-print.js",
     "/seasonal-tracker.js",
     "/seasonal.js",
     "/styles.css"

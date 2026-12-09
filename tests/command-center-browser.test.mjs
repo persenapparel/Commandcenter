@@ -429,3 +429,39 @@ test('customer text is shown as text, never run as code', async () => {
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+// 80 mm "Print receipt" on Orders, Quotes, Invoices and Customers (owner request, Dec 9).
+// window.open is replaced in the page so the receipt HTML can be read; nothing prints.
+test('Print receipt builds an 80 mm receipt for orders, quotes, invoices and customers', async () => {
+  const tables = sampleData();
+  tables.manual_business_orders = [{ id: 'mo1', title: 'Instagram hoodie order', customer_name: 'Ana Lopez', quantity: 3, status: 'Received', due_date: '2026-12-20', internal_notes: 'Navy, size L' }];
+  const t = await harness.open({ tables });
+  try {
+    await t.page.evaluate(() => {
+      window.__receipts = [];
+      window.open = () => { let html = ''; return { document: { open() {}, write(x) { html += x; }, close() { window.__receipts.push(html); } }, focus() {}, print() {} }; };
+    });
+    const cases = [
+      ['orders', 'order', 'o1', /Holiday hoodie/],
+      ['orders', 'manual-order', 'mo1', /Instagram hoodie order[\s\S]*Ana Lopez|Ana Lopez[\s\S]*Instagram hoodie order/],
+      ['quotes', 'quote', 'q1', /Team jerseys[\s\S]*Sam Rivera|Sam Rivera[\s\S]*Team jerseys/],
+      ['invoices', 'invoice', 'i1', /PA-2026-000000001[\s\S]*\$480\.00/],
+    ];
+    for (const [view, kind, id, pattern] of cases) {
+      await t.go(view);
+      await t.page.click(`[data-click="receipt"][data-kind="${kind}"][data-id="${id}"]`);
+      const html = await t.page.evaluate(() => window.__receipts.at(-1));
+      assert.match(html, /@page\{size:80mm auto;margin:0\}/, kind);
+      assert.match(html, pattern, kind);
+    }
+    await t.go('contacts');
+    await selectCustomer(t, 'c1');
+    await t.page.click('[data-click="receipt"][data-kind="customer"][data-id="c1"]');
+    const customer = await t.page.evaluate(() => window.__receipts.at(-1));
+    assert.match(customer, /CUSTOMER[\s\S]*Sam Rivera[\s\S]*\(555\) 555-0100/);
+    assert.match(customer, /PA-2026-000000001/, 'customer receipt lists their invoices');
+    // Text from the database is escaped, never run as HTML.
+    assert.doesNotMatch(customer, /<script>/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
