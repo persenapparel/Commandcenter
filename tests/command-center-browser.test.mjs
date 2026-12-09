@@ -807,3 +807,44 @@ test('Tool settings save on this device and change the numbers', async () => {
     assert.match(await t.page.textContent('.tl-pre'), /Venmo: @persen-test/);
   } finally { await t.close(); }
 });
+
+test('Production board moves a custom order to the next stage', async () => {
+  const d = sampleData();
+  d.manual_business_orders = [{ id: 'm1', title: 'Team hoodies', customer_name: 'Coach Dana', quantity: 24, status: 'Awaiting proof', created_at: new Date().toISOString() }];
+  const t = await harness.open({ tables: d });
+  try {
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="board"]');
+    await t.page.click('[data-tl="pb-move"][data-id="m1"][data-dir="1"]');
+    await waitForToast(t, /Moved to Approved/);
+    const u = await t.writes('update', 'manual_business_orders');
+    assert.equal(u.length, 1);
+    assert.deepEqual(u[0].eq, [['id', 'm1']]);
+    assert.equal(u[0].payload.status, 'Approved');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Blank order builder and event planner render and keep working', async () => {
+  const d = sampleData();
+  d.business_invoices[0].created_at = new Date().toISOString();
+  d.business_invoices[0].line_items = [{ name: 'Gildan 18500 hoodie', description: 'Forest green', size: 'M', quantity: 8, unit_price: 40 }];
+  const t = await harness.open({ tables: d });
+  try {
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="blanks"]');
+    assert.match(await t.page.textContent('.tl-card h2'), /8 blanks to order/);
+    await t.page.uncheck('[data-tl-blank="i1"]');
+    assert.match(await t.page.textContent('.tl-card h2'), /Nothing to order/);
+    await t.page.click('[data-tl="tab"][data-id="events"]');
+    await t.page.click('[data-tl="ev-new"]');
+    await t.page.fill('#ev-form [name="boothFee"]', '60');
+    await t.page.fill('#ev-form [name="p_price_0"]', '45');
+    await t.page.fill('#ev-form [name="p_cost_0"]', '22');
+    await t.page.fill('#ev-form [name="p_expected_0"]', '20');
+    await t.page.waitForTimeout(800);
+    assert.match(await t.page.textContent('#ev-form'), /Break-even\s*3 pcs/);
+    assert.equal(await t.page.inputValue('#ev-form [name="p_expected_0"]'), '20', 'typing survives the redraw');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});

@@ -51,3 +51,38 @@ test('payment request lists every way to pay and the invoice number', () => {
   assert.match(r.text, /PA-2026-0102/);
   assert.doesNotMatch(r.body, /card/i);
 });
+
+test('production board groups existing statuses and flags late and rush orders', () => {
+  const cols = T.board(
+    [{ id: 'm1', title: 'Hoodies', quantity: 24, status: 'Awaiting proof', due_date: '2026-12-11' }, { id: 'm2', title: 'Tees', status: 'In production', due_date: '2026-12-08' }, { id: 'm3', title: 'Old', status: 'Cancelled' }],
+    [{ id: 'w1', title: 'Web hoodie', status: 'Shipped' }], '2026-12-09');
+  const by = Object.fromEntries(cols.map((c) => [c.key, c.cards.map((x) => x.id)]));
+  assert.deepEqual(by.art, ['m1']); assert.deepEqual(by.production, ['m2']); assert.deepEqual(by.ready, ['w1']);
+  assert.ok(!Object.values(by).flat().includes('m3'), 'cancelled orders are hidden');
+  assert.equal(cols.find((c) => c.key === 'art').cards[0].rush, true);
+  assert.equal(cols.find((c) => c.key === 'production').cards[0].late, true);
+  assert.equal(T.moveStatus('Awaiting proof', 1), 'Approved');
+  assert.equal(T.moveStatus('Ready for pickup', 1), 'Completed');
+  assert.equal(T.moveStatus('Received', -1), 'Received');
+});
+
+test('blank order builder totals by style, color and size and skips services', () => {
+  const r = T.blanks([
+    { invoice_number: 'A', line_items: [{ name: 'Gildan 18500 hoodie', description: 'Forest green', size: 'M', quantity: 4 }, { name: 'Gildan 18500 hoodie', description: 'Forest green', size: 'XL', quantity: 2 }, { name: 'Shipping', quantity: 1 }] },
+    { invoice_number: 'B', line_items: [{ name: 'gildan 18500 hoodie', description: 'forest green', size: 'M', quantity: 3 }, { name: 'Bella tee', description: 'Navy', size: 'S', quantity: 5 }] }]);
+  assert.equal(r.total, 14);
+  assert.equal(r.skipped, 1);
+  assert.deepEqual(r.sizes, ['S', 'M', 'XL']);
+  assert.deepEqual(r.rows[0].sizes, { M: 7, XL: 2 });
+  assert.match(T.blanksText(r), /Gildan 18500 hoodie — Forest green: M ×7, XL ×2 \(total 9\)/);
+});
+
+test('event planner: break-even, expected profit, bring-by-size and real profit', () => {
+  const p = T.eventPlan({ boothFee: 60, otherCosts: 25, products: [{ name: 'Christmas hoodie', price: 45, cost: 22, expected: 20 }], actualRevenue: '675', soldPieces: '15' });
+  assert.equal(p.fixed, 85);
+  assert.equal(p.breakEvenPieces, 4);
+  assert.equal(p.profit, 375);
+  assert.equal(p.bring[0].target, 26);
+  assert.equal(Object.values(p.bring[0].by).reduce((a, b) => a + b, 0), 26);
+  assert.deepEqual(p.actual, { revenue: 675, cogs: 330, profit: 260 });
+});

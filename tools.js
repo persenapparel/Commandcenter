@@ -71,7 +71,69 @@
   const text=`Hi ${first}, Persen Apparel invoice ${number}: ${amt} due${dueDate?' by '+dueDate:''}. Pay by Venmo @${String(settings.venmo||'').replace(/^@/,'')}, Apple Cash ${settings.appleCash||''}, cash or check. Note "${number}" with your payment. Thank you!`;
   return {subject,body,text,ways,amount:amt};
  }
- const api=Object.freeze({USPS_AS_OF,GROUND_RETAIL,PRIORITY_RETAIL,FLAT_RATE,REGIONS,GARMENTS,DEFAULTS,shipping,price,paymentRequest});
+
+ /* ---- Production board ---- */
+ // Columns group the dashboard's existing order statuses; moving a card sets the
+ // first status of the next/previous column (only values the dashboard already uses).
+ const BOARD=[['received','Received',['Received']],['art','Artwork & proof',['Artwork review','Awaiting proof']],['approved','Approved',['Approved']],['production','In production',['In production']],['ready','Ready / shipped',['Ready for pickup','Shipped']],['done','Done',['Completed']]];
+ const dayDiff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000);
+ const ymdLocal=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ function board(manual,web,today=ymdLocal()){
+  const cards=[];
+  for(const o of manual||[])cards.push({id:o.id,source:'manual',title:o.title||'Order',customer:o.customer_name||'',qty:o.quantity||null,status:o.status||'Received',due:o.due_date||''});
+  for(const o of web||[])cards.push({id:o.id,source:'web',title:o.title||'Web order',customer:o.customer_name||'',qty:o.item_quantity||null,status:o.status||'Received',due:o.due_date||''});
+  const cols=BOARD.map(([key,label,statuses])=>({key,label,statuses,cards:[]}));
+  for(const c of cards){
+   if(c.status==='Cancelled')continue;
+   const col=cols.find(x=>x.statuses.includes(c.status))||cols[0];
+   if(/^\d{4}-\d{2}-\d{2}$/.test(c.due)){const d=dayDiff(today,c.due);c.dueIn=d;c.late=d<0&&col.key!=='done';c.rush=d>=0&&d<=3&&!['ready','done'].includes(col.key)}
+   col.cards.push(c);
+  }
+  for(const col of cols)col.cards.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+  return cols;
+ }
+ function moveStatus(status,dir){const i=BOARD.findIndex(b=>b[2].includes(status));const j=Math.min(BOARD.length-1,Math.max(0,(i<0?0:i)+dir));return BOARD[j][2][0]}
+
+ /* ---- Blank order builder ---- */
+ const SIZE_ORDER=['YXS','YS','YM','YL','YXL','XS','S','M','L','XL','2XL','3XL','4XL','5XL','OSFA'];
+ const SERVICE=/\b(shipping|setup|set-up|fee|design|digitiz|rush|delivery|discount|deposit|artwork|labor)\b/i;
+ function blanks(invoices){
+  const map=new Map();let skipped=0;
+  for(const inv of invoices||[]){
+   for(const li of Array.isArray(inv.line_items)?inv.line_items:[]){
+    const name=String(li.name||li.item_name||li.description||'').trim(),qty=Math.max(0,Number(li.quantity||li.qty||0)|0);
+    if(!name||!qty)continue;
+    if(!li.size&&SERVICE.test(name)){skipped++;continue}
+    const style=name,color=String(li.description||'').trim(),size=String(li.size||'').trim()||'—';
+    const key=style.toLowerCase()+'|'+color.toLowerCase();
+    if(!map.has(key))map.set(key,{style,color,sizes:{},total:0,invoices:new Set()});
+    const row=map.get(key);row.sizes[size]=(row.sizes[size]||0)+qty;row.total+=qty;row.invoices.add(inv.invoice_number||inv.id);
+   }
+  }
+  const rows=[...map.values()].map(r=>({...r,invoices:[...r.invoices]})).sort((a,b)=>b.total-a.total||a.style.localeCompare(b.style));
+  const sizes=[...new Set(rows.flatMap(r=>Object.keys(r.sizes)))].sort((a,b)=>{const x=SIZE_ORDER.indexOf(a),y=SIZE_ORDER.indexOf(b);return (x<0?99:x)-(y<0?99:y)||a.localeCompare(b)});
+  return {rows,sizes,total:rows.reduce((n,r)=>n+r.total,0),skipped};
+ }
+ function blanksText(res){return res.rows.map(r=>`${r.style}${r.color?' — '+r.color:''}: `+res.sizes.filter(z=>r.sizes[z]).map(z=>z+' ×'+r.sizes[z]).join(', ')+` (total ${r.total})`).join('\n')}
+
+ /* ---- Event profit planner ---- */
+ const SIZE_CURVE=[['XS',3],['S',12],['M',27],['L',28],['XL',18],['2XL',9],['3XL',3]];
+ const PACKING=['Every size of each product, counted','Cash box + $100 float in small bills','iPad + 2 stands + chargers','Surge protector / extension cord','Receipt printer paper','Venmo & Apple Cash sign','Price signs','Table + tablecloth','Banner + display (tree, racks, hangers)','Bags for customers','Persen Rewards sign-up sign','Tape, scissors, pens, Sharpie','Water + snacks'];
+ function eventPlan(e){
+  const fee=Number(e.boothFee)||0,other=Number(e.otherCosts)||0,fixed=fee+other;
+  const products=(e.products||[]).map(p=>({...p,price:Number(p.price)||0,cost:Number(p.cost)||0,expected:Math.max(0,Number(p.expected)|0)}));
+  const units=products.reduce((n,p)=>n+p.expected,0);
+  const revenue=products.reduce((n,p)=>n+p.price*p.expected,0),cogs=products.reduce((n,p)=>n+p.cost*p.expected,0);
+  const avgMarginPer=units?(revenue-cogs)/units:0;
+  const breakEvenPieces=avgMarginPer>0?Math.ceil(fixed/avgMarginPer):null;
+  const curveTotal=SIZE_CURVE.reduce((n,c)=>n+c[1],0);
+  const bring=products.map(p=>{const target=Math.ceil(p.expected*1.3);const by={};let sum=0;for(const [z,pct] of SIZE_CURVE){const n=Math.round(target*pct/curveTotal);by[z]=n;sum+=n}if(sum<target)by.M=(by.M||0)+(target-sum);return {name:p.name,target,by}});
+  const sold=Math.max(0,Number(e.soldPieces)|0),actualRev=Number(e.actualRevenue)||0;
+  const avgCost=units?cogs/units:(products[0]?.cost||0);
+  const actual=e.actualRevenue!==''&&e.actualRevenue!=null?{revenue:r2(actualRev),cogs:r2(sold*avgCost),profit:r2(actualRev-sold*avgCost-fixed)}:null;
+  return {fixed:r2(fixed),units,revenue:r2(revenue),cogs:r2(cogs),profit:r2(revenue-cogs-fixed),breakEvenPieces,bring,actual};
+ }
+ const api=Object.freeze({BOARD,board,moveStatus,blanks,blanksText,SIZE_CURVE,PACKING,eventPlan,USPS_AS_OF,GROUND_RETAIL,PRIORITY_RETAIL,FLAT_RATE,REGIONS,GARMENTS,DEFAULTS,shipping,price,paymentRequest});
  if(typeof module==='object'&&module.exports)module.exports=api;
  if(root)root.PersenTools=api;
 })(typeof window!=='undefined'?window:null);
