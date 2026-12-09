@@ -2,6 +2,21 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: Ready, waiting for owner approval (not live)
+- **POS bundle** `claude/pos-bundle-20261209` (`80aa08f`; POS suite 23/23 locally, GitHub POS checks passed):
+  - product photos on quick tiles, from the public holiday-store catalog/media; read-only, no token, cached per tab;
+  - owner-only quick amounts (+$5…+$45, Other amount); custom item name now optional ("Custom sale");
+  - merged in the earlier unmerged branch `claude/pos-event-tools-20261209`: end-of-day event report and restock list in the back office, low-stock-by-size alerts on tiles, relock after 2 minutes instead of 30 seconds.
+  - Publishing to `pos-domain-hostname-20261119` was refused by the session's permission check; it needs the owner's explicit go-ahead.
+- **Christmas prices** `claude/cc-christmas-prices` (`c10ea39`):
+  - migration `20261209230000_holiday_price.sql` adds owner action `price` to `holiday_manage`. It writes only `inventory_catalog.price_cents` for one Christmas product, and only if the price is still the one shown on screen. Logged in actions.
+  - Local PG16: 17/17 checks. The rollback file matches the live function (md5 78e4ed8b…).
+  - Christmas Store gets a "Prices" section. CC browser tests 38/38.
+  - Not applied. The database change goes first, then the site.
+- **Found, not fixed (other repo):** persenapparel.com at 1366px: `.nav-right` sticks out 35px on /events/ and /#/about (code in `persenapparel/website`; adding that repo to the session was refused).
+- **Stock:** Winter Long Island Long Sleeve sold out in all 8 sizes (still listed). Health check 21:07 UTC: holiday-store open, ordering/guest/shipping/Venmo on, cron jobs succeeding, mail queue empty.
+- **Not merged:** `claude/command-center-v6-20261209` (another session's large Command Center rework) overlaps today's live redesign. It needs a separate review.
+
 ## 2026-12-09: "Fix it" buttons (owner approved; deployed)
 - Command Center merge `c4f7877`: a "🔧 Fix it" button in the top bar. It asks first, then checks the connection (no reload while offline), refreshes the sign-in and reloads with fresh files. Nothing is deleted. Browser tests 37/37, routes 7/7, GitHub checks passed.
 - POS merge `56444b3` on `pos-domain-hostname-20261119`: a "🔧 Fix it" button at the bottom-left of the register.
