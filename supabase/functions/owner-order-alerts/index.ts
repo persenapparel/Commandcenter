@@ -42,8 +42,15 @@ export function buildEmail(source, row, adminUrl) {
     "</table>" +
     '<p style="margin-top:18px"><a href="' + escapeHTML(adminUrl) + '" style="background:#0c2547;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Open Command Center</a></p>' +
     '<p style="color:#789;font-size:12px">Persen Apparel · automatic alert</p></div>';
-  return { subject, text, html };
+  const contact = clip(source === "quote" ? (row.contact_phone || row.email) : (row.customer_phone || row.customer_email), 40);
+  const sms = clip((source === "quote" ? "Persen: new quote - " : "Persen: new order - ") + what +
+    (who ? " from " + who : "") + (contact ? " " + contact : "") + " #" + ref, 150);
+  return { subject, text, html, sms };
 }
+
+// Email-to-text addresses (e.g. 6315550123@vtext.com). Comma separated; anything else is ignored.
+export const textTargets = (raw) => String(raw || "").split(",").map((x) => x.trim().toLowerCase())
+  .filter((x) => /^\d{10,11}@[a-z0-9.-]+\.[a-z]{2,}$/.test(x)).slice(0, 3);
 
 export async function makeContext(env, fetchImpl = fetch, now = new Date()) {
   const base = String(env.SUPABASE_URL || "").replace(/\/$/, "");
@@ -119,6 +126,15 @@ export async function handle(req, env, fetchImpl = fetch, now = new Date()) {
         });
         const out = await r.json().catch(() => ({}));
         if (!r.ok || typeof out.id !== "string") throw Error("Email provider rejected request: " + r.status);
+        // Text is a bonus: it never makes the alert count as failed, and is never resent.
+        for (const target of textTargets(env.OWNER_ALERT_TEXT_TO)) {
+          await fetchImpl("https://api.resend.com/emails", {
+            method: "POST",
+            headers: { authorization: "Bearer " + key, "content-type": "application/json", "Idempotency-Key": "owner-text-" + source + "-" + row.id + "-" + target },
+            body: JSON.stringify({ from, to: [target], subject: "Persen", text: mail.sms }),
+            signal: AbortSignal.timeout(12000),
+          }).catch(() => {});
+        }
         await db(where, { method: "PATCH", body: JSON.stringify({ status: "sent", sent_at: new Date().toISOString(), provider_id: out.id.slice(0, 150), last_error: null }) });
         sent++;
       } catch (err) {

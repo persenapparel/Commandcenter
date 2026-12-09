@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const src = readFileSync(new URL('../supabase/functions/owner-order-alerts/index.ts', import.meta.url), 'utf8');
 const dir = mkdtempSync(join(tmpdir(), 'ooa-')); writeFileSync(join(dir, 'f.mjs'), src);
-const { handle, buildEmail } = await import(join(dir, 'f.mjs'));
+const { handle, buildEmail, textTargets } = await import(join(dir, 'f.mjs'));
 
 const SECRET = 'a'.repeat(64);
 const NOW = new Date('2026-12-09T20:00:00Z');
@@ -87,4 +87,16 @@ let n = 0; const ok = (name) => console.log('  ✓', ++n, name);
   ok('customer text is escaped in the email and cannot break the subject line'); }
 { const w = world(); w.quotes.push({ id: uid(9), name: 'Dee', created_at: '2026-12-09T19:59:00Z' });
   await call(w); assert.ok(!w.calls.some((c) => /^(POST|PATCH|DELETE) \/rest\/v1\/(quote_requests|customer_orders)/.test(c))); ok('it never writes to the quote or order tables'); }
+{ const w = world(); w.orders.push({ id: uid(10), customer_name: 'Eve', customer_phone: '6315550000', limited_item_title: 'Snow Tee', created_at: '2026-12-09T19:59:00Z' });
+  await call(w, { env: { ...env, OWNER_ALERT_TEXT_TO: '6315550123@vtext.com, bad@x, evil@x.com' } });
+  assert.equal(w.mails.length, 2); assert.equal(w.mails[1].to[0], '6315550123@vtext.com');
+  assert.ok(w.mails[1].text.length <= 150 && /^Persen: new order - Snow Tee from Eve 6315550000 #/.test(w.mails[1].text));
+  assert.equal(w.alerts[0].status, 'sent'); ok('a short text also goes to the phone text address'); }
+{ const w = world(); w.quotes.push({ id: uid(11), name: 'Fay', created_at: '2026-12-09T19:59:00Z' });
+  const f = fakeFetch(w); let n2 = 0;
+  const flaky = async (url, init) => (String(url).includes('resend') && ++n2 === 2 ? Promise.reject(Error('down')) : f(url, init));
+  const r = await handle(new Request('https://x/', { method: 'POST', headers: { 'x-owner-alert-secret': SECRET } }), { ...env, OWNER_ALERT_TEXT_TO: '6315550123@vtext.com' }, flaky, NOW);
+  assert.deepEqual(await r.json(), { attempted: 1, sent: 1, failed: 0 }); assert.equal(w.alerts[0].status, 'sent');
+  assert.deepEqual(textTargets('x@y.com,12@a.com'), []);
+  ok('a failed text never blocks or repeats the email'); }
 console.log(`owner-order-alerts: ${n} checks passed`);
