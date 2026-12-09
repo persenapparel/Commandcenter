@@ -2,6 +2,13 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: Command Center redesign (owner approved; deployed)
+- Merge `8e73105` on `main`: the 20 flat tabs are now 5 groups (Home; Orders & Money; Customers; Products; Website & Marketing).
+  - Computer: side menu on the left. Phone: bottom bar (Home, Orders, Customers, Products, More) and a full-screen grouped menu.
+  - "Overview" is now "Today", with tappable to-do tiles. Renamed: Store Tracker → Christmas Store, Orders → Website Orders. Every screen and feature is kept.
+  - New layout.css. Cache-busters were added for admin.js, all-orders.js and seasonal-tracker.js. No database changes.
+- Tests: browser 36/36 (2 new: phone menu, Today tiles), routes 7/7. Live check: new index.html, admin.js and layout.css are served. Rollback: redeploy `3bcaeeb`.
+
 ## 2026-12-09: Edit Christmas order details (owner approved; deployed)
 - POS project migration `holiday_order_details` (file `supabase/migrations/20261209220000_holiday_order_details.sql`): adds owner action `details` to `public.holiday_manage`. It changes only name/email/phone/gift message, plus the address for shipping orders not yet shipped. It is logged in `holiday_shop.actions` and sends no customer email. Other actions are unchanged. No table, policy or grant changes (grants still postgres + service_role).
 - Verified: the pre-change live function matched the rollback file (prosrc md5 a653fbaa…); after apply, the live md5 is 78e4ed8b…, the same as tested. A live invalid call was rejected with no write. Local PG16: 24/24 checks, and the rollback restores the original.
