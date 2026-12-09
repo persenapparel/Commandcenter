@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'intelligence', 'messages', 'contacts', 'accounts', 'quotes', 'estimates', 'orders', 'invoices', 'receipts', 'stock', 'seasonal-tracker', 'tasks', 'products', 'content', 'studio', 'seasonal', 'marketing', 'analytics'];
+const VIEWS = ['overview', 'all-orders', 'intelligence', 'messages', 'contacts', 'accounts', 'quotes', 'estimates', 'orders', 'invoices', 'receipts', 'stock', 'seasonal-tracker', 'tasks', 'products', 'content', 'studio', 'seasonal', 'marketing', 'analytics'];
 
 let harness;
 before(async () => { harness = await startHarness(); });
@@ -469,15 +469,15 @@ test('Print receipt builds an 80 mm receipt for orders, quotes, invoices and cus
   } finally { await t.close(); }
 });
 
-test('Orders and Overview point to Christmas shop orders in Store Tracker', async () => {
+test('Orders and Overview point to the All Orders screen', async () => {
   for (const view of ['orders', 'overview']) {
     const t = await harness.open();
     try {
       await t.go(view);
-      const btn = t.page.locator('[data-click="view"][data-id="seasonal-tracker"]', { hasText: 'Open Christmas orders' });
+      const btn = t.page.locator('[data-click="view"][data-id="all-orders"]', { hasText: 'Open All Orders' });
       assert.equal(await btn.count(), 1, view + ' has the button');
       await btn.click();
-      await t.page.waitForSelector('#seasonal-tracker-root');
+      await t.page.waitForSelector('#all-orders-root');
       assert.deepEqual(t.errors, []);
     } finally { await t.close(); }
   }
@@ -502,6 +502,146 @@ test('Store Tracker shows Christmas online orders first, newest first, with the 
     assert.match(titles[0], /^Order D6BC2D0A · confirmed · placed Dec 9/);
     assert.match(titles[1], /^Order AAAAAAAA · expired/);
     assert.match(await t.page.textContent('#christmas-online-orders'), /1 active order\(s\) to handle/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+// ---------- All Orders ----------
+const XMAS_ID = 'd6bc2d0a-0000-4000-8000-000000000002';
+function xmasDashboard() {
+  const order = (id, status, created_at, paid, extra = {}) => ({ id, status, created_at, paid, total: 4500, refunded: 0, method: 'venmo', fulfillment: 'pickup', contact_name: 'Jessica M', email: 'jess@example.com', phone: '(631) 555-0199', items: [{ name: 'Snow Hoodie', color: 'Red', size: 'M', qty: 1, unit_price: 4500 }], ...extra });
+  return {
+    metrics: { revenue: 0, units: 0, remaining: 10, outstanding: 4500, profit: null, unallocated: 0 }, stock: [], discounts: [],
+    online: [order(XMAS_ID, 'reserved', '2026-12-09T16:00:47Z', 0), order('aaaaaaaa-0000-4000-8000-000000000001', 'expired', '2026-12-01T05:13:20Z', 0, { contact_name: 'Lee', phone: '(516) 555-0100', email: 'lee@example.com' })],
+    pos: [{ id: 'bbbbbbbb-0000-4000-8000-000000000003', created_at: '2026-12-08T15:43:22Z', total: 4500, net: 4500, refund: 0, method: 'cash', returned: false }],
+  };
+}
+async function openAllOrders(t, { dashboard = xmasDashboard(), dashStatus = 200, manual = [] } = {}) {
+  const manage = [];
+  await t.page.route('**/api/seasonal-store/**', (route) => {
+    const req = route.request();
+    if (req.url().endsWith('/manage')) { manage.push(JSON.parse(req.postData())); return route.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); }
+    return route.fulfill({ status: dashStatus, contentType: 'application/json', body: JSON.stringify(dashStatus === 200 ? dashboard : { error: 'Store service unavailable.' }) });
+  });
+  if (manual.length) await t.page.evaluate((m) => { window.__fake.tables.manual_business_orders = m; }, manual);
+  await t.go('all-orders');
+  await t.page.waitForSelector('#all-orders-root .ao-list');
+  await t.page.waitForFunction(() => /order\(s\) to do/.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+  return manage;
+}
+const cardTexts = (t) => t.page.$$eval('#all-orders-root .ao-card', (cs) => cs.map((c) => c.innerText));
+
+test('All Orders shows Christmas, website, added-by-you and in-person orders in one list, newest first', async () => {
+  const t = await harness.open();
+  try {
+    await openAllOrders(t, { manual: [{ id: 'm1', customer_name: 'Insta Ann', title: '2 red hoodies', quantity: 2, status: 'Received', due_date: '2026-12-20', internal_notes: 'Phone: 631-555-0111\nPrice: $90.00\nPaid: No\nwants gift wrap', created_at: '2026-12-09T18:00:00Z', contact_id: null }] });
+    assert.match(await t.page.textContent('#all-orders-root h2'), /All Orders \(5\)/);
+    let cards = await cardTexts(t);           // "To do" view: active ones only
+    assert.equal(cards.length, 3);
+    assert.match(cards[0], /Insta Ann — \$90\.00/); assert.match(cards[0], /Added by you/); assert.match(cards[0], /wants gift wrap/);
+    assert.match(cards[1], /Jessica M — \$45\.00/); assert.match(cards[1], /Christmas shop/); assert.match(cards[1], /Snow Hoodie Red M ×1/); assert.match(cards[1], /Not paid yet · Venmo/);
+    assert.match(cards[2], /Holiday hoodie/); assert.match(cards[2], /Website/);
+    await t.page.click('#all-orders-root [data-filter="all"]');
+    cards = await cardTexts(t);
+    assert.equal(cards.length, 5);
+    assert.ok(cards.some((c) => /Walk-in customer — \$45\.00/.test(c) && /In person/.test(c)));
+    assert.ok(cards.some((c) => /Lee/.test(c) && /Expired/.test(c)));
+    await t.page.fill('#all-orders-root .ao-search', '5550199');
+    cards = await cardTexts(t);
+    assert.equal(cards.length, 1); assert.match(cards[0], /Jessica M/);
+    const call = await t.page.getAttribute('#all-orders-root .ao-card a[href^="tel:"]', 'href');
+    const text = await t.page.getAttribute('#all-orders-root .ao-card a[href^="sms:"]', 'href');
+    assert.equal(call, 'tel:6315550199'); assert.equal(text, 'sms:6315550199');
+    assert.match(await t.page.getAttribute('#all-orders-root .ao-card a[href^="mailto:"]', 'href'), /^mailto:jess@example\.com\?subject=/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('All Orders: Mark paid on a Christmas order sends the same action Store Tracker uses', async () => {
+  const t = await harness.open();
+  try {
+    const manage = await openAllOrders(t);
+    const btn = t.page.locator('#all-orders-root .ao-card', { hasText: 'Jessica M' }).locator('button', { hasText: 'Mark paid (Venmo $45.00)' });
+    t.page.dialogAnswer = false; await btn.click(); await t.page.waitForTimeout(200);
+    assert.equal(manage.length, 0, 'Cancel in the question sends nothing');
+    t.page.dialogAnswer = true; await btn.click();
+    await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    assert.equal(manage.length, 1);
+    assert.deepEqual(manage[0].change, { action: 'paid', order: XMAS_ID, method: 'venmo', cents: 4500 });
+    assert.match(manage[0].request, /^[0-9a-f-]{36}$/);
+    assert.ok(t.dialogs.some((d) => /Did you receive \$45\.00 by Venmo from Jessica M\?/.test(d)));
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('All Orders: status buttons update website and added-by-you orders', async () => {
+  const t = await harness.open();
+  try {
+    await openAllOrders(t);
+    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Holiday hoodie' }).locator('button', { hasText: 'Ready' }).click();
+    await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    const w = await t.writes('update', 'customer_orders');
+    assert.equal(w.length, 1); assert.deepEqual(w[0].payload, { status: 'Ready for pickup' }); assert.deepEqual(w[0].eq, [['id', 'o1']]);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('All Orders: Add an order saves phone, price and paid, and shows call/text buttons', async () => {
+  const t = await harness.open();
+  try {
+    await openAllOrders(t);
+    await t.page.click('#all-orders-root button:has-text("+ Add an order")');
+    const f = '#all-orders-root .ao-form';
+    await t.page.fill(f + ' [name=name]', 'Maria from Instagram');
+    await t.page.fill(f + ' [name=phone]', '(631) 555-0123');
+    await t.page.fill(f + ' [name=what]', 'Green crewneck size L');
+    await t.page.fill(f + ' [name=qty]', '1');
+    await t.page.fill(f + ' [name=price]', '40');
+    await t.page.check(f + ' [name=paid]');
+    await t.page.click(f + ' button[type=submit]');
+    await t.page.waitForFunction(() => /Order added\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    const w = await t.writes('insert', 'manual_business_orders');
+    assert.equal(w.length, 1);
+    assert.equal(w[0].payload.customer_name, 'Maria from Instagram'); assert.equal(w[0].payload.title, 'Green crewneck size L');
+    assert.equal(w[0].payload.status, 'Received'); assert.equal(w[0].payload.quantity, 1);
+    assert.equal(w[0].payload.internal_notes, 'Phone: (631) 555-0123\nPrice: $40.00\nPaid: Yes');
+    const card = t.page.locator('#all-orders-root .ao-card', { hasText: 'Maria from Instagram' });
+    assert.match(await card.innerText(), /\$40\.00/); assert.match(await card.innerText(), /Paid/);
+    assert.equal(await card.locator('a[href="tel:6315550123"]').count(), 1);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('All Orders: if the Christmas shop cannot load, the other orders still show with a warning', async () => {
+  const t = await harness.open();
+  try {
+    await openAllOrders(t, { dashStatus: 503 });
+    assert.match(await t.page.textContent('#all-orders-root [role=status]'), /Some orders could not load: Christmas shop/);
+    assert.match((await cardTexts(t)).join('\n'), /Holiday hoodie/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('All Orders: customer text is shown as text, never run', async () => {
+  const t = await harness.open();
+  try {
+    const d = xmasDashboard(); d.online[0].contact_name = '<img src=x onerror="window.__pwned=1">'; d.online[0].items[0].name = '<b>bold</b>';
+    await openAllOrders(t, { dashboard: d });
+    assert.equal(await t.page.evaluate(() => window.__pwned), undefined);
+    assert.equal(await t.page.$$eval('#all-orders-root img, #all-orders-root b', (x) => x.length), 0);
+    assert.match((await cardTexts(t)).join('\n'), /<img src=x/);
+  } finally { await t.close(); }
+});
+
+test('All Orders fits a phone screen', async () => {
+  const t = await harness.open();
+  try {
+    await t.page.setViewportSize({ width: 390, height: 844 });
+    await openAllOrders(t);
+    const over = await t.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(over <= 1, 'page scrolls sideways by ' + over + 'px');
+    const small = await t.page.$$eval('#all-orders-root .ao-card .btn', (bs) => bs.filter((b) => b.getBoundingClientRect().height < 40).length);
+    assert.equal(small, 0, 'every button is at least 40px tall');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });

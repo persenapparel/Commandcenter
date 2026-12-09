@@ -26,6 +26,8 @@
     "/receipt-print.js",
     "/seasonal-tracker.js",
     "/seasonal.js",
-    "/styles.css"
+    "/styles.css",
+    "/all-orders.js",
+    "/all-orders.css"
   ]
 }
