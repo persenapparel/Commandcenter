@@ -1555,3 +1555,5 @@ by('event-setup-form').onsubmit=async e=>{
 };
 // Refresh on-hand counts without rebuilding an in-progress cart or dialog.
 setInterval(()=>{if(user&&!busy&&!checkout&&!cart.length&&!by('event-setup-dialog').open&&document.visibilityState==='visible')loadStock().catch(e=>notice('Inventory refresh failed: '+e.message));},15000);
+// Read-only snapshot for the Fix it button (pos/fix-it.js): never exposes cart contents or customer data.
+window.PersenPOSRegisterState=()=>({cartItems:cart.length,checkout:!!checkout,busy:!!busy});
