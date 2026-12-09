@@ -922,3 +922,10 @@ body[data-cashier-stage="handoff"] #external-approval-panel{display:none!importa
 #employee-home-showroom-host input,#employee-home-showroom-host select,#employee-home-showroom-host button{min-height:44px;max-width:100%}
 #employee-home-showroom-host .estimate-grid{min-width:0}
 #employee-home-showroom-host .estimate-grid>*{min-width:0}
+
+/* Phone-style PIN keypad (pin-pad.js) */
+.pin-pad{display:grid;grid-template-columns:repeat(3,minmax(64px,1fr));gap:10px;max-width:300px;margin:10px auto 6px}
+.pin-pad[hidden]{display:none!important}
+.pin-pad-key{min-height:60px;border-radius:999px;border:1px solid #c9d3e3;background:#fff;color:#0c2547;font-size:26px;font-weight:700;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.pin-pad-key:active{background:#0c2547;color:#fff}
+.pin-pad-clear,.pin-pad-back{font-size:17px;background:#eef2f8}
