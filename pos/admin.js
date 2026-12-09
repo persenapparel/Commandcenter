@@ -12,7 +12,7 @@ async function loadInventory(){
  stock=await checked(db.from('stock_items').select('id,sku,product_name,color,size,quantity,reorder_at').order('product_name').limit(1000));
  const details=await checked(db.from('pos_variant_details').select('stock_id,price_cents,taxable,category,product_type').limit(1000));
  meta=new Map(details.map(x=>[x.stock_id,x]));
- $('stat-variants').textContent=stock.length; $('stat-pieces').textContent=stock.reduce((n,x)=>n+x.quantity,0);$('stat-low').textContent=stock.filter(x=>x.quantity<=x.reorder_at).length;
+ $('stat-variants').textContent=stock.length; $('stat-pieces').textContent=stock.reduce((n,x)=>n+x.quantity,0);$('stat-low').textContent=window.PersenStockAlerts?PersenStockAlerts.lowStockList(stock).length:stock.filter(x=>x.quantity<=x.reorder_at).length;
  drawInventory();
 }
 function inputField(label,value,name,type){
@@ -38,7 +38,7 @@ $('create-products').onsubmit=async e=>{
   form.reset();say('Saved '+count+' size variant'+(count===1?'':'s')+'! Stock and prices are saved.');await loadInventory();
  }catch(err){say('Product was not saved: '+err.message)}finally{button.disabled=false}
 };
-async function loadEvents(){events=await checked(db.from('pos_events').select('id,name,event_date,venue,status').order('event_date',{ascending:false}).limit(15));const host=$('event-list');host.replaceChildren();if(!events.length){host.append(elem('p','No events created yet.','muted'));return}for(const event of events){host.append(elem('div',event.name+' · '+event.event_date+' · '+event.status,'event-pill'))}}
+async function loadEvents(){events=await checked(db.from('pos_events').select('id,name,event_date,venue,status').order('event_date',{ascending:false}).limit(15));fillReportScope();const host=$('event-list');host.replaceChildren();if(!events.length){host.append(elem('p','No events created yet.','muted'));return}for(const event of events){host.append(elem('div',event.name+' · '+event.event_date+' · '+event.status,'event-pill'))}}
 $('event-form').onsubmit=async e=>{
  e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;
  try{const form=e.currentTarget,f=new FormData(form);await checked(db.from('pos_events').insert({owner_id:owner.id,name:String(f.get('name')||'').trim(),event_date:String(f.get('event_date')),venue:String(f.get('venue')||'').trim(),status:'open'}));form.reset();await loadEvents();say('Event saved. Select it on the cashier when starting the event.')}
@@ -170,6 +170,82 @@ $('response-search').addEventListener('input',renderResponses);
 $('response-status').addEventListener('change',renderResponses);
 $('responses-export').onclick=exportResponses;
 
+/* End-of-day event report and restock list. Read-only: pos_sales and
+ * stock_items are only selected, never written. */
+let reportRows=[],reportData=null;
+function reportTitle(){
+ const id=$('report-scope').value;
+ if(id==='today')return 'Today '+new Date().toLocaleDateString();
+ const e=events.find(x=>x.id===id);return e?e.name+' · '+e.event_date:'Event';
+}
+function fillReportScope(){
+ const sel=$('report-scope'),keep=sel.value;
+ sel.replaceChildren();
+ const today=elem('option','Today (all sales)');today.value='today';sel.append(today);
+ for(const e of events){const o=elem('option',e.name+' · '+e.event_date);o.value=e.id;sel.append(o)}
+ sel.value=[...sel.options].some(o=>o.value===keep)?keep:'today';
+}
+function reportRow(host,left,right,cls){const r=elem('div',null,'row'+(cls?' '+cls:''));r.append(elem('span',left),elem('span',right));host.append(r)}
+function reportBars(host,list,label,value,text){
+ host.replaceChildren();
+ if(!list.length){host.append(elem('p','Nothing yet.','muted'));return}
+ const max=Math.max(...list.map(value),1);
+ for(const x of list){const b=elem('div',null,'bar');const fill=elem('i');fill.style.width=Math.round(value(x)/max*100)+'%';const track=elem('span');track.append(fill);b.append(elem('span',label(x)),track,elem('b',text(x)));host.append(b)}
+}
+function drawRestock(){
+ const list=window.PersenStockAlerts?PersenStockAlerts.lowStockList(stock):[];
+ const host=$('restock-list');host.replaceChildren();
+ $('restock-count').textContent=list.length?'· '+list.length+' size'+(list.length===1?'':'s'):'';
+ if(!list.length){host.append(elem('p','Every size is above its reorder point.','muted'));return}
+ for(const x of list.slice(0,60))reportRow(host,x.product+(x.color?' · '+x.color:'')+' · '+x.size,x.level==='out'?'Sold out':x.quantity+' left',x.level);
+}
+function drawReport(){
+ const R=window.PersenEventReport;if(!R)return;
+ const r=reportData=R.build(reportRows);
+ $('report-gross').textContent=R.money(r.gross);$('report-count').textContent=String(r.sales);
+ $('report-pieces').textContent=String(r.pieces);$('report-average').textContent=r.sales?R.money(r.average):'—';
+ const pay=$('report-payments');pay.replaceChildren();
+ if(!r.payments.length)pay.append(elem('p','No sales yet.','muted'));
+ for(const p of r.payments)reportRow(pay,p.label+' · '+p.count+' sale'+(p.count===1?'':'s'),R.money(p.cents));
+ if(r.discount)reportRow(pay,'Discounts given',R.money(r.discount));
+ if(r.tax)reportRow(pay,'Tax collected',R.money(r.tax));
+ const prod=$('report-products');prod.replaceChildren();
+ if(!r.products.length)prod.append(elem('p','No items sold yet.','muted'));
+ for(const p of r.products.slice(0,8))reportRow(prod,p.name+(p.color?' · '+p.color:''),p.qty+' · '+R.money(p.cents));
+ reportBars($('report-sizes'),r.sizes,z=>z.size,z=>z.qty,z=>String(z.qty));
+ reportBars($('report-hours'),r.hours,h=>h.label,h=>h.count,h=>String(h.count));
+ $('report-copy').disabled=$('report-export').disabled=!r.sales;
+ $('report-message').textContent=r.sales?reportTitle()+': '+r.sales+' sale'+(r.sales===1?'':'s')+(r.busiest?' · busiest hour '+r.busiest.label:''):'No sales recorded for '+reportTitle()+' yet.';
+ drawRestock();
+}
+async function loadReport(){
+ if(!owner)return;
+ $('report-refresh').disabled=true;
+ try{
+  const id=$('report-scope').value;
+  let q=db.from('pos_sales').select('id,event_id,created_at,subtotal_cents,discount_cents,tax_cents,total_cents,payment_method,snapshot');
+  if(id==='today'){const start=new Date();start.setHours(0,0,0,0);q=q.gte('created_at',start.toISOString())}
+  else q=q.eq('event_id',id);
+  reportRows=await checked(q.order('created_at',{ascending:true}).limit(2000));
+  drawReport();
+ }catch(err){$('report-message').textContent='Could not load the report: '+err.message;$('report-copy').disabled=$('report-export').disabled=true;drawRestock()}
+ finally{$('report-refresh').disabled=false}
+}
+$('report-scope').addEventListener('change',loadReport);
+$('report-refresh').onclick=async()=>{try{await loadInventory()}catch(_){}await loadReport()};
+$('report-copy').onclick=async()=>{
+ if(!reportData)return;
+ try{await navigator.clipboard.writeText(PersenEventReport.summaryText(reportData,{title:reportTitle()}));say('Report summary copied.')}
+ catch(_){say('Copy is not available in this browser. Use Download CSV instead.')}
+};
+$('report-export').onclick=()=>{
+ if(!reportData)return;
+ const url=URL.createObjectURL(new Blob(['﻿',PersenEventReport.csv(reportData,{title:reportTitle()})],{type:'text/csv;charset=utf-8;'}));
+ const a=document.createElement('a');a.href=url;a.download='persen-event-report-'+new Date().toISOString().slice(0,10)+'.csv';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ say('Event report downloaded.');
+};
+
 async function boot(){
  try{
   if(!window.PA?.ready)throw Error('POS database connection unavailable');
@@ -180,6 +256,7 @@ async function boot(){
   await Promise.all([loadInventory(),loadEvents(),live()]);
   window.PersenEpsonCenter?.attach({db,owner});
    await loadResponses();
+  await loadReport();
   if(liveTimer)clearInterval(liveTimer);liveTimer=setInterval(live,4000);
   say('Back office connected. Add products, edit your inventory, and watch live checkouts here.');
  }catch(err){say('Cannot open back office: '+err.message)}

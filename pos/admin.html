@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="epson-center.css">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="../config.js"></script><script defer src="../backend.js"></script>
-<script defer src="epson-center.js"></script><script defer src="admin.js"></script>
+<script defer src="epson-center.js"></script><script defer src="stock-alerts.js"></script><script defer src="event-report.js"></script><script defer src="admin.js"></script>
 </head><body>
 <header class="top"><div class="brand"><img src="assets/persen-logo.png" alt="" onerror="this.hidden=true">PERSEN <span>POS</span><small>BACK OFFICE</small></div>
 <nav><a href="index.html">Dashboard</a><a href="inventory.html">Sales Products &amp; Inventory</a><a href="register.html">Open Cashier</a><a href="#customer-insights">Customer Responses</a><a href="#print-center">Epson Print Center</a></nav></header>
@@ -77,6 +77,25 @@
  <div id="response-list" class="response-list"></div>
  <div id="response-detail" class="response-detail" hidden aria-live="polite"></div>
  <p class="muted insights-privacy">Exports can contain contact details. Store them securely and only use marketing contacts when the customer explicitly opted in. This area shows the latest 500 saved checkouts; older records remain in the database.</p>
+</section>
+<section class="surface event-report" id="event-report" aria-labelledby="event-report-title">
+ <div class="section-head"><div><span class="eyebrow">06 · END OF DAY</span><h2 id="event-report-title">Event report</h2></div>
+  <div class="report-actions"><label>Report for<select id="report-scope"><option value="today">Today (all sales)</option></select></label><button id="report-refresh" type="button">↻ Refresh</button><button id="report-copy" type="button" disabled>Copy summary</button><button id="report-export" type="button" disabled>Download CSV</button></div></div>
+ <p id="report-message" class="muted" role="status">Sign in to load the report.</p>
+ <div class="report-stats" aria-label="Event totals">
+  <div><strong id="report-gross">—</strong><span>Sales total</span></div>
+  <div><strong id="report-count">—</strong><span>Sales</span></div>
+  <div><strong id="report-pieces">—</strong><span>Pieces sold</span></div>
+  <div><strong id="report-average">—</strong><span>Average sale</span></div>
+ </div>
+ <div class="report-grid">
+  <div><h3>Payments</h3><div id="report-payments" class="report-rows"></div></div>
+  <div><h3>Top sellers</h3><div id="report-products" class="report-rows"></div></div>
+  <div><h3>Sizes sold</h3><div id="report-sizes" class="report-bars"></div></div>
+  <div><h3>Sales by hour</h3><div id="report-hours" class="report-bars"></div></div>
+ </div>
+ <div class="restock"><h3>Restock list <small id="restock-count" class="muted"></small></h3><p class="muted">Sizes at or below their reorder point (2 left when none is set), lowest first.</p><div id="restock-list" class="report-rows"></div></div>
+ <p class="muted">Totals are recorded sales before any later returns or refunds.</p>
 </section>
 <section class="surface inventory" id="inventory"><div class="section-head"><div><span class="eyebrow">04 · INVENTORY EDITOR</span><h2>All products &amp; sizes</h2></div><button type="button" id="refresh">Refresh inventory</button></div>
 <p class="muted">Manage finished Sales Products in the shared inventory editor. Blanks are kept separate.</p>
