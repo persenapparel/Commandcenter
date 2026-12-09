@@ -515,3 +515,33 @@ test('no follow-up panel noise when the tasks source fails', async () => {
     assert.doesNotMatch(await t.page.title(), /^\(\d+\)/);
   } finally { await t.close(); }
 });
+
+// ---- Invoice numbering ----
+async function convertEstimate(t) {
+  await t.go('estimates');
+  await t.page.click('[data-click="convert-estimate"][data-id="e1"]');
+  await waitForToast(t, /invoice/i);
+  return (await t.writes('insert', 'business_invoices'))[0]?.payload?.invoice_number;
+}
+function estimateTables() {
+  const d = sampleData();
+  d.business_invoices = [...d.business_invoices, { id: 'e1', invoice_number: 'PA-2026-000000009', document_type: 'Estimate', status: 'Sent', total: 120, subtotal: 120, customer_name: 'Sam Rivera', line_items: [{ description: 'Tee', quantity: 4, unit_price: 30 }], created_at: new Date().toISOString() }];
+  return d;
+}
+
+test('invoice numbers fall back to the old format until the database function exists', async () => {
+  const t = await harness.open({ tables: estimateTables() });
+  try {
+    const n = await convertEstimate(t);
+    assert.match(n, /^PA-\d{4}-\d{9}$/);
+    assert.deepEqual(await t.writes('rpc', 'next_invoice_number'), [{ op: 'rpc', table: 'next_invoice_number' }]);
+  } finally { await t.close(); }
+});
+
+test('invoice numbers come from next_invoice_number() when it answers', async () => {
+  const t = await harness.open({ tables: estimateTables() });
+  try {
+    await t.page.evaluate(() => { window.PA.db.rpc = async (name) => (name === 'next_invoice_number' ? { data: 'PA-2026-0007', error: null } : { data: null, error: null }); });
+    assert.equal(await convertEstimate(t), 'PA-2026-0007');
+  } finally { await t.close(); }
+});
