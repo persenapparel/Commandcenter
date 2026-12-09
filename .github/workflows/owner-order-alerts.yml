@@ -1,0 +1,62 @@
+name: Owner order alerts
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'supabase/storefront-migrations/**'
+      - 'supabase/functions/owner-order-alerts/**'
+      - 'supabase/functions/owner-alerts/**'
+      - 'supabase/migrations/20261209200000_owner_alerts.sql'
+      - 'tests/owner-alerts*'
+      - 'tests/owner-order-alerts*'
+      - '.github/workflows/owner-order-alerts.yml'
+  pull_request:
+    paths:
+      - 'supabase/storefront-migrations/**'
+      - 'supabase/functions/owner-order-alerts/**'
+      - 'supabase/functions/owner-alerts/**'
+      - 'supabase/migrations/20261209200000_owner_alerts.sql'
+      - 'tests/owner-alerts*'
+      - 'tests/owner-order-alerts*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture_only
+          POSTGRES_DB: alerts
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d alerts"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Database change on a throwaway Postgres
+        env:
+          PGPASSWORD: fixture_only
+        run: psql -h 127.0.0.1 -p 5432 -U postgres -d alerts -v ON_ERROR_STOP=1 -f tests/owner-order-alerts.sql
+      - name: Email checker with fake database and fake email service
+        run: node tests/owner-order-alerts.test.mjs
+      - name: POS-project alerts database change on a throwaway Postgres
+        env:
+          PGPASSWORD: fixture_only
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U postgres -c 'create database oa'
+          psql -h 127.0.0.1 -p 5432 -U postgres -d oa -v ON_ERROR_STOP=1 -f tests/owner-alerts.sql
+      - name: POS-project alerts checker with fake databases and email service
+        run: node tests/owner-alerts.test.mjs
