@@ -2,6 +2,15 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: "Fix it" buttons (owner approved; deployed)
+- Command Center merge `c4f7877`: a "🔧 Fix it" button in the top bar. It asks first, then checks the connection (no reload while offline), refreshes the sign-in and reloads with fresh files. Nothing is deleted. Browser tests 37/37, routes 7/7, GitHub checks passed.
+- POS merge `56444b3` on `pos-domain-hostname-20261119`: a "🔧 Fix it" button at the bottom-left of the register.
+  - It is refused while the customer has the iPad or while the register is saving.
+  - It warns that an unpaid cart (checkout not started) will be cleared, and says that an open checkout comes back.
+  - It never touches storage, the database or sign-out. Exposes a read-only `window.PersenPOSRegisterState()` (counts only).
+  - The customer overlay (z-index max) covers it. New test `pos/tests/fix-it.test.cjs` (4). POS suite 23/23 locally; GitHub POS checks passed.
+- Rollback: redeploy `3bcaeeb`/`8e73105` (Command Center) and `1bb08c8` (POS).
+
 ## 2026-12-09: Command Center redesign (owner approved; deployed)
 - Merge `8e73105` on `main`: the 20 flat tabs are now 5 groups (Home; Orders & Money; Customers; Products; Website & Marketing).
   - Computer: side menu on the left. Phone: bottom bar (Home, Orders, Customers, Products, More) and a full-screen grouped menu.
