@@ -104,7 +104,7 @@ function pickVariant(title,options){
   const button=document.createElement('button');button.type='button';
   const label=document.createElement('strong');label.textContent=(x.size||'One Size')+' · '+(x.color||'Default');
   const price=document.createElement('span');price.className='variant-price';price.textContent=priced?C.money(m.price_cents):'Set price on laptop';
-  const count=document.createElement('small');count.textContent=remaining>0?remaining+' available':'Out of stock';
+  const count=document.createElement('small');const stockLevel=window.PersenStockAlerts?.level(x,item?.qty||0)||(remaining>0?'ok':'out');count.textContent=remaining<=0?'Out of stock':stockLevel==='low'?'Only '+remaining+' left':remaining+' available';if(stockLevel==='low')count.className='variant-low';
   button.disabled=remaining<=0||!priced||employeeMode==='inventory';
   button.append(label,price,count);button.onclick=()=>{addVariant(x);if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open')};host.append(button);
  }
@@ -146,7 +146,9 @@ function renderQuickCatalog(){
   const detail=document.createElement('span');detail.className='quick-detail';
   detail.textContent=(pinned.includes(g.name.toLowerCase())?'★ EVENT PICK · ':'')+([...new Set(g.variants.map(v=>v.color).filter(Boolean))].join(' / ')||g.category);
   const amount=document.createElement('span');amount.className='quick-price';amount.textContent=price===null?'Set price':('$'+(price/100).toFixed(2)+(g.variants.length>1?' +':''));
-  tile.append(icon,badge,...(photoBox?[photoBox]:[]),title,detail,amount);
+  const alertText=window.PersenStockAlerts?.groupAlertText(g.variants)||'';let alertEl=null;
+  if(alertText){alertEl=document.createElement('span');alertEl.className='quick-alert';alertEl.textContent=alertText}
+  tile.append(icon,badge,...(photoBox?[photoBox]:[]),title,detail,...(alertEl?[alertEl]:[]),amount);
   tile.onclick=()=>{if(ready.length===1)addVariant(ready[0]);else pickVariant(g.name,g.variants)};
   host.append(tile);
  }

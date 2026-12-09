@@ -22,7 +22,7 @@ test('quick amounts follow the same owner-only rules as the custom item form', (
   assert.match(js, /for\(const d of \[5,10,15,20,25,45\]\)/);
   assert.match(js, /other\.textContent='Other amount'/);
   assert.match(read('pos/fix-it.css'), /body:not\(\[data-staff-role="owner"\]\) \.quick-amounts,body\[data-employee-mode="inventory"\] \.quick-amounts\{display:none!important\}/);
-  assert.match(js, /tile\.append\(icon,badge,\.\.\.\(photoBox\?\[photoBox\]:\[\]\),title,detail,amount\)/);
+  assert.match(js, /tile\.append\(icon,badge,\.\.\.\(photoBox\?\[photoBox\]:\[\]\),title,detail,/);
 });
 
 test('photo loader is read-only and sends no sign-in token', () => {
