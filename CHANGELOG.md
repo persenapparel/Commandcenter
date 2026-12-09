@@ -9,7 +9,7 @@ Significant changes to the Persen Apparel Command Center and POS. Newest first.
   - It warns that an unpaid cart (checkout not started) will be cleared, and says that an open checkout comes back.
   - It never touches storage, the database or sign-out. Exposes a read-only `window.PersenPOSRegisterState()` (counts only).
   - The customer overlay (z-index max) covers it. New test `pos/tests/fix-it.test.cjs` (4). POS suite 23/23 locally; GitHub POS checks passed.
-- Rollback: redeploy `3bcaeeb`/`8e73105` (Command Center) and `1bb08c8` (POS).
+- Rollback: redeploy `8e73105` (Command Center) and `1bb08c8` (POS).
 
 ## 2026-12-09: Command Center redesign (owner approved; deployed)
 - Merge `8e73105` on `main`: the 20 flat tabs are now 5 groups (Home; Orders & Money; Customers; Products; Website & Marketing).
