@@ -2,6 +2,9 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: POS daily sales summary (owner approved; deployed)
+- Merge `1bb08c8` on `pos-domain-hostname-20261119`; Cloudflare build and GitHub checks passed. New `pos/daily-summary.js` and test.
+
 ## 2026-12-09: Production-readiness review fixes (owner approved; deployed)
 - Command Center `cd5f59c` on `main`: receipts never print private internal notes; quantities escaped. Cloudflare build and checks passed. Rollback: redeploy `4237d3b`.
 - POS `8a75a6b`: POS checks run on every push to the live POS branch and `claude/pos-**`. CI-only; passed on GitHub.
