@@ -2,6 +2,9 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: Command Center 80 mm receipt printing (branch only, not deployed)
+- Branch `claude/cc-receipt-print` (`89e1ecf`). New `receipt-print.js`; Print receipt buttons on Orders, Quotes, Invoices and Customers; added to `_routes.json`; browser test added.
+
 ## 2026-12-09: POS clean Square-style look (owner approved; deployed)
 - Deployed: merge `dfea89b` on `pos-domain-hostname-20261119`; the Cloudflare build succeeded. Rollback: redeploy `42c23d0`.
 - New `pos/clean-look.css`; automatic holiday look in December only. Tests in TEST_REPORT.md Run 9.
