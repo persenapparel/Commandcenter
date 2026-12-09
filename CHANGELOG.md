@@ -2,6 +2,10 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: POS clean Square-style look (owner approved; deployed)
+- Deployed: merge `dfea89b` on `pos-domain-hostname-20261119`; the Cloudflare build succeeded. Rollback: redeploy `42c23d0`.
+- New `pos/clean-look.css`; automatic holiday look in December only. Tests in TEST_REPORT.md Run 9.
+
 ## 2026-12-09: Customer screen shows Venmo @persenapparel and Apple Cash (631) 644-0633 (built; owner switches it on)
 - Branch `claude/pos-guest-payto` (`2dd41cf`) on top of the live customer screen's commit `0e21c82`. Cloudflare preview `7b04ef14.commandcenter-4yg.pages.dev/pos-guest/`. Goes live when `POS_GUEST_ENTRY_URL` is changed in Cloudflare (steps in PROJECT_STATUS.md P2-8).
 

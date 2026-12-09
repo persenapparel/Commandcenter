@@ -2,6 +2,12 @@
 
 Only tests that were actually run are marked as passing. Anything not run is listed with the reason.
 
+## Run 9: 2026-12-09 (POS clean look; branch `claude/pos-clean-look`; deployed as `dfea89b`, Cloudflare build success)
+- Full local POS suite: **23/23 steps PASS**.
+- New `pos/tests/clean-look.test.cjs` (3 tests, PASS): stylesheet loaded last and shipped by the build; every rule is scoped to the clean look (Simple black untouched); automatic holiday is December only.
+- Before/after screenshots of the launch, shift sign-in, Employee Home and sales screens (test build, iPad landscape), checked by eye. Fixed during the check: Appearance picker covering Cancel checkout, holiday lights over the top buttons, unreadable countdown pill.
+- NOT RUN: the real iPad.
+
 ## Run 8: 2026-12-09 (POS PIN keypad; branch `claude/pos-pin-keypad`; deployed as `42c23d0`, Cloudflare build success)
 - Full local POS suite: **23/23 steps PASS**.
 - New `pos/tests/pin-pad.test.cjs` (3 tests, PASS): digits, delete and Clear; length limit and disabled fields; every PIN screen loads the keypad and the build ships it; the keypad makes no network or storage calls.
