@@ -2,6 +2,10 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: Store Tracker shows Christmas orders first (owner approved; deployed)
+- Cause of "orders not showing": the Online orders list was the last section of Store Tracker, below the stock tables.
+- Merge `571b489` on `main`: Online orders section first, with count, newest first, date placed, and active-order count; script cache-busted. Browser tests 25/25; Cloudflare build and checks passed (the persen-pos-guest-staging failure is the known, unrelated one). Rollback: redeploy `ed06331`.
+
 ## 2026-12-09: Order search, Jessica's payment, phone alerts
 - Searched every order table on both projects, the last 24 h of request logs (oldest kept) and the owner's Gmail. Online Christmas orders: 2 ever (D6BC2D0A today; A9FFDA4B Dec 1, cash, expired unpaid). Register sales: Dec 8 (1), Dec 6 (2). No failed order attempts in the logs. No website orders.
 - Jessica's $45 Venmo arrived 1 minute after order D6BC2D0A. With owner approval, recorded it through `holiday_manage` action `paid` (same as Store Tracker): status confirmed, paid 4500, no expiry. Her "payment recorded" email is queued and goes out with the shop's next email run.
