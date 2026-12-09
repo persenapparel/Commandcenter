@@ -6,3 +6,12 @@
 #pos-fix-it-note{position:fixed;left:12px;right:12px;bottom:calc(66px + env(safe-area-inset-bottom, 0px));z-index:901;max-width:520px;padding:12px 16px;border-radius:12px;background:#112f53;color:#fff;font:600 14px/1.35 Inter,Manrope,system-ui,sans-serif;box-shadow:0 10px 30px #173c6545}
 #pos-fix-it-note[hidden]{display:none}
 @media print{.pos-fix-it,#pos-fix-it-note{display:none!important}}
+/* Product photos on quick tiles, and quick custom amounts (owner only) */
+.quick-product.with-photo{padding-top:12px}
+.quick-product .quick-photo-box{display:block;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#fff;border:1px solid #e2eaf5}
+.quick-product .quick-photo{width:100%;height:100%;object-fit:contain;display:block}
+.quick-product .quick-symbol[hidden]{display:none!important}
+.quick-amounts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.quick-amounts button{min-height:44px;min-width:64px;padding:0 14px;border-radius:12px;border:1px solid #c9d6e6;background:#fff;color:#17304f;font:700 15px/1 Inter,Manrope,system-ui,sans-serif;cursor:pointer}
+.quick-amounts button:active{background:#eaf1fb}
+body:not([data-staff-role="owner"]) .quick-amounts,body[data-employee-mode="inventory"] .quick-amounts{display:none!important}

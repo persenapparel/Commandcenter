@@ -7,8 +7,8 @@ test('register loads Fix it and the build ships and versions it', () => {
   const html = read('pos/register.html'), build = read('pos/build-pages.mjs');
   assert.match(html, /<script defer src="pin-pad\.js"><\/script><script defer src="fix-it\.js"><\/script>/);
   assert.match(html, /href="clean-look\.css"><link rel="stylesheet" href="fix-it\.css">/);
-  assert.ok(build.includes("for(const f of ['fix-it.js','fix-it.css',"));
-  assert.ok(build.includes("'pin-pad.js','fix-it.js']"));
+  assert.match(build, /for\(const f of \[[^\]]*'fix-it\.js','fix-it\.css',/);
+  assert.match(build, /'pin-pad\.js','fix-it\.js'[,\]]/);
   assert.match(read('pos/register.js'), /window\.PersenPOSRegisterState=\(\)=>\(\{cartItems:cart\.length,checkout:!!checkout,busy:!!busy\}\);\s*$/);
 });
 
