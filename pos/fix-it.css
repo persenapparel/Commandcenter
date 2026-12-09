@@ -1,0 +1,8 @@
+/* POS Fix it button: small, bottom-left, always reachable by the cashier; the customer overlay covers it. */
+.pos-fix-it{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom, 0px));z-index:900;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #c9d6e6;background:#ffffffee;color:#17304f;font:700 14px/1 Inter,Manrope,system-ui,sans-serif;box-shadow:0 4px 14px #0a234622;cursor:pointer}
+.pos-fix-it:hover{background:#fff}
+.pos-fix-it:focus-visible{outline:3px solid #2f7cf6;outline-offset:2px}
+.pos-fix-it:disabled{opacity:.7;cursor:wait}
+#pos-fix-it-note{position:fixed;left:12px;right:12px;bottom:calc(66px + env(safe-area-inset-bottom, 0px));z-index:901;max-width:520px;padding:12px 16px;border-radius:12px;background:#112f53;color:#fff;font:600 14px/1.35 Inter,Manrope,system-ui,sans-serif;box-shadow:0 10px 30px #173c6545}
+#pos-fix-it-note[hidden]{display:none}
+@media print{.pos-fix-it,#pos-fix-it-note{display:none!important}}
