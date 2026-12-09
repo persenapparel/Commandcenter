@@ -2,6 +2,11 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: Order search, Jessica's payment, phone alerts
+- Searched every order table on both projects, the last 24 h of request logs (oldest kept) and the owner's Gmail. Online Christmas orders: 2 ever (D6BC2D0A today; A9FFDA4B Dec 1, cash, expired unpaid). Register sales: Dec 8 (1), Dec 6 (2). No failed order attempts in the logs. No website orders.
+- Jessica's $45 Venmo arrived 1 minute after order D6BC2D0A. With owner approval, recorded it through `holiday_manage` action `paid` (same as Store Tracker): status confirmed, paid 4500, no expiry. Her "payment recorded" email is queued and goes out with the shop's next email run.
+- Verizon email-to-text: accepted by Resend, never arrived. Switched phone alerts to ntfy (owner-alerts v2, migration `owner_alerts_push`), but ntfy.sh answers 429 to Supabase's shared servers on every try, so free push is not usable from Supabase. Emails are unaffected.
+
 ## 2026-12-09: Order texts + emails LIVE (owner approved)
 - POS/Christmas project: table `owner_alerts_log`, owner-only read functions, vault secrets created in-database, edge function `owner-alerts` v1, job `owner-alerts` every 2 min. Storefront: `owner_alert_feed` (token-gated); storefront job `owner-order-alerts` unscheduled (its function is idle). Code merged to `main`.
 - New Christmas order -> text to (631) 644-0633 (Verizon vtext). Website quote/order -> email to service@ + text. Checkout untouched.
