@@ -56,11 +56,13 @@ await mkdir(join(dest,'assets'),{recursive:true});
 await copyFile(join('assets','persen-logo.png'),join(dest,'assets','persen-logo.png'));
 await copyFile(join('pos','christmas-tree.svg'),join(dest,'christmas-tree.svg'));
 await copyFile(join('pos','christmas-garland.svg'),join(dest,'christmas-garland.svg'));
-for(const f of ['fix-it.js','fix-it.css','pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','staff-badge-print.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js','showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','clean-look.css','showroom-navigation.js','preorder-checkout-model.js','preorder-receipt.js','preorder-checkout-view.js','preorder-inquiry-contract.js','preorder-recovery-panel.js','showroom-inquiry-recovery.js','showroom-inquiry-recovery-panel.js','showroom-inquiry-adapter.js','pin-pad.js','daily-summary.js']){
+for(const f of ['product-photos.js','fix-it.js','fix-it.css','pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','staff-badge-print.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js','showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','clean-look.css','showroom-navigation.js','preorder-checkout-model.js','preorder-receipt.js','preorder-checkout-view.js','preorder-inquiry-contract.js','preorder-recovery-panel.js','showroom-inquiry-recovery.js','showroom-inquiry-recovery-panel.js','showroom-inquiry-adapter.js','pin-pad.js','daily-summary.js']){
  await copyFile(join('pos',f),join(dest,f));
 }
 // Estimate validation is shared between browser and Edge Function; fail build on drift.
 if(await readFile(join('pos','showroom-estimate-model.mjs'),'utf8')!==await readFile(join('supabase','functions','_shared','showroom-estimate-model.mjs'),'utf8'))throw Error('Estimate model copies differ');
+// Read-only low-stock alerts (register, back office) and end-of-day event report (back office).
+for(const f of ['stock-alerts.js','event-report.js'])await copyFile(join('pos',f),join(dest,f));
 for(const f of ['backend.js','seasonal.js','inventory-hub.js','inventory-hub.css'])await copyFile(f,join(dest,f));
 await writeFile(join(dest,'config.js'),`window.PERSEN_CONFIG = ${JSON.stringify({supabaseUrl:url,supabasePublishableKey:key,storefrontUrl:'https://persenapparel.com'})};\n`);
 await writeFile(join(dest,'handoff-config.js'),
@@ -100,7 +102,8 @@ for(const f of ['register.html','display.html','index.html','admin.html','invent
  // Staging-only warnings ("not approved for live selling" etc.) stay visible in staging builds and are hidden in production.
  if(production)s=s.replaceAll(' data-staging-only>',' data-staging-only hidden>');
  if(f==='register.html'){
-  for(const script of ['register.js','staff-badge-print.js','secure-handoff-browser.js','swivel-mode.js','pin-pad.js','fix-it.js']){
+  s=s.replace('src="stock-alerts.js"','src="stock-alerts.js?v='+assetVersion+'"');
+  for(const script of ['register.js','staff-badge-print.js','secure-handoff-browser.js','swivel-mode.js','pin-pad.js','fix-it.js','product-photos.js']){
    s=s.replace('src="'+script+'"','src="'+script+'?v='+assetVersion+'"');
   }
  }
@@ -139,6 +142,8 @@ await writeFile(join(dest,'_headers'),[
  '/swivel-mode.js',
  '  Cache-Control: no-store',
  '/pin-pad.js',
+ '  Cache-Control: no-store',
+ '/stock-alerts.js',
  '  Cache-Control: no-store',
  ''].join('\n'));
 await writeFile(join(dest,'deployment.json'),JSON.stringify({environment,commit:/^[a-f0-9]{40}$/i.test(commit||'')?commit:null,guestEntryUrl:guestEntry,guestOrigin:new URL(guestEntry).origin})+'\n');

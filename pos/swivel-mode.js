@@ -42,6 +42,8 @@
   return url;
  }
  let cashier=null,entry=null,bridge=null,guestFrame=null,transition=false;
+ // Owner-approved idle window before the register relocks (was 30 seconds).
+ const IDLE_LOCK_MS=120000;
  let lastActivity=Date.now(),idleDeadlineTimer=null;
  function armIdleDeadline(){
   // The interval remains a fallback for Safari suspension and asynchronous
@@ -51,10 +53,10 @@
   if(idleDeadlineTimer!==null)window.clearTimeout(idleDeadlineTimer);
   idleDeadlineTimer=null;
   if(!bridge?.state?.().employee)return;
-  const remaining=Math.max(0,30000-(Date.now()-lastActivity));
+  const remaining=Math.max(0,IDLE_LOCK_MS-(Date.now()-lastActivity));
   idleDeadlineTimer=window.setTimeout(()=>{
    idleDeadlineTimer=null;
-   if(Date.now()-lastActivity<30000){armIdleDeadline();return;}
+   if(Date.now()-lastActivity<IDLE_LOCK_MS){armIdleDeadline();return;}
    checkIdle();
   },remaining);
  }
@@ -125,7 +127,7 @@
    <div id="employee-home-showroom-toolbar" class="employee-home-showroom-toolbar" hidden><button id="employee-home-showroom-lock" type="button">🔒 Lock Register</button></div>
    <section id="employee-home-showroom-host" hidden aria-label="Employee showroom"></section>
    <section id="employee-home-settings-panel" class="employee-home-settings-panel" hidden aria-label="Register settings">
-    <h3>Register Settings</h3><p id="employee-home-shift-details"></p><p>Automatic lock: 30 seconds. The original staff badge is required to unlock during a verified shift.</p>
+    <h3>Register Settings</h3><p id="employee-home-shift-details"></p><p>Automatic lock: 2 minutes. The original staff badge is required to unlock during a verified shift.</p>
     <div class="employee-home-settings-actions"><button id="employee-home-settings-back" type="button">← Employee Home</button>
      <button id="employee-home-settings-lock" type="button">🔒 Lock Register</button>
      <button id="employee-home-badge-setup" class="employee-home-badge-setup" type="button" hidden>Manage employee badges (owner only)</button>
@@ -428,7 +430,7 @@
   returnForm.querySelector('h2').textContent='Persen Apparel · Register locked';
   returnForm.querySelector('p').textContent=reason==='manual'
    ?'You locked the register. Your current cart and checkout are preserved. Scan your staff badge to continue.'
-   :'The register locked after 30 seconds without activity. Your current order is still here. Scan your staff badge to continue.';
+   :'The register locked after 2 minutes without activity. Your current order is still here. Scan your staff badge to continue.';
   $('swivel-return-submit').textContent='Unlock register';
   returnMessage.textContent=reason==='manual'
    ?'Register locked by employee. Original badge required to unlock; no PIN needed again this shift.'
@@ -436,7 +438,7 @@
   returnBadge.value='';returnBadge.focus();
  }
  manualLock.addEventListener('click',()=>{
-  // Use the same verified gate as the 30-second lock; never merely hide the UI.
+  // Use the same verified gate as the idle lock; never merely hide the UI.
   // Preserve the cart and original employee shift, including a resumed payment.
   if(transition||!bridge?.state?.().employee||document.body.classList.contains('pos-register-closed')){
    message('Open an authorized employee register before locking it.');
@@ -450,7 +452,7 @@
  });
  function checkIdle(force=false){
   if(showroom?.active()&&!canUseRegister())closeShowroom();
-  if(transition||(!force&&Date.now()-lastActivity<30000))return false;
+  if(transition||(!force&&Date.now()-lastActivity<IDLE_LOCK_MS))return false;
   if(!bridge?.lockForIdle())return false;
   renderIdleLock();
   return true;
