@@ -2,6 +2,11 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: Production-readiness review fixes (owner approved; deployed)
+- Command Center `cd5f59c` on `main`: receipts never print private internal notes; quantities escaped. Cloudflare build and checks passed. Rollback: redeploy `4237d3b`.
+- POS `8a75a6b`: POS checks run on every push to the live POS branch and `claude/pos-**`. CI-only; passed on GitHub.
+- Review results: TEST_REPORT.md Run 10.
+
 ## 2026-12-09: Command Center 80 mm receipt printing (owner approved; deployed)
 - Deployed: merge `4237d3b` on `main`; Cloudflare build and checks passed. Rollback: redeploy `8a5e7c2`.
 - Branch `claude/cc-receipt-print` (`89e1ecf`). New `receipt-print.js`; Print receipt buttons on Orders, Quotes, Invoices and Customers; added to `_routes.json`; browser test added.
