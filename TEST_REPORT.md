@@ -2,6 +2,12 @@
 
 Only tests that were actually run are marked as passing. Anything not run is listed with the reason.
 
+## Run 8: 2026-12-09 (POS PIN keypad; branch `claude/pos-pin-keypad`; deployed as `42c23d0`, Cloudflare build success)
+- Full local POS suite: **23/23 steps PASS**.
+- New `pos/tests/pin-pad.test.cjs` (3 tests, PASS): digits, delete and Clear; length limit and disabled fields; every PIN screen loads the keypad and the build ships it; the keypad makes no network or storage calls.
+- Browser check (Chromium, iPad size, touch): 9 PIN fields on the register each get a keypad; on the shift sign-in, 7 taps then delete gave a 6-digit PIN and focus stayed in the field. Screenshot checked by eye.
+- NOT RUN: the real iPad.
+
 ## Run 7: 2026-12-08 (POS Venmo and Apple Cash details; branch `claude/pos-venmo-applecash`; deployed as `776c4f4`, Cloudflare build success)
 - Full local POS suite (`run-pos-tests.sh`): **23/23 steps PASS**, including unit tests, wizard DOM check, CI dry-run build, button audit and the browser full-flow test.
 - New `pos/tests/external-pay-to.test.cjs` (4 tests, PASS): Venmo shows `@persenapparel` and the amount; Apple Cash shows (631) 644-0633; Cash or a checkout still with the customer hides the panel; approval still calls `pos_owner_confirm_external_payment` with badge and PIN.
