@@ -2,6 +2,22 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: Website menu fix live; v6 features live in the Command Center
+- **Website (owner approved):** `persenapparel/website` main fast-forwarded to `e7695c1` (Cloudflare Pages). Live check 48/48 (/, /events/, /#/about at 16 widths). Rollback: redeploy `0335a60`.
+- **Command Center (owner approved, "finish everything"):** merge `16c10f3` on `main` (branch `claude/cc-v6-port-20261209`) brings the features from `claude/command-center-v6-20261209` into the live layout:
+  - follow-up reminders; Persen Rewards on customer records; invoice filters and money summary;
+  - deposits; checkout-style invoice page and shareable pay links (`checkout.html`); receipt-printer tickets and print station;
+  - Tools & Plug-ins page (new "Tools" menu group); Marketing growth plan; money tiles and a needs-attention list on Today; home-screen app icon.
+  - Kept the live grouped menu, Today tiles, All Orders, Fix it and receipt buttons. Left out v6's sidebar, top bar and search (`cc-shell.css` reduced to `cc-features.css`).
+  - Checks: browser tests 65/65 (3 tests for the left-out v6 search/menu counts removed; one selector updated); unit tests 36/36; routes 7/7.
+  - Rollback: redeploy `95f019f`.
+- **Storefront database (`icxeuh…`):** three migrations applied after a local PG16 test (13 checks: owner-only access, customers and anon blocked, pay page hides notes/email/drafts).
+  - `invoice_numbering`: next_invoice_number(), counters table. Existing unique index already present; 0 duplicates; 13 invoices.
+  - `cc_print_station`: cc_print_jobs.
+  - `invoice_checkout_links`: links table, checkout_invoice/checkout_mark_sent for anon.
+  - Live check in a rolled-back transaction: pay page OK, no internal notes or email, "I paid" recorded, anon cannot read the table. Tables empty afterwards.
+  - Rollback SQL is in the comments of `supabase/storefront/*_REVIEW_ONLY.sql`. The dashboard falls back to "not set up yet" if they are dropped.
+
 ## 2026-12-09: Christmas price editing live; website menu fix ready; v6 branch reviewed
 - **Christmas prices (owner approved; live).**
   - The POS database function had not changed since testing (md5 78e4ed8b…). Migration `holiday_price` was applied; the live function now matches the tested one (md5 e4a3ae47…), still executable only by postgres and service_role.
