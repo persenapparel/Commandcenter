@@ -2,6 +2,15 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: New-order email alerts (built and tested; NOT live, awaiting owner OK)
+- Branch `claude/owner-order-alerts` (`fefb994`) in Commandcenter. New edge function `owner-order-alerts`, storefront migrations in `supabase/storefront-migrations/`, tests and a CI workflow (passed on GitHub).
+- How it works: every 2 minutes a scheduled check reads new quote requests and online orders and emails service@persenapparel.com. It only reads the order tables, so orders can't be blocked. Old orders are never emailed; failures retry up to 5 times.
+- Database change (storefront project only): one new table `owner_order_alerts` (RLS on, admin read only) and one check function; turns on pg_cron and pg_net. Rollback: `cron.unschedule('owner-order-alerts')`, then drop the function and table.
+- Needs from owner: Resend secrets `RESEND_TRANSACTIONAL_API_KEY` and `RESEND_RECEIPTS_FROM` added to the storefront project's Edge Function secrets (same values the Christmas shop uses).
+
+## 2026-12-09: Database layout baselines
+- Doc branch `fef0f1d`: structure-only snapshots of both Supabase projects in `supabase/baseline/`. No data, no keys. P1-5 updated.
+
 ## 2026-12-09: POS daily sales summary (owner approved; deployed)
 - Merge `1bb08c8` on `pos-domain-hostname-20261119`; Cloudflare build and GitHub checks passed. New `pos/daily-summary.js` and test.
 

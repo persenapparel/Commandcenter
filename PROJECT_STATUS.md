@@ -341,4 +341,14 @@ Severity: **P0** critical security/data integrity · **P1** core business functi
   - Database functions use `SECURITY DEFINER` with an empty `search_path`, and grants are revoked from public roles.
 
 ## 7. Database changes
+
+- **Proposed, not run (Dec 9): new-order email alerts on the storefront project.**
+  1. *Reason:* the owner gets no email for new quote requests or online orders (the Christmas shop already emails).
+  2. *Affected tables:* new `owner_order_alerts` only. `quote_requests` and `customer_orders` are read, never changed; no triggers on them.
+  3. *Affected records:* the 2 existing quotes and 0 orders are recorded as "existing" so they are not emailed.
+  4. *Relationships:* none on purpose, so deleting a quote or order is unaffected.
+  5. *Rollback:* unschedule the job; drop `owner_alert_check_secret` and `owner_order_alerts`. Order data untouched.
+  6. *Tested:* throwaway Postgres, 11 checks; fake database and email service, 13 checks; GitHub CI passed. The 2-minute schedule (pg_cron/pg_net) can only run on Supabase itself.
+  7. *Approval:* pending.
+
 None made. See P1-5 and P2-4 for proposed future changes. Each will follow: reason → affected tables and records → relationships → rollback plan → staging test → your approval.
