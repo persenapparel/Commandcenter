@@ -33,3 +33,10 @@
   #all-orders-root .ao-top{flex-direction:column}
   #all-orders-root .ao-actions .btn{flex:1 1 calc(50% - 8px);justify-content:center}
 }
+#all-orders-root .ao-sales{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+#all-orders-root .ao-tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--panel,#fff);min-width:0}
+#all-orders-root .ao-tile-label{font-size:.85rem;opacity:.75}
+#all-orders-root .ao-tile-amount{font-size:1.5rem;line-height:1.2;overflow-wrap:anywhere}
+#all-orders-root .ao-tile-sub{font-size:.8rem;opacity:.7}
+#all-orders-root .ao-sales-note{grid-column:1/-1;margin:0;font-size:.8rem;opacity:.7}
+@media (max-width:640px){#all-orders-root .ao-sales{grid-template-columns:repeat(2,minmax(0,1fr))}#all-orders-root .ao-tile-amount{font-size:1.25rem}}
