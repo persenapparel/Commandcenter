@@ -917,3 +917,87 @@ test('Public checkout page loads an order by link and records "I paid with Venmo
     assert.match(await t.page.textContent('.co-msg'), /Link not complete/);
   } finally { await t.close(); }
 });
+
+// ---- Deposits ----
+test('New invoice with a 50% deposit writes the deposit line; cards and checkout show it', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('invoices');
+    await t.page.click('[data-click="open-create"][data-id="cc-new-doc"]');
+    const f = '[data-form="new-invoice"]';
+    await t.page.selectOption(`${f} [name="document_type"]`, 'Invoice');
+    await t.page.fill(`${f} [name="customer_name"]`, 'Dana Lee');
+    await t.page.fill(`${f} .v56-line-row [name="item_name"]`, 'Team hoodie');
+    await t.page.fill(`${f} .v56-line-row [name="item_qty"]`, '10');
+    await t.page.fill(`${f} .v56-line-row [name="item_price"]`, '40');
+    assert.equal(await t.page.inputValue(`${f} [name="deposit_pct"]`), '50', 'defaults to 50%');
+    await t.page.click(`${f} button.primary`);
+    await waitForToast(t, /Document created/);
+    const ins = await t.writes('insert', 'business_invoices');
+    assert.match(ins[0].payload.public_notes, /^Deposit: 50% \(\$200\.00\) due before production starts\./);
+  } finally { await t.close(); }
+  const d = sampleData();
+  d.business_invoices[0].public_notes = 'Deposit: 50% ($240.00) due before production starts.';
+  const t2 = await harness.open({ tables: d });
+  try {
+    assert.match(await t2.page.textContent('.cc-attention'), /Deposit not paid yet/);
+    await t2.go('invoices');
+    assert.match(await t2.page.textContent('.cc-dep'), /50% deposit: \$140\.00 still due/);
+    const [popup] = await Promise.all([t2.page.context().waitForEvent('page'), t2.page.click('[data-click="checkout-view"][data-id="i1"]')]);
+    await popup.waitForLoadState();
+    assert.match(await popup.textContent('.pay'), /Pay your 50% deposit to start\$140\.00/);
+    await popup.close();
+    await t2.page.selectOption('[data-form="invoice-deposit"][data-id="i1"] [name="deposit_pct"]', '25');
+    await t2.page.click('[data-form="invoice-deposit"][data-id="i1"] button');
+    await waitForToast(t2, /Deposit saved: 25%/);
+    const up = await t2.writes('update', 'business_invoices');
+    assert.equal(up.at(-1).payload.public_notes, 'Deposit: 25% ($120.00) due before production starts.');
+    assert.deepEqual(t2.errors, []);
+  } finally { await t2.close(); }
+});
+
+// ---- Receipt printer & print station ----
+test('Ticket prints here on a computer; on "send to station" it queues a job', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('invoices');
+    await t.page.click('[data-click="thermal"][data-kind="ticket"][data-id="i1"]');
+    await t.page.waitForFunction(() => [...document.querySelectorAll('iframe[srcdoc]')].some((f) => /ORDER TICKET/.test(f.srcdoc)));
+    assert.equal((await t.writes('insert', 'cc_print_jobs')).length, 0);
+    await t.page.evaluate(() => localStorage.setItem('persen_print_v1', JSON.stringify({ route: 'station', station: false })));
+    await t.page.click('[data-click="thermal"][data-kind="production"][data-id="i1"]');
+    await waitForToast(t, /Sent to the print station/);
+    const jobs = await t.writes('insert', 'cc_print_jobs');
+    assert.equal(jobs.length, 1);
+    assert.equal(jobs[0].payload.kind, 'production');
+    assert.match(jobs[0].payload.html, /PRODUCTION TICKET/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Print station claims a queued job once and marks it printed', async () => {
+  const d = sampleData();
+  d.cc_print_jobs = [{ id: 'j1', title: 'Ticket PA-1', html: '<!doctype html><p>ORDER TICKET</p>', status: 'queued', created_at: new Date().toISOString() }];
+  const t = await harness.open({ tables: d });
+  try {
+    await t.page.evaluate(() => localStorage.setItem('persen_print_v1', JSON.stringify({ route: 'here', station: true, name: 'Laptop' })));
+    await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'update' && c.table === 'cc_print_jobs' && c.payload.status === 'printed'), null, { timeout: 15000 });
+    const ups = await t.writes('update', 'cc_print_jobs');
+    assert.equal(ups[0].payload.status, 'printing');
+    assert.deepEqual(ups[0].eq, [['id', 'j1'], ['status', 'queued']], 'claim only if still queued');
+    assert.equal(ups.at(-1).payload.status, 'printed');
+  } finally { await t.close(); }
+});
+
+test('Without the print-station table, nothing breaks and prints happen here', async () => {
+  const t = await harness.open({ fail: { cc_print_jobs: { message: 'relation does not exist', code: '42P01' } } });
+  try {
+    await t.page.click('[data-click="print-daily"]');
+    await t.page.waitForFunction(() => [...document.querySelectorAll('iframe[srcdoc]')].some((f) => /TODAY/.test(f.srcdoc)));
+    assert.equal(await t.page.$('.owner-load-issue'), null);
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="printing"]');
+    assert.match(await t.page.textContent('.tl-card'), /not switched on yet/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});

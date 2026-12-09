@@ -27,12 +27,14 @@
     "/inventory-variants.css",
     "/inventory-variants.js",
     "/invoice-receipts.js",
+    "/manifest.webmanifest",
     "/marketing-growth.js",
     "/marketing-ui.js",
     "/marketing.css",
     "/seasonal-tracker.js",
     "/seasonal.js",
     "/styles.css",
+    "/thermal.js",
     "/tools.js",
     "/tools-ui.js"
   ]

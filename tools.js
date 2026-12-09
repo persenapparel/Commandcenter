@@ -20,7 +20,7 @@
   venmo:'persenapparel',appleCash:'(631) 644-0633',checksPayableTo:'Persen Apparel',
   blank:{tee:4.5,ls:7,crew:11,hoodie:15,zip:19,jersey:12,hat:9,beanie:6,other:8},
   print:{dtf:4.5,vinyl:3,embroidery:8,screen:2.25},
-  laborPerPiece:2,margin:45,setupFee:0,
+  laborPerPiece:2,margin:45,setupFee:0,depositDefault:50,paper:80,
   breaks:[[1,0],[12,5],[24,10],[48,15],[100,20]],
   signupUrl:'',
  });
@@ -62,13 +62,13 @@
    tiers:(settings.breaks||[]).map(b=>({min:b[0],each:Math.ceil(list*(1-b[1]/100)*4)/4}))};
  }
  // Payment request text for an invoice. perk: optional Rewards line.
- function paymentRequest({name='',number='',due=0,dueDate='',perk='',link='',settings=DEFAULTS}={}){
+ function paymentRequest({name='',number='',due=0,dueDate='',perk='',link='',dep=null,settings=DEFAULTS}={}){
   const first=String(name||'').trim().split(/\s+/)[0]||'there';
-  const amt='$'+Number(due||0).toFixed(2);
+  const askDeposit=dep&&!dep.met;const amt='$'+Number(askDeposit?dep.due:due||0).toFixed(2);
   const ways=[settings.venmo&&('Venmo: @'+String(settings.venmo).replace(/^@/,'')+' (venmo.com/u/'+String(settings.venmo).replace(/^@/,'')+')'),settings.appleCash&&('Apple Cash: '+settings.appleCash),'Cash at pickup',settings.checksPayableTo&&('Check payable to '+settings.checksPayableTo)].filter(Boolean);
-  const subject='Payment for invoice '+number+' — '+amt;
-  const body=['Hi '+first+',','',`Your Persen Apparel invoice ${number} has ${amt} due${dueDate?' by '+dueDate:''}.`,perk?'\n'+perk:'',link?'\nView your order and pay here: '+link:'','','You can pay any of these ways:',...ways.map(w=>'• '+w),'',`Please put "${number}" in the payment note so I can match it.`,'','Thank you!','Luke · Persen Apparel'].filter((x,i,a)=>!(x===''&&a[i-1]==='')).join('\n');
-  const text=`Hi ${first}, Persen Apparel invoice ${number}: ${amt} due${dueDate?' by '+dueDate:''}. Pay by Venmo @${String(settings.venmo||'').replace(/^@/,'')}, Apple Cash ${settings.appleCash||''}, cash or check. Note "${number}" with your payment.${link?' Order & pay: '+link:''} Thank you!`;
+  const subject=(askDeposit?'Deposit for order ':'Payment for invoice ')+number+' — '+amt;
+  const body=['Hi '+first+',','',askDeposit?`Your Persen Apparel order ${number} needs a ${dep.pct}% deposit of ${amt} before production starts. The remaining $${Number(due-dep.due).toFixed(2)} is due at pickup.`:`Your Persen Apparel invoice ${number} has ${amt} due${dueDate?' by '+dueDate:''}.`,perk?'\n'+perk:'',link?'\nView your order and pay here: '+link:'','','You can pay any of these ways:',...ways.map(w=>'• '+w),'',`Please put "${number}" in the payment note so I can match it.`,'','Thank you!','Luke · Persen Apparel'].filter((x,i,a)=>!(x===''&&a[i-1]==='')).join('\n');
+  const text=`Hi ${first}, Persen Apparel ${askDeposit?'order '+number+': '+dep.pct+'% deposit of '+amt+' to start production.':'invoice '+number+': '+amt+' due'+(dueDate?' by '+dueDate:'')+'.'} Pay by Venmo @${String(settings.venmo||'').replace(/^@/,'')}, Apple Cash ${settings.appleCash||''}, cash or check. Note "${number}" with your payment.${link?' Order & pay: '+link:''} Thank you!`;
   return {subject,body,text,ways,amount:amt};
  }
 
@@ -133,7 +133,26 @@
   const actual=e.actualRevenue!==''&&e.actualRevenue!=null?{revenue:r2(actualRev),cogs:r2(sold*avgCost),profit:r2(actualRev-sold*avgCost-fixed)}:null;
   return {fixed:r2(fixed),units,revenue:r2(revenue),cogs:r2(cogs),profit:r2(revenue-cogs-fixed),breakEvenPieces,bring,actual};
  }
- const api=Object.freeze({BOARD,board,moveStatus,blanks,blanksText,SIZE_CURVE,PACKING,eventPlan,USPS_AS_OF,GROUND_RETAIL,PRIORITY_RETAIL,FLAT_RATE,REGIONS,GARMENTS,DEFAULTS,shipping,price,paymentRequest});
+
+ /* ---- Deposits ----
+  * Stored as one plain line in the invoice's public notes, so it prints on the
+  * invoice and shows on the checkout page without a database change:
+  * "Deposit: 50% ($240.00) due before production starts." */
+ const DEPOSIT_LINE=/^Deposit: (\d{1,3})% \(\$[\d,]+\.\d{2}\) due before production starts\.\s*$/m;
+ function depositPct(notes){const m=DEPOSIT_LINE.exec(String(notes||''));const n=m?Number(m[1]):0;return n>0&&n<=100?n:0}
+ function withDeposit(notes,pct,total){
+  const rest=String(notes||'').replace(DEPOSIT_LINE,'').replace(/^\s*\n/,'').trim();
+  const p=Math.round(Number(pct)||0);
+  if(p<=0||p>100)return rest;
+  const amt='$'+(Math.round(Number(total||0)*p)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  return (`Deposit: ${p}% (${amt}) due before production starts.`+(rest?'\n'+rest:'')).slice(0,1500);
+ }
+ function deposit(inv,paid){
+  const pct=depositPct(inv?.public_notes);if(!pct||inv?.document_type==='Estimate')return null;
+  const total=Number(inv.total||0),amount=r2(total*pct/100),p=Number(paid||0);
+  return {pct,amount,paid:r2(Math.min(p,amount)),due:r2(Math.max(0,amount-p)),met:p+0.005>=amount,balanceAfter:r2(Math.max(0,total-Math.max(p,amount)))};
+ }
+ const api=Object.freeze({depositPct,withDeposit,deposit,BOARD,board,moveStatus,blanks,blanksText,SIZE_CURVE,PACKING,eventPlan,USPS_AS_OF,GROUND_RETAIL,PRIORITY_RETAIL,FLAT_RATE,REGIONS,GARMENTS,DEFAULTS,shipping,price,paymentRequest});
  if(typeof module==='object'&&module.exports)module.exports=api;
  if(root)root.PersenTools=api;
 })(typeof window!=='undefined'?window:null);

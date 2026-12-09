@@ -20,7 +20,7 @@
   return r.json();
  }
  function draw(inv){
-  const p=PersenCheckout.page(inv,{paid:Number(inv.paid||0),payTo:PAY_TO,mode:'live',logo:'assets/persen-logo.png',claimed:inv.claimed_method?{method:inv.claimed_method,at:inv.claimed_at}:null});
+  const p=PersenCheckout.page(inv,{deposit:window.PersenTools?.deposit(inv,Number(inv.paid||0))||null,paid:Number(inv.paid||0),payTo:PAY_TO,mode:'live',logo:'assets/persen-logo.png',claimed:inv.claimed_method?{method:inv.claimed_method,at:inv.claimed_at}:null});
   document.title=p.title;
   document.getElementById('co-style').textContent+=p.css;
   app.innerHTML=p.body;

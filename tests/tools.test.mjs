@@ -86,3 +86,24 @@ test('event planner: break-even, expected profit, bring-by-size and real profit'
   assert.equal(Object.values(p.bring[0].by).reduce((a, b) => a + b, 0), 26);
   assert.deepEqual(p.actual, { revenue: 675, cogs: 330, profit: 260 });
 });
+
+test('deposits live as one line in the public notes and track what is paid', () => {
+  const notes = T.withDeposit('Thanks for your order!', 50, 480);
+  assert.equal(notes, 'Deposit: 50% ($240.00) due before production starts.\nThanks for your order!');
+  assert.equal(T.depositPct(notes), 50);
+  assert.equal(T.withDeposit(notes, 25, 480).split('\n')[0], 'Deposit: 25% ($120.00) due before production starts.', 'changing replaces the line');
+  assert.equal(T.withDeposit(notes, 0, 480), 'Thanks for your order!', 'removing keeps the rest');
+  const inv = { document_type: 'Invoice', total: 480, public_notes: notes };
+  assert.deepEqual(T.deposit(inv, 100), { pct: 50, amount: 240, paid: 100, due: 140, met: false, balanceAfter: 240 });
+  assert.equal(T.deposit(inv, 240).met, true);
+  assert.equal(T.deposit({ ...inv, document_type: 'Estimate' }, 0), null);
+  assert.equal(T.deposit({ total: 480, public_notes: 'Deposit: 50% maybe' }, 0), null, 'only the exact line counts');
+});
+
+test('payment requests ask for the deposit first when it is not paid', () => {
+  const inv = { total: 480, public_notes: T.withDeposit('', 50, 480) };
+  const r = T.paymentRequest({ name: 'Dana', number: 'PA-1', due: 480, dep: T.deposit(inv, 0) });
+  assert.equal(r.subject, 'Deposit for order PA-1 — $240.00');
+  assert.match(r.body, /50% deposit of \$240\.00 before production starts\. The remaining \$240\.00 is due at pickup\./);
+  assert.equal(T.paymentRequest({ name: 'Dana', number: 'PA-1', due: 240, dep: T.deposit(inv, 240) }).subject, 'Payment for invoice PA-1 — $240.00');
+});
