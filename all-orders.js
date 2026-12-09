@@ -194,7 +194,9 @@ function mount() {
     if (o.kind === 'register') return [];
     if (o.kind === 'christmas') {
       const r = o.raw, out = [], active = ['reserved', 'confirmed', 'ready'].includes(r.status);
-      if (!uuid.test(r.id) || !active) return out;
+      if (!uuid.test(r.id)) return out;
+      const edit = button('✏️ Edit details', 'ghost', () => openChristmasForm(o));
+      if (!active) return r.status === 'fulfilled' ? [edit] : out;
       const pay = r.method === 'venmo' ? 'Venmo' : 'cash';
       if (r.paid === 0 && r.total > 0) out.push(button('✅ Mark paid (' + pay + ' ' + usd(r.total / 100) + ')', 'primary', () => christmas(o, { action: 'paid', order: r.id, method: r.method, cents: r.total }, 'Did you receive ' + usd(r.total / 100) + ' by ' + pay + ' from ' + (o.name || 'this customer') + '?')));
       if (r.status === 'reserved' && (r.method !== 'venmo' || r.paid === r.total)) out.push(button('👍 Confirm order', 'primary', () => christmas(o, { action: 'confirm', order: r.id }, 'Confirm this order?')));
@@ -204,6 +206,7 @@ function mount() {
         else out.push(button('🎉 Picked up', 'primary', () => christmas(o, { action: 'fulfill', order: r.id }, 'Mark this order picked up?')));
       }
       if (r.paid === 0) out.push(button('✖ Cancel order', 'ghost', () => christmas(o, { action: 'cancel', order: r.id }, 'Cancel this unpaid order and put its items back in stock?')));
+      out.push(edit);
       return out;
     }
     const table = o.kind === 'website' ? 'customer_orders' : 'manual_business_orders';
@@ -279,6 +282,35 @@ function mount() {
         if (!data || data.length !== 1) throw Error('The order was not confirmed.');
         formBox.hidden = true; formBox.replaceChildren(); busy = false; filter = 'active'; await load(); status.textContent = (edit ? 'Order updated. ' : 'Order added. ') + status.textContent;
       } catch (e) { busy = false; save.disabled = false; status.textContent = 'Not saved: ' + (e.message || 'error'); }
+    });
+    formBox.replaceChildren(f); formBox.hidden = false; name.focus(); formBox.scrollIntoView({ block: 'nearest' });
+  }
+
+  // Christmas orders: correct the customer's contact details (items, prices and payment never change here).
+  function openChristmasForm(o) {
+    const r = o.raw, ship = r.fulfillment === 'shipping', shipped = ship && !!r.shipped_at;
+    const f = E('form', null, 'owner-section ao-form');
+    const mk = (type, name, value, attrs = {}) => { const i = E(type === 'textarea' ? 'textarea' : 'input'); if (type !== 'textarea') i.type = type; i.name = name; i.className = type === 'textarea' ? 'textarea' : 'field'; i.value = value || ''; Object.assign(i, attrs); return i; };
+    const name = mk('text', 'name', r.contact_name, { required: true, minLength: 2, maxLength: 100 });
+    const phone = mk('tel', 'phone', r.phone, { required: true, minLength: 7, maxLength: 32, inputMode: 'tel' });
+    const email = mk('email', 'email', r.email, { required: true, maxLength: 254 });
+    const gift = mk('textarea', 'gift', r.gift_message, { maxLength: 250, rows: 2 });
+    const address = mk('text', 'address', r.address, { required: ship, minLength: 10, maxLength: 300, readOnly: shipped });
+    const save = E('button', 'Save changes', 'btn primary'); save.type = 'submit';
+    const cancel = E('button', 'Cancel', 'btn ghost'); cancel.type = 'button'; cancel.addEventListener('click', () => { formBox.hidden = true; formBox.replaceChildren(); });
+    const btns = E('div', null, 'ao-actions'); btns.append(save, cancel);
+    f.append(E('h3', 'Edit details · Christmas order #' + String(r.id).slice(0, 8).toUpperCase()),
+      E('p', 'Fix the customer\'s name, phone, email' + (ship ? ', address' : '') + ' or gift message. Items, prices and payment stay the same. The customer is not emailed.', 'owner-mini'),
+      field('Customer name *', name), field('Phone *', phone), field('Email *', email));
+    if (ship) f.append(field(shipped ? 'Shipping address (already shipped, cannot change)' : 'Shipping address *', address));
+    f.append(field('Gift message', gift), btns);
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault(); if (busy || !f.reportValidity()) return;
+      if (!goodEmail(email.value)) { status.textContent = 'Check the email address.'; return; }
+      const change = { action: 'details', order: r.id, name: name.value.trim(), email: email.value.trim().toLowerCase(), phone: phone.value.trim(), gift: gift.value.trim() };
+      if (ship) change.address = address.value.trim();
+      await christmas(o, change, 'Save the new details for ' + change.name + '?');
+      if (!pending.has(o.id) && /^Saved\./.test(status.textContent)) { formBox.hidden = true; formBox.replaceChildren(); }
     });
     formBox.replaceChildren(f); formBox.hidden = false; name.focus(); formBox.scrollIntoView({ block: 'nearest' });
   }

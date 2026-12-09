@@ -666,3 +666,30 @@ test('All Orders: sales totals count only money received, by day placed', async 
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+test('All Orders: Edit details on a Christmas order sends only contact fields', async () => {
+  const t = await harness.open();
+  try {
+    const d = xmasDashboard(); d.online[0].gift_message = 'Love, Mom'; d.online[0].address = '';
+    d.online.push({ ...d.online[0], id: 'cccccccc-0000-4000-8000-000000000004', contact_name: 'Ship Sam', fulfillment: 'shipping', status: 'fulfilled', paid: 4500, address: '1 Main St, Huntington, NY 11743, US', shipped_at: '2026-12-08T10:00:00Z' });
+    const manage = await openAllOrders(t, { dashboard: d });
+    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Jessica M' }).locator('button', { hasText: 'Edit details' }).click();
+    const f = '#all-orders-root .ao-form';
+    assert.equal(await t.page.inputValue(f + ' [name=gift]'), 'Love, Mom');
+    assert.equal(await t.page.locator(f + ' [name=address]').count(), 0, 'pickup orders have no address box');
+    await t.page.fill(f + ' [name=name]', 'Jessica Miller');
+    await t.page.fill(f + ' [name=phone]', '(631) 555-0100');
+    await t.page.fill(f + ' [name=email]', 'Jess.Miller@Example.com');
+    t.page.dialogAnswer = true;
+    await t.page.click(f + ' button[type=submit]');
+    await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    assert.equal(manage.length, 1);
+    assert.deepEqual(manage[0].change, { action: 'details', order: XMAS_ID, name: 'Jessica Miller', email: 'jess.miller@example.com', phone: '(631) 555-0100', gift: 'Love, Mom' });
+    assert.equal(await t.page.locator(f).count(), 0, 'form closes after saving');
+    await t.page.click('#all-orders-root [data-filter="all"]');
+    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Ship Sam' }).locator('button', { hasText: 'Edit details' }).click();
+    assert.equal(await t.page.getAttribute(f + ' [name=address]', 'readonly'), '', 'shipped address is read-only');
+    assert.equal(await t.page.locator('#all-orders-root .ao-card', { hasText: 'Lee' }).locator('button', { hasText: 'Edit details' }).count(), 0, 'expired orders cannot be edited');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
