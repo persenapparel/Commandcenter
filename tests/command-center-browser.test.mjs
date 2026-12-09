@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'all-orders', 'quotes', 'estimates', 'invoices', 'receipts', 'orders', 'seasonal-tracker', 'contacts', 'messages', 'tasks', 'accounts', 'products', 'stock', 'content', 'studio', 'seasonal', 'marketing', 'analytics', 'intelligence'];
+const VIEWS = ['overview', 'all-orders', 'quotes', 'estimates', 'invoices', 'receipts', 'orders', 'seasonal-tracker', 'contacts', 'messages', 'tasks', 'accounts', 'products', 'stock', 'content', 'studio', 'seasonal', 'marketing', 'analytics', 'intelligence', 'tools'];
 
 let harness;
 before(async () => { harness = await startHarness(); });
@@ -784,6 +784,531 @@ test('Christmas Store: Change price asks, then sends the price action with the p
     assert.equal(manage.length, 1);
     assert.deepEqual(manage[0].change, { action: 'price', variant: 'a0000000-0000-4000-8000-000000000001', cents: 3900, expected: 4500 });
     assert.ok(t.dialogs.some((d) => /Change Christmas Collection Hoodie from \$45\.00 to \$39\.00\?/.test(d)));
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+// ===== Features brought over from the v6 branch (follow-ups, invoice numbers, rewards, tools, pay links, deposits, printer) =====
+function followupTables() {
+  const d = sampleData();
+  const day = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  d.business_tasks = [
+    { id: 't1', title: 'Call Sam', status: 'Open', priority: 'High', due_date: day(0), created_at: new Date().toISOString() },
+    { id: 't2', title: 'Send mockup to Lee', customer_name: 'Lee Park', status: 'Open', priority: 'Normal', due_date: day(-2), created_at: new Date().toISOString() },
+    { id: 't3', title: 'Order blanks', status: 'Open', priority: 'Normal', due_date: day(5), created_at: new Date().toISOString() },
+    { id: 't4', title: 'Old task', status: 'Done', priority: 'Normal', due_date: day(-9), created_at: new Date().toISOString() },
+  ];
+  const old = new Date(Date.now() - 6 * 86400000).toISOString();
+  d.business_invoices = [...d.business_invoices, { id: 'e9', invoice_number: 'PA-2026-0042', document_type: 'Estimate', status: 'Sent', total: 300, customer_name: 'Rocky Point Fishing Club', line_items: [], created_at: old, updated_at: old }];
+  return { d, day };
+}
+
+async function convertEstimate(t) {
+  await t.go('estimates');
+  await t.page.click('[data-click="convert-estimate"][data-id="e1"]');
+  await waitForToast(t, /invoice/i);
+  return (await t.writes('insert', 'business_invoices'))[0]?.payload?.invoice_number;
+}
+
+function estimateTables() {
+  const d = sampleData();
+  d.business_invoices = [...d.business_invoices, { id: 'e1', invoice_number: 'PA-2026-000000009', document_type: 'Estimate', status: 'Sent', total: 120, subtotal: 120, customer_name: 'Sam Rivera', line_items: [{ description: 'Tee', quantity: 4, unit_price: 30 }], created_at: new Date().toISOString() }];
+  return d;
+}
+
+function rewardsTables(tags) {
+  const d = sampleData();
+  const today = new Date().toISOString().slice(0, 10);
+  d.customer_contacts[0].tags = tags;
+  d.invoice_payments = [
+    { id: 'pay1', invoice_id: 'i1', amount: 100, received_on: today, method: 'Cash' },
+    { id: 'pay2', invoice_id: 'i1', amount: 80, received_on: today, method: 'Venmo' },
+    { id: 'pay3', invoice_id: 'i1', amount: 500, received_on: '2025-01-15', method: 'Cash' },
+  ];
+  d.customer_order_payments = [{ id: 'op1', order_id: 'o1', amount: 400, received_on: today, method: 'Cash' }];
+  return d;
+}
+
+test('overview shows overdue and today follow-ups, and the tab title counts them', async () => {
+  const { d } = followupTables();
+  const t = await harness.open({ tables: d });
+  try {
+    const panel = await t.page.textContent('.fu-panel');
+    assert.match(panel, /2 due today or overdue/);
+    assert.match(panel, /Send mockup to Lee/);
+    assert.match(panel, /2 days overdue/);
+    assert.match(panel, /Call Sam/);
+    assert.doesNotMatch(panel, /Order blanks|Old task/);
+    assert.match(panel, /Rocky Point Fishing Club/, 'sent estimate with no reply should be suggested');
+    assert.match(await t.page.title(), /^\(2\) /);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Done and Snooze update only that follow-up', async () => {
+  const { d, day } = followupTables();
+  const t = await harness.open({ tables: d });
+  try {
+    await t.page.click('.fu-panel [data-click="task-done"][data-id="t2"]');
+    await waitForToast(t, /marked done/);
+    let u = await t.writes('update', 'business_tasks');
+    assert.equal(u.length, 1);
+    assert.deepEqual(u[0].eq, [['id', 't2']]);
+    assert.equal(u[0].payload.status, 'Done');
+    await t.page.click('.fu-panel [data-click="task-snooze"][data-id="t1"][data-days="3"]');
+    await waitForToast(t, /Snoozed/);
+    u = await t.writes('update', 'business_tasks');
+    assert.equal(u.length, 2);
+    assert.deepEqual(u[1].eq, [['id', 't1']]);
+    assert.equal(u[1].payload.due_date, day(3));
+    assert.equal(u[1].payload.status, undefined, 'snooze must not change status');
+  } finally { await t.close(); }
+});
+
+test('suggested follow-up adds one task for today, once', async () => {
+  const { d, day } = followupTables();
+  const t = await harness.open({ tables: d });
+  try {
+    await t.page.click('.fu-panel [data-click="suggest-followup"][data-id="e9"]');
+    await waitForToast(t, /Follow-up added/);
+    const ins = await t.writes('insert', 'business_tasks');
+    assert.equal(ins.length, 1);
+    assert.equal(ins[0].payload.customer_name, 'Rocky Point Fishing Club');
+    assert.equal(ins[0].payload.due_date, day(0));
+    assert.match(ins[0].payload.title, /PA-2026-0042/);
+  } finally { await t.close(); }
+});
+
+test('Follow-Ups page groups by overdue, today, this week; edit forms still available', async () => {
+  const { d } = followupTables();
+  const t = await harness.open({ tables: d });
+  try {
+    await t.go('tasks');
+    const heads = await t.page.$$eval('.fu-head', (h) => h.map((x) => x.textContent));
+    assert.deepEqual(heads.slice(0, 3), ['Overdue (1)', 'Today (1)', 'This week (1)']);
+    assert.ok(heads.some((h) => /estimates waiting/.test(h)));
+    assert.equal(await t.page.$$eval('[data-form="task"]', (f) => f.length), 4, 'every task keeps its edit form');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('no follow-up panel noise when the tasks source fails', async () => {
+  const t = await harness.open({ fail: { business_tasks: 'permission denied for table business_tasks' } });
+  try {
+    assert.equal(await t.page.$('.fu-panel'), null);
+    assert.doesNotMatch(await t.page.title(), /^\(\d+\)/);
+  } finally { await t.close(); }
+});
+
+test('invoice numbers fall back to the old format until the database function exists', async () => {
+  const t = await harness.open({ tables: estimateTables() });
+  try {
+    const n = await convertEstimate(t);
+    assert.match(n, /^PA-\d{4}-\d{9}$/);
+    assert.deepEqual(await t.writes('rpc', 'next_invoice_number'), [{ op: 'rpc', table: 'next_invoice_number' }]);
+  } finally { await t.close(); }
+});
+
+test('invoice numbers come from next_invoice_number() when it answers', async () => {
+  const t = await harness.open({ tables: estimateTables() });
+  try {
+    await t.page.evaluate(() => { window.PA.db.rpc = async (name) => (name === 'next_invoice_number' ? { data: 'PA-2026-0007', error: null } : { data: null, error: null }); });
+    assert.equal(await convertEstimate(t), 'PA-2026-0007');
+  } finally { await t.close(); }
+});
+
+test('rewards members get a tier from this season\'s invoice payments only', async () => {
+  const t = await harness.open({ tables: rewardsTables('team, rewards') });
+  try {
+    await t.go('contacts');
+    assert.match(await t.page.textContent('.loy-summary'), /1 member/);
+    assert.match(await t.page.textContent('[data-click="select-contact"][data-id="c1"]'), /Silver/);
+    await selectCustomer(t, 'c1');
+    const card = await t.page.textContent('#crm-record .loy-card');
+    assert.match(card, /Silver member/);
+    assert.match(card, /\$180 paid on invoices this season/, 'old-season and web order payments must not count');
+    assert.match(card, /\$120 more to reach Gold/);
+    assert.match(card, /\$10 off one invoice/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('customers who have not signed up show no tier, and Sign up adds the rewards tag', async () => {
+  const t = await harness.open({ tables: rewardsTables('team') });
+  try {
+    await t.go('contacts');
+    assert.doesNotMatch(await t.page.textContent('[data-click="select-contact"][data-id="c1"]'), /Silver|Rewards/);
+    await selectCustomer(t, 'c1');
+    assert.match(await t.page.textContent('#crm-record .loy-card'), /Not signed up.*would be Silver/s);
+    await t.page.click('[data-click="rewards-enroll"][data-on="1"]');
+    await waitForToast(t, /Rewards member/);
+    const u = await t.writes('update', 'customer_contacts');
+    assert.equal(u.length, 1);
+    assert.deepEqual(u[0].eq, [['id', 'c1']]);
+    assert.equal(u[0].payload.tags, 'team, rewards');
+    assert.match(await t.page.textContent('#crm-record .loy-card'), /Silver member/);
+  } finally { await t.close(); }
+});
+
+test('Today shows key numbers and needs-attention items that open the right page', async () => {
+  const t = await harness.open();
+  try {
+    const kpis = await t.page.$$eval('.cc-kpi span', (s) => s.map((x) => x.textContent));
+    assert.deepEqual(kpis, ['Collected this month', 'Owed to you', 'Open quotes', 'Orders in progress', 'Customers']);
+    assert.match(await t.page.textContent('.cc-kpi[data-id="invoices"] strong'), /\$380\.00/, 'balance = 480 total - 100 paid');
+    assert.match(await t.page.textContent('.cc-attention'), /Invoice overdue/);
+    await t.page.click('.cc-att[data-id="invoices"]');
+    assert.equal(await t.page.textContent('.cc-page-head h1'), 'Invoices');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+
+
+
+test('Marketing opens on the Growth Plan with moments, checklist and lists', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('marketing');
+    await t.page.waitForSelector('.mkt-score');
+    assert.match(await t.page.textContent('.mkt-score'), /Marketing health: \d of 4/);
+    assert.ok(await t.page.$('.mkt-moment'), 'no selling moments listed');
+    await t.page.click('.mkt-moment [data-mkt="moment-kit"]');
+    assert.match(await t.page.textContent('.mkt-moment .mkt-kit'), /#PersenApparel/);
+    await t.page.click('.mkt-moment [data-mkt="moment-task"]');
+    await waitForToast(t, /Reminder added/);
+    const ins = await t.writes('insert', 'business_tasks');
+    assert.equal(ins.length, 1);
+    assert.match(ins[0].payload.title, /^Marketing: /);
+    await t.page.click('.mkt-moment [data-mkt="moment-email"]');
+    await t.page.waitForSelector('#mkt-campaign-form');
+    assert.ok(await t.page.$('#mkt-kit-panel'), 'builder shows the social & text kit');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Who to Reach lists people with personal email links, escaped', async () => {
+  const d = sampleData();
+  d.quote_requests[0].name = '<b>Sam</b> Rivera';
+  d.quote_requests[0].created_at = '2026-01-01T10:00:00Z';
+  const t = await harness.open({ tables: d });
+  try {
+    await t.go('marketing');
+    await t.page.waitForSelector('.mkt-score');
+    await t.page.click('[data-mkt="seg-open"][data-key="quotes"]');
+    await t.page.waitForSelector('#seg-quotes .mkt-person');
+    assert.equal(await t.page.$('#seg-quotes .mkt-person b'), null, 'names must be text');
+    const href = await t.page.getAttribute('#seg-quotes .mkt-person a[href^="mailto:"]', 'href');
+    assert.match(href, /^mailto:sam%40example\.com\?subject=/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Invoices: list first with money summary and status filters; + New opens the form', async () => {
+  const d = sampleData();
+  d.business_invoices.push({ id: 'i3', invoice_number: 'PA-2026-0003', document_type: 'Invoice', status: 'Draft', total: 90, customer_name: 'Lee Park', line_items: [], created_at: new Date().toISOString() });
+  const t = await harness.open({ tables: d });
+  try {
+    await t.go('invoices');
+    assert.match(await t.page.textContent('.cc-sum'), /Owed to you\s*\$380\.00/);
+    assert.equal(await t.page.$eval('#cc-new-doc', (x) => x.open), false, 'form starts collapsed when documents exist');
+    await t.page.click('[data-click="doc-filter"][data-id="draft"]');
+    let text = await t.mainText();
+    assert.match(text, /PA-2026-0003/);
+    assert.doesNotMatch(text, /PA-2026-000000001 —/);
+    await t.page.click('[data-click="doc-filter"][data-id="overdue"]');
+    text = await t.mainText();
+    assert.match(text, /PA-2026-000000001/);
+    await t.page.click('[data-click="open-create"][data-id="cc-new-doc"]');
+    assert.equal(await t.page.$eval('#cc-new-doc', (x) => x.open), true);
+    assert.ok(await t.page.isVisible('[data-form="new-invoice"] [name="customer_name"]'));
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Follow-Ups, Orders and Apparel show the list before a collapsed add form', async () => {
+  const t = await harness.open();
+  try {
+    for (const [view, id] of [['tasks', 'cc-new-task'], ['products', 'cc-new-product']]) {
+      await t.go(view);
+      assert.equal(await t.page.$eval('#' + id, (x) => x.open), false, view + ' form should be collapsed');
+    }
+    await t.go('orders');
+    assert.equal(await t.page.$eval('#cc-new-manual', (x) => x.open), true, 'opens when there are no manual orders yet');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Tools: shipping and pricing results flow into a new invoice', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('tools');
+    await t.page.fill('#tl-ship [name="q_hoodie"]', '2');
+    await t.page.selectOption('#tl-ship [name="region"]', 'ne');
+    assert.match(await t.page.textContent('#tl-ship-out .tl-opt.best'), /Ground Advantage.*\$\d/s);
+    const price = await t.page.getAttribute('#tl-ship-out .tl-opt.best [data-tl="use-shipping"]', 'data-price');
+    await t.page.click('#tl-ship-out .tl-opt.best [data-tl="use-shipping"]');
+    await t.page.waitForSelector('[data-form="new-invoice"]');
+    assert.equal(await t.page.inputValue('[data-form="new-invoice"] [name="shipping"]'), Number(price).toFixed(2));
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="pricing"]');
+    await t.page.fill('#tl-price [name="qty"]', '12');
+    const each = (await t.page.textContent('#tl-price-out .tl-sum div:first-child strong')).replace('$', '');
+    await t.page.click('[data-tl="use-price"]');
+    await t.page.waitForSelector('[data-form="new-invoice"]');
+    assert.equal(await t.page.inputValue('[data-form="new-invoice"] .v56-line-row [name="item_qty"]'), '12');
+    assert.equal(await t.page.inputValue('[data-form="new-invoice"] .v56-line-row [name="item_price"]'), each);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Request payment from an invoice opens a ready message with every way to pay', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('invoices');
+    await t.page.click('[data-click="pay-request"][data-id="i1"]');
+    await t.page.waitForSelector('#pay-i1 .tl-pre');
+    const msgText = await t.page.textContent('#pay-i1 .tl-pre');
+    assert.match(msgText, /\$380\.00 due/);
+    assert.match(msgText, /Venmo: @persenapparel/);
+    const href = await t.page.getAttribute('#pay-i1 a[href^="mailto:"]', 'href');
+    assert.match(href, /^mailto:sam%40example\.com\?subject=Payment%20for%20invoice/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Booth sign-up adds a Rewards customer and records the email answer', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="signup"]');
+    await t.page.fill('#tl-signup [name="name"]', 'Jordan Fox');
+    await t.page.fill('#tl-signup [name="email"]', 'jordan@example.com');
+    await t.page.fill('#tl-signup [name="where"]', 'Rocky Point PTA Holiday Boutique');
+    await t.page.check('#tl-signup [name="emails"]');
+    await t.page.click('#tl-signup button[type="submit"]');
+    await waitForToast(t, /added to Persen Rewards/);
+    const ins = await t.writes('insert', 'customer_contacts');
+    assert.equal(ins.length, 1);
+    assert.equal(ins[0].payload.tags, 'rewards');
+    assert.match(ins[0].payload.internal_notes, /Rocky Point PTA Holiday Boutique.*Said YES to promotional emails/);
+    // An existing customer is updated, not duplicated.
+    await t.page.fill('#tl-signup [name="name"]', 'Sam Rivera');
+    await t.page.fill('#tl-signup [name="email"]', 'sam@example.com');
+    await t.page.click('#tl-signup button[type="submit"]');
+    await waitForToast(t, /already a customer/);
+    const up = await t.writes('update', 'customer_contacts');
+    assert.equal(up.length, 1);
+    assert.deepEqual(up[0].eq, [['id', 'c1']]);
+    assert.equal(up[0].payload.tags, 'team, rewards');
+    assert.equal((await t.writes('insert', 'customer_contacts')).length, 1);
+  } finally { await t.close(); }
+});
+
+test('Tool settings save on this device and change the numbers', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="settings"]');
+    await t.page.fill('#tl-settings [name="localDelivery"]', '8');
+    await t.page.fill('#tl-settings [name="venmo"]', '@persen-test');
+    await t.page.click('#tl-settings button[type="submit"]');
+    await waitForToast(t, /settings saved/i);
+    await t.page.click('[data-tl="tab"][data-id="shipping"]');
+    assert.match(await t.page.textContent('#tl-ship-out'), /Local delivery \(Long Island\)[\s\S]*\$8\.00/);
+    await t.page.click('[data-tl="tab"][data-id="payments"]');
+    await t.page.click('[data-tl="pay-open"]');
+    assert.match(await t.page.textContent('.tl-pre'), /Venmo: @persen-test/);
+  } finally { await t.close(); }
+});
+
+test('Production board moves a custom order to the next stage', async () => {
+  const d = sampleData();
+  d.manual_business_orders = [{ id: 'm1', title: 'Team hoodies', customer_name: 'Coach Dana', quantity: 24, status: 'Awaiting proof', created_at: new Date().toISOString() }];
+  const t = await harness.open({ tables: d });
+  try {
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="board"]');
+    await t.page.click('[data-tl="pb-move"][data-id="m1"][data-dir="1"]');
+    await waitForToast(t, /Moved to Approved/);
+    const u = await t.writes('update', 'manual_business_orders');
+    assert.equal(u.length, 1);
+    assert.deepEqual(u[0].eq, [['id', 'm1']]);
+    assert.equal(u[0].payload.status, 'Approved');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Blank order builder and event planner render and keep working', async () => {
+  const d = sampleData();
+  d.business_invoices[0].created_at = new Date().toISOString();
+  d.business_invoices[0].line_items = [{ name: 'Gildan 18500 hoodie', description: 'Forest green', size: 'M', quantity: 8, unit_price: 40 }];
+  const t = await harness.open({ tables: d });
+  try {
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="blanks"]');
+    assert.match(await t.page.textContent('.tl-card h2'), /8 blanks to order/);
+    await t.page.uncheck('[data-tl-blank="i1"]');
+    assert.match(await t.page.textContent('.tl-card h2'), /Nothing to order/);
+    await t.page.click('[data-tl="tab"][data-id="events"]');
+    await t.page.click('[data-tl="ev-new"]');
+    await t.page.fill('#ev-form [name="boothFee"]', '60');
+    await t.page.fill('#ev-form [name="p_price_0"]', '45');
+    await t.page.fill('#ev-form [name="p_cost_0"]', '22');
+    await t.page.fill('#ev-form [name="p_expected_0"]', '20');
+    await t.page.waitForTimeout(800);
+    assert.match(await t.page.textContent('#ev-form'), /Break-even\s*3 pcs/);
+    assert.equal(await t.page.inputValue('#ev-form [name="p_expected_0"]'), '20', 'typing survives the redraw');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Checkout view opens a customer-style order page; links copy when switched on', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('invoices');
+    const [popup] = await Promise.all([t.page.context().waitForEvent('page'), t.page.click('[data-click="checkout-view"][data-id="i1"]')]);
+    await popup.waitForLoadState();
+    const text = await popup.textContent('body');
+    assert.match(text, /Order PA-2026-000000001/);
+    assert.match(text, /Balance due\$380\.00/);
+    assert.match(text, /Venmo/);
+    await popup.close();
+    await t.page.evaluate(() => { navigator.clipboard.writeText = async (x) => { window.__copied = x; }; });
+    await t.page.click('[data-click="checkout-link"][data-id="i1"]');
+    await waitForToast(t, /Checkout link copied/);
+    const ins = await t.writes('insert', 'invoice_checkout_links');
+    assert.equal(ins.length, 1);
+    assert.equal(ins[0].payload.invoice_id, 'i1');
+    assert.match(ins[0].payload.token, /^[a-f0-9]{48}$/);
+    assert.match(await t.page.evaluate(() => window.__copied), /\/checkout\.html#t=[a-f0-9]{48}$/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Checkout link explains itself when links are not set up; paid claims show up', async () => {
+  const off = await harness.open({ fail: { invoice_checkout_links: { message: 'relation does not exist', code: '42P01' } } });
+  try {
+    await off.go('invoices');
+    await off.page.click('[data-click="checkout-link"][data-id="i1"]');
+    await waitForToast(off, /not switched on yet/);
+    assert.equal(await off.page.$('.owner-load-issue'), null, 'a missing links table is not an error banner');
+  } finally { await off.close(); }
+  const d = sampleData();
+  d.invoice_checkout_links = [{ token: 'a'.repeat(48), invoice_id: 'i1', created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 86400000).toISOString(), claimed_method: 'venmo', claimed_at: new Date().toISOString() }];
+  const t = await harness.open({ tables: d });
+  try {
+    assert.match(await t.page.textContent('.cc-attention'), /Customer says they paid/);
+    await t.go('invoices');
+    assert.match(await t.page.textContent('.cc-claim'), /paid with Venmo/);
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="payments"]');
+    await t.page.click('[data-tl="pay-open"]');
+    assert.match(await t.page.textContent('.tl-pre'), /View your order and pay here: .*checkout\.html#t=a{48}/);
+  } finally { await t.close(); }
+});
+
+test('Public checkout page loads an order by link and records "I paid with Venmo"', async () => {
+  const t = await harness.open();
+  try {
+    const calls = [];
+    await t.page.route('**/rest/v1/rpc/**', async (route) => {
+      const name = route.request().url().split('/rpc/')[1];
+      calls.push({ name, body: route.request().postDataJSON() });
+      if (name === 'checkout_invoice') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ invoice_number: 'PA-2026-0102', document_type: 'Invoice', status: 'Sent', customer_name: 'Dana Lee', line_items: [{ name: 'Team hoodie', size: 'M', quantity: 4, unit_price: 40 }], subtotal: 160, shipping: 0, tax_amount: 0, total: 160, paid: 0 }) });
+      return route.fulfill({ contentType: 'application/json', body: 'true' });
+    });
+    const token = 'b'.repeat(48);
+    await t.page.goto(new URL('/checkout.html#t=' + token, t.page.url()).href);
+    await t.page.waitForSelector('.co');
+    assert.match(await t.page.textContent('.co'), /Order PA-2026-0102[\s\S]*\$160\.00/);
+    await t.page.click('[data-claim="venmo"]');
+    await t.page.waitForFunction(() => /Thanks!/.test(document.getElementById('claim-msg')?.textContent || ''));
+    assert.deepEqual(calls.find((c) => c.name === 'checkout_mark_sent').body, { p_token: token, p_method: 'venmo' });
+    await t.page.goto(new URL('/checkout.html#t=short', t.page.url()).href);
+    await t.page.waitForSelector('.co-msg');
+    assert.match(await t.page.textContent('.co-msg'), /Link not complete/);
+  } finally { await t.close(); }
+});
+
+test('New invoice with a 50% deposit writes the deposit line; cards and checkout show it', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('invoices');
+    await t.page.click('[data-click="open-create"][data-id="cc-new-doc"]');
+    const f = '[data-form="new-invoice"]';
+    await t.page.selectOption(`${f} [name="document_type"]`, 'Invoice');
+    await t.page.fill(`${f} [name="customer_name"]`, 'Dana Lee');
+    await t.page.fill(`${f} .v56-line-row [name="item_name"]`, 'Team hoodie');
+    await t.page.fill(`${f} .v56-line-row [name="item_qty"]`, '10');
+    await t.page.fill(`${f} .v56-line-row [name="item_price"]`, '40');
+    assert.equal(await t.page.inputValue(`${f} [name="deposit_pct"]`), '50', 'defaults to 50%');
+    await t.page.click(`${f} button.primary`);
+    await waitForToast(t, /Document created/);
+    const ins = await t.writes('insert', 'business_invoices');
+    assert.match(ins[0].payload.public_notes, /^Deposit: 50% \(\$200\.00\) due before production starts\./);
+  } finally { await t.close(); }
+  const d = sampleData();
+  d.business_invoices[0].public_notes = 'Deposit: 50% ($240.00) due before production starts.';
+  const t2 = await harness.open({ tables: d });
+  try {
+    assert.match(await t2.page.textContent('.cc-attention'), /Deposit not paid yet/);
+    await t2.go('invoices');
+    assert.match(await t2.page.textContent('.cc-dep'), /50% deposit: \$140\.00 still due/);
+    const [popup] = await Promise.all([t2.page.context().waitForEvent('page'), t2.page.click('[data-click="checkout-view"][data-id="i1"]')]);
+    await popup.waitForLoadState();
+    assert.match(await popup.textContent('.pay'), /Pay your 50% deposit to start\$140\.00/);
+    await popup.close();
+    await t2.page.selectOption('[data-form="invoice-deposit"][data-id="i1"] [name="deposit_pct"]', '25');
+    await t2.page.click('[data-form="invoice-deposit"][data-id="i1"] button');
+    await waitForToast(t2, /Deposit saved: 25%/);
+    const up = await t2.writes('update', 'business_invoices');
+    assert.equal(up.at(-1).payload.public_notes, 'Deposit: 25% ($120.00) due before production starts.');
+    assert.deepEqual(t2.errors, []);
+  } finally { await t2.close(); }
+});
+
+test('Ticket prints here on a computer; on "send to station" it queues a job', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('invoices');
+    await t.page.click('[data-click="thermal"][data-kind="ticket"][data-id="i1"]');
+    await t.page.waitForFunction(() => [...document.querySelectorAll('iframe[srcdoc]')].some((f) => /ORDER TICKET/.test(f.srcdoc)));
+    assert.equal((await t.writes('insert', 'cc_print_jobs')).length, 0);
+    await t.page.evaluate(() => localStorage.setItem('persen_print_v1', JSON.stringify({ route: 'station', station: false })));
+    await t.page.click('[data-click="thermal"][data-kind="production"][data-id="i1"]');
+    await waitForToast(t, /Sent to the print station/);
+    const jobs = await t.writes('insert', 'cc_print_jobs');
+    assert.equal(jobs.length, 1);
+    assert.equal(jobs[0].payload.kind, 'production');
+    assert.match(jobs[0].payload.html, /PRODUCTION TICKET/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Print station claims a queued job once and marks it printed', async () => {
+  const d = sampleData();
+  d.cc_print_jobs = [{ id: 'j1', title: 'Ticket PA-1', html: '<!doctype html><p>ORDER TICKET</p>', status: 'queued', created_at: new Date().toISOString() }];
+  const t = await harness.open({ tables: d });
+  try {
+    await t.page.evaluate(() => localStorage.setItem('persen_print_v1', JSON.stringify({ route: 'here', station: true, name: 'Laptop' })));
+    await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'update' && c.table === 'cc_print_jobs' && c.payload.status === 'printed'), null, { timeout: 15000 });
+    const ups = await t.writes('update', 'cc_print_jobs');
+    assert.equal(ups[0].payload.status, 'printing');
+    assert.deepEqual(ups[0].eq, [['id', 'j1'], ['status', 'queued']], 'claim only if still queued');
+    assert.equal(ups.at(-1).payload.status, 'printed');
+  } finally { await t.close(); }
+});
+
+test('Without the print-station table, nothing breaks and prints happen here', async () => {
+  const t = await harness.open({ fail: { cc_print_jobs: { message: 'relation does not exist', code: '42P01' } } });
+  try {
+    await t.page.click('[data-click="print-daily"]');
+    await t.page.waitForFunction(() => [...document.querySelectorAll('iframe[srcdoc]')].some((f) => /TODAY/.test(f.srcdoc)));
+    assert.equal(await t.page.$('.owner-load-issue'), null);
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="printing"]');
+    assert.match(await t.page.textContent('.tl-card'), /not switched on yet/);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });

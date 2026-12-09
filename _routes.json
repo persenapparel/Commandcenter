@@ -14,13 +14,21 @@
     "/agreement-client.js",
     "/backend.js",
     "/bulk-media.js",
+    "/checkout.html",
+    "/checkout.js",
+    "/checkout-view.js",
+    "/cc-features.css",
     "/config.js",
+    "/followups.js",
     "/intelligence.js",
+    "/loyalty.js",
     "/inventory-hub.css",
     "/inventory-hub.js",
     "/inventory-variants.css",
     "/inventory-variants.js",
     "/invoice-receipts.js",
+    "/manifest.webmanifest",
+    "/marketing-growth.js",
     "/marketing-ui.js",
     "/marketing.css",
     "/receipt-print.js",
@@ -30,6 +38,9 @@
     "/all-orders.js",
     "/all-orders.css",
     "/layout.css",
-    "/fix-it.js"
+    "/fix-it.js",
+    "/thermal.js",
+    "/tools.js",
+    "/tools-ui.js"
   ]
 }

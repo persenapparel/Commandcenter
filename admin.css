@@ -184,3 +184,22 @@
 .crm-delete{background:#b42318;color:#fff;border-color:#b42318}
 .crm-delete:disabled{opacity:.6;cursor:wait}
 @media(max-width:850px){.crm-layout{grid-template-columns:1fr}.crm-list-panel{position:static;max-height:none}.crm-list{max-height:420px}.crm-layout.has-selection .crm-record{order:-1}}
+
+/* Follow-up reminders */
+.fu-panel{border-left:4px solid #2875e8}.fu-panel.fu-clear{border-left-color:#2f9e6b}.fu-panel.fu-clear h2{margin:2px 0 4px}
+.fu-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}.fu-item{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid #e1e8f2;border-radius:12px;background:#fff}
+.fu-item p{margin:3px 0 0;font-size:13px;color:#5d7090}.fu-item strong{overflow-wrap:anywhere}.fu-actions{display:flex;gap:6px;flex-wrap:wrap}
+.fu-overdue .fu-due{color:#b42318;font-weight:800}.fu-today .fu-due{color:#9a5b00;font-weight:800}.fu-item.fu-overdue{border-color:#f3c0bb;background:#fff8f7}.fu-item.fu-today{border-color:#f1d9a6;background:#fffbf2}
+.fu-suggest{border-style:dashed}.fu-head{margin:18px 0 4px;font-size:15px}.fu-head.fu-overdue{color:#b42318}
+.fu-edit{margin-top:18px}.fu-edit summary{cursor:pointer;font-weight:800;color:#0b356d;padding:8px 0}
+
+/* Persen Rewards */
+.loy-pill{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.04em;padding:3px 8px;border-radius:999px;vertical-align:middle;background:#e8eef8;color:#33507a}
+.loy-pill.loy-insider{background:#e6f3ff;color:#1457c7}.loy-pill.loy-silver{background:#eef0f3;color:#4a5361;border:1px solid #c9ced6}.loy-pill.loy-gold{background:#fff3d1;color:#8a5a00;border:1px solid #f0cf73}
+.loy-card{border:1px solid #dce5f1;border-radius:16px;padding:16px 18px;margin:6px 0 18px;background:linear-gradient(135deg,#fff,#f5f8fd)}.loy-card.loy-gold{background:linear-gradient(135deg,#fffdf5,#fff3d1);border-color:#f0cf73}.loy-card.loy-silver{background:linear-gradient(135deg,#fff,#f0f2f5)}
+.loy-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.loy-card h3{margin:4px 0 2px}.loy-card p{margin:2px 0}
+.loy-bar{height:10px;border-radius:6px;background:#e3e9f2;overflow:hidden;margin:12px 0 6px}.loy-bar i{display:block;height:100%;background:#1457c7;border-radius:6px}.loy-gold .loy-bar i{background:#c58a00}
+.loy-next{font-size:13px;color:#33507a}.loy-perks{margin:10px 0 6px;padding-left:18px;font-size:14px}
+.loy-summary{margin:12px 0 4px;padding:12px 14px;border:1px solid #e1e8f2;border-radius:14px;background:#fafcff}.loy-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}.loy-counts div{display:flex;flex-direction:column}.loy-counts strong{font-size:22px}.loy-counts span{font-size:12px;color:#5d7090;font-weight:700}
+.loy-card.loy-off{background:#fafcff;border-style:dashed}.loy-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+@media(max-width:640px){#crm-record{scroll-margin-top:150px}}
