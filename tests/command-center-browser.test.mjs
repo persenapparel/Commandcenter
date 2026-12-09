@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'tasks', 'messages', 'quotes', 'estimates', 'invoices', 'orders', 'receipts', 'contacts', 'accounts', 'products', 'stock', 'seasonal-tracker', 'content', 'studio', 'seasonal', 'marketing', 'intelligence', 'analytics'];
+const VIEWS = ['overview', 'tasks', 'messages', 'quotes', 'estimates', 'invoices', 'orders', 'receipts', 'contacts', 'accounts', 'products', 'stock', 'seasonal-tracker', 'content', 'studio', 'seasonal', 'marketing', 'tools', 'intelligence', 'analytics'];
 
 let harness;
 before(async () => { harness = await startHarness(); });
@@ -721,5 +721,89 @@ test('Follow-Ups, Orders and Apparel show the list before a collapsed add form',
     await t.go('orders');
     assert.equal(await t.page.$eval('#cc-new-manual', (x) => x.open), true, 'opens when there are no manual orders yet');
     assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+// ---- Tools & Plug-ins ----
+test('Tools: shipping and pricing results flow into a new invoice', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('tools');
+    await t.page.fill('#tl-ship [name="q_hoodie"]', '2');
+    await t.page.selectOption('#tl-ship [name="region"]', 'ne');
+    assert.match(await t.page.textContent('#tl-ship-out .tl-opt.best'), /Ground Advantage.*\$\d/s);
+    const price = await t.page.getAttribute('#tl-ship-out .tl-opt.best [data-tl="use-shipping"]', 'data-price');
+    await t.page.click('#tl-ship-out .tl-opt.best [data-tl="use-shipping"]');
+    await t.page.waitForSelector('[data-form="new-invoice"]');
+    assert.equal(await t.page.inputValue('[data-form="new-invoice"] [name="shipping"]'), Number(price).toFixed(2));
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="pricing"]');
+    await t.page.fill('#tl-price [name="qty"]', '12');
+    const each = (await t.page.textContent('#tl-price-out .tl-sum div:first-child strong')).replace('$', '');
+    await t.page.click('[data-tl="use-price"]');
+    await t.page.waitForSelector('[data-form="new-invoice"]');
+    assert.equal(await t.page.inputValue('[data-form="new-invoice"] .v56-line-row [name="item_qty"]'), '12');
+    assert.equal(await t.page.inputValue('[data-form="new-invoice"] .v56-line-row [name="item_price"]'), each);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Request payment from an invoice opens a ready message with every way to pay', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('invoices');
+    await t.page.click('[data-click="pay-request"][data-id="i1"]');
+    await t.page.waitForSelector('#pay-i1 .tl-pre');
+    const msgText = await t.page.textContent('#pay-i1 .tl-pre');
+    assert.match(msgText, /\$380\.00 due/);
+    assert.match(msgText, /Venmo: @persenapparel/);
+    const href = await t.page.getAttribute('#pay-i1 a[href^="mailto:"]', 'href');
+    assert.match(href, /^mailto:sam%40example\.com\?subject=Payment%20for%20invoice/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Booth sign-up adds a Rewards customer and records the email answer', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="signup"]');
+    await t.page.fill('#tl-signup [name="name"]', 'Jordan Fox');
+    await t.page.fill('#tl-signup [name="email"]', 'jordan@example.com');
+    await t.page.fill('#tl-signup [name="where"]', 'Rocky Point PTA Holiday Boutique');
+    await t.page.check('#tl-signup [name="emails"]');
+    await t.page.click('#tl-signup button[type="submit"]');
+    await waitForToast(t, /added to Persen Rewards/);
+    const ins = await t.writes('insert', 'customer_contacts');
+    assert.equal(ins.length, 1);
+    assert.equal(ins[0].payload.tags, 'rewards');
+    assert.match(ins[0].payload.internal_notes, /Rocky Point PTA Holiday Boutique.*Said YES to promotional emails/);
+    // An existing customer is updated, not duplicated.
+    await t.page.fill('#tl-signup [name="name"]', 'Sam Rivera');
+    await t.page.fill('#tl-signup [name="email"]', 'sam@example.com');
+    await t.page.click('#tl-signup button[type="submit"]');
+    await waitForToast(t, /already a customer/);
+    const up = await t.writes('update', 'customer_contacts');
+    assert.equal(up.length, 1);
+    assert.deepEqual(up[0].eq, [['id', 'c1']]);
+    assert.equal(up[0].payload.tags, 'team, rewards');
+    assert.equal((await t.writes('insert', 'customer_contacts')).length, 1);
+  } finally { await t.close(); }
+});
+
+test('Tool settings save on this device and change the numbers', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="settings"]');
+    await t.page.fill('#tl-settings [name="localDelivery"]', '8');
+    await t.page.fill('#tl-settings [name="venmo"]', '@persen-test');
+    await t.page.click('#tl-settings button[type="submit"]');
+    await waitForToast(t, /settings saved/i);
+    await t.page.click('[data-tl="tab"][data-id="shipping"]');
+    assert.match(await t.page.textContent('#tl-ship-out'), /Local delivery \(Long Island\)[\s\S]*\$8\.00/);
+    await t.page.click('[data-tl="tab"][data-id="payments"]');
+    await t.page.click('[data-tl="pay-open"]');
+    assert.match(await t.page.textContent('.tl-pre'), /Venmo: @persen-test/);
   } finally { await t.close(); }
 });

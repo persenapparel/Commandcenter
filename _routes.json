@@ -29,6 +29,8 @@
     "/marketing.css",
     "/seasonal-tracker.js",
     "/seasonal.js",
-    "/styles.css"
+    "/styles.css",
+    "/tools.js",
+    "/tools-ui.js"
   ]
 }
