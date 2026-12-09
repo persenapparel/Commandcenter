@@ -2,6 +2,11 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: All Orders screen (owner approved; deployed)
+- New "📋 All Orders" tab (merge `a082f93` on `main`, branch `claude/cc-all-orders`): Christmas shop, website, in-person register and owner-added orders in one list, newest first. Search, filter chips, big status buttons, tap to call/text/email, print, "Add an order" / Edit (saved to `manual_business_orders`; phone/email/price/paid kept at the top of internal notes), phone layout.
+- Christmas actions use the same `holiday_manage` actions as Store Tracker. No database changes. Orders/Overview Christmas buttons now open All Orders.
+- Browser tests 32/32 (7 new), routes tests 7/7. Live check: admin.persenapparel.com serves all-orders.js/.css and the new index.html. Rollback: redeploy `571b489`.
+
 ## 2026-12-09: Store Tracker shows Christmas orders first (owner approved; deployed)
 - Cause of "orders not showing": the Online orders list was the last section of Store Tracker, below the stock tables.
 - Merge `571b489` on `main`: Online orders section first, with count, newest first, date placed, and active-order count; script cache-busted. Browser tests 25/25; Cloudflare build and checks passed (the persen-pos-guest-staging failure is the known, unrelated one). Rollback: redeploy `ed06331`.
