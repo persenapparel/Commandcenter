@@ -17,6 +17,7 @@
     "/config.js",
     "/followups.js",
     "/intelligence.js",
+    "/loyalty.js",
     "/inventory-hub.css",
     "/inventory-hub.js",
     "/inventory-variants.css",

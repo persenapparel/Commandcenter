@@ -545,3 +545,50 @@ test('invoice numbers come from next_invoice_number() when it answers', async ()
     assert.equal(await convertEstimate(t), 'PA-2026-0007');
   } finally { await t.close(); }
 });
+
+// ---- Persen Rewards ----
+function rewardsTables(tags) {
+  const d = sampleData();
+  const today = new Date().toISOString().slice(0, 10);
+  d.customer_contacts[0].tags = tags;
+  d.invoice_payments = [
+    { id: 'pay1', invoice_id: 'i1', amount: 100, received_on: today, method: 'Cash' },
+    { id: 'pay2', invoice_id: 'i1', amount: 80, received_on: today, method: 'Venmo' },
+    { id: 'pay3', invoice_id: 'i1', amount: 500, received_on: '2025-01-15', method: 'Cash' },
+  ];
+  d.customer_order_payments = [{ id: 'op1', order_id: 'o1', amount: 400, received_on: today, method: 'Cash' }];
+  return d;
+}
+
+test('rewards members get a tier from this season\'s invoice payments only', async () => {
+  const t = await harness.open({ tables: rewardsTables('team, rewards') });
+  try {
+    await t.go('contacts');
+    assert.match(await t.page.textContent('.loy-summary'), /1 member/);
+    assert.match(await t.page.textContent('[data-click="select-contact"][data-id="c1"]'), /Silver/);
+    await selectCustomer(t, 'c1');
+    const card = await t.page.textContent('#crm-record .loy-card');
+    assert.match(card, /Silver member/);
+    assert.match(card, /\$180 paid on invoices this season/, 'old-season and web order payments must not count');
+    assert.match(card, /\$120 more to reach Gold/);
+    assert.match(card, /\$10 off one invoice/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('customers who have not signed up show no tier, and Sign up adds the rewards tag', async () => {
+  const t = await harness.open({ tables: rewardsTables('team') });
+  try {
+    await t.go('contacts');
+    assert.doesNotMatch(await t.page.textContent('[data-click="select-contact"][data-id="c1"]'), /Silver|Rewards/);
+    await selectCustomer(t, 'c1');
+    assert.match(await t.page.textContent('#crm-record .loy-card'), /Not signed up.*would be Silver/s);
+    await t.page.click('[data-click="rewards-enroll"][data-on="1"]');
+    await waitForToast(t, /Rewards member/);
+    const u = await t.writes('update', 'customer_contacts');
+    assert.equal(u.length, 1);
+    assert.deepEqual(u[0].eq, [['id', 'c1']]);
+    assert.equal(u[0].payload.tags, 'team, rewards');
+    assert.match(await t.page.textContent('#crm-record .loy-card'), /Silver member/);
+  } finally { await t.close(); }
+});
