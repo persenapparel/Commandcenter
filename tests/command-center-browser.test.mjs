@@ -848,3 +848,72 @@ test('Blank order builder and event planner render and keep working', async () =
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+// ---- Checkout-style invoices ----
+test('Checkout view opens a customer-style order page; links copy when switched on', async () => {
+  const t = await harness.open();
+  try {
+    await t.go('invoices');
+    const [popup] = await Promise.all([t.page.context().waitForEvent('page'), t.page.click('[data-click="checkout-view"][data-id="i1"]')]);
+    await popup.waitForLoadState();
+    const text = await popup.textContent('body');
+    assert.match(text, /Order PA-2026-000000001/);
+    assert.match(text, /Balance due\$380\.00/);
+    assert.match(text, /Venmo/);
+    await popup.close();
+    await t.page.evaluate(() => { navigator.clipboard.writeText = async (x) => { window.__copied = x; }; });
+    await t.page.click('[data-click="checkout-link"][data-id="i1"]');
+    await waitForToast(t, /Checkout link copied/);
+    const ins = await t.writes('insert', 'invoice_checkout_links');
+    assert.equal(ins.length, 1);
+    assert.equal(ins[0].payload.invoice_id, 'i1');
+    assert.match(ins[0].payload.token, /^[a-f0-9]{48}$/);
+    assert.match(await t.page.evaluate(() => window.__copied), /\/checkout\.html#t=[a-f0-9]{48}$/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Checkout link explains itself when links are not set up; paid claims show up', async () => {
+  const off = await harness.open({ fail: { invoice_checkout_links: { message: 'relation does not exist', code: '42P01' } } });
+  try {
+    await off.go('invoices');
+    await off.page.click('[data-click="checkout-link"][data-id="i1"]');
+    await waitForToast(off, /not switched on yet/);
+    assert.equal(await off.page.$('.owner-load-issue'), null, 'a missing links table is not an error banner');
+  } finally { await off.close(); }
+  const d = sampleData();
+  d.invoice_checkout_links = [{ token: 'a'.repeat(48), invoice_id: 'i1', created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 86400000).toISOString(), claimed_method: 'venmo', claimed_at: new Date().toISOString() }];
+  const t = await harness.open({ tables: d });
+  try {
+    assert.match(await t.page.textContent('.cc-attention'), /Customer says they paid/);
+    await t.go('invoices');
+    assert.match(await t.page.textContent('.cc-claim'), /paid with Venmo/);
+    await t.go('tools');
+    await t.page.click('[data-tl="tab"][data-id="payments"]');
+    await t.page.click('[data-tl="pay-open"]');
+    assert.match(await t.page.textContent('.tl-pre'), /View your order and pay here: .*checkout\.html#t=a{48}/);
+  } finally { await t.close(); }
+});
+
+test('Public checkout page loads an order by link and records "I paid with Venmo"', async () => {
+  const t = await harness.open();
+  try {
+    const calls = [];
+    await t.page.route('**/rest/v1/rpc/**', async (route) => {
+      const name = route.request().url().split('/rpc/')[1];
+      calls.push({ name, body: route.request().postDataJSON() });
+      if (name === 'checkout_invoice') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ invoice_number: 'PA-2026-0102', document_type: 'Invoice', status: 'Sent', customer_name: 'Dana Lee', line_items: [{ name: 'Team hoodie', size: 'M', quantity: 4, unit_price: 40 }], subtotal: 160, shipping: 0, tax_amount: 0, total: 160, paid: 0 }) });
+      return route.fulfill({ contentType: 'application/json', body: 'true' });
+    });
+    const token = 'b'.repeat(48);
+    await t.page.goto(new URL('/checkout.html#t=' + token, t.page.url()).href);
+    await t.page.waitForSelector('.co');
+    assert.match(await t.page.textContent('.co'), /Order PA-2026-0102[\s\S]*\$160\.00/);
+    await t.page.click('[data-claim="venmo"]');
+    await t.page.waitForFunction(() => /Thanks!/.test(document.getElementById('claim-msg')?.textContent || ''));
+    assert.deepEqual(calls.find((c) => c.name === 'checkout_mark_sent').body, { p_token: token, p_method: 'venmo' });
+    await t.page.goto(new URL('/checkout.html#t=short', t.page.url()).href);
+    await t.page.waitForSelector('.co-msg');
+    assert.match(await t.page.textContent('.co-msg'), /Link not complete/);
+  } finally { await t.close(); }
+});

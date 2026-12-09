@@ -62,13 +62,13 @@
    tiers:(settings.breaks||[]).map(b=>({min:b[0],each:Math.ceil(list*(1-b[1]/100)*4)/4}))};
  }
  // Payment request text for an invoice. perk: optional Rewards line.
- function paymentRequest({name='',number='',due=0,dueDate='',perk='',settings=DEFAULTS}={}){
+ function paymentRequest({name='',number='',due=0,dueDate='',perk='',link='',settings=DEFAULTS}={}){
   const first=String(name||'').trim().split(/\s+/)[0]||'there';
   const amt='$'+Number(due||0).toFixed(2);
   const ways=[settings.venmo&&('Venmo: @'+String(settings.venmo).replace(/^@/,'')+' (venmo.com/u/'+String(settings.venmo).replace(/^@/,'')+')'),settings.appleCash&&('Apple Cash: '+settings.appleCash),'Cash at pickup',settings.checksPayableTo&&('Check payable to '+settings.checksPayableTo)].filter(Boolean);
   const subject='Payment for invoice '+number+' — '+amt;
-  const body=['Hi '+first+',','',`Your Persen Apparel invoice ${number} has ${amt} due${dueDate?' by '+dueDate:''}.`,perk?'\n'+perk:'','','You can pay any of these ways:',...ways.map(w=>'• '+w),'',`Please put "${number}" in the payment note so I can match it.`,'','Thank you!','Luke · Persen Apparel'].filter((x,i,a)=>!(x===''&&a[i-1]==='')).join('\n');
-  const text=`Hi ${first}, Persen Apparel invoice ${number}: ${amt} due${dueDate?' by '+dueDate:''}. Pay by Venmo @${String(settings.venmo||'').replace(/^@/,'')}, Apple Cash ${settings.appleCash||''}, cash or check. Note "${number}" with your payment. Thank you!`;
+  const body=['Hi '+first+',','',`Your Persen Apparel invoice ${number} has ${amt} due${dueDate?' by '+dueDate:''}.`,perk?'\n'+perk:'',link?'\nView your order and pay here: '+link:'','','You can pay any of these ways:',...ways.map(w=>'• '+w),'',`Please put "${number}" in the payment note so I can match it.`,'','Thank you!','Luke · Persen Apparel'].filter((x,i,a)=>!(x===''&&a[i-1]==='')).join('\n');
+  const text=`Hi ${first}, Persen Apparel invoice ${number}: ${amt} due${dueDate?' by '+dueDate:''}. Pay by Venmo @${String(settings.venmo||'').replace(/^@/,'')}, Apple Cash ${settings.appleCash||''}, cash or check. Note "${number}" with your payment.${link?' Order & pay: '+link:''} Thank you!`;
   return {subject,body,text,ways,amount:amt};
  }
 
