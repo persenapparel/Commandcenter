@@ -2,7 +2,8 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
-## 2026-12-09: Command Center 80 mm receipt printing (branch only, not deployed)
+## 2026-12-09: Command Center 80 mm receipt printing (owner approved; deployed)
+- Deployed: merge `4237d3b` on `main`; Cloudflare build and checks passed. Rollback: redeploy `8a5e7c2`.
 - Branch `claude/cc-receipt-print` (`89e1ecf`). New `receipt-print.js`; Print receipt buttons on Orders, Quotes, Invoices and Customers; added to `_routes.json`; browser test added.
 
 ## 2026-12-09: POS clean Square-style look (owner approved; deployed)
