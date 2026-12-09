@@ -2,6 +2,12 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: Edit Christmas order details (owner approved; deployed)
+- POS project migration `holiday_order_details` (file `supabase/migrations/20261209220000_holiday_order_details.sql`): adds owner action `details` to `public.holiday_manage`. It changes only name/email/phone/gift message, plus the address for shipping orders not yet shipped. It is logged in `holiday_shop.actions` and sends no customer email. Other actions are unchanged. No table, policy or grant changes (grants still postgres + service_role).
+- Verified: the pre-change live function matched the rollback file (prosrc md5 a653fbaa…); after apply, the live md5 is 78e4ed8b…, the same as tested. A live invalid call was rejected with no write. Local PG16: 24/24 checks, and the rollback restores the original.
+- Command Center merge `3bcaeeb`: "✏️ Edit details" on Christmas orders in All Orders. Browser tests 34/34, routes 7/7.
+- Rollback: run `supabase/rollback/20261209220000_holiday_manage_before_details.sql` on the POS project; redeploy `f0fda14`.
+
 ## 2026-12-09: Sales totals (owner approved; deployed)
 - Merge `f0fda14` on `main`: four boxes at the top of All Orders (Today, Last 7 days, This month, Christmas shop all-time) counting money received (paid orders and register sales, less refunds), grouped by the day the order was placed. Unpaid orders not counted. No database changes.
 - Browser tests 33/33, routes 7/7. Live check: new index.html and all-orders.js served. Rollback: redeploy `a082f93`.
