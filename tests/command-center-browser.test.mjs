@@ -468,3 +468,17 @@ test('Print receipt builds an 80 mm receipt for orders, quotes, invoices and cus
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+test('Orders and Overview point to Christmas shop orders in Store Tracker', async () => {
+  for (const view of ['orders', 'overview']) {
+    const t = await harness.open();
+    try {
+      await t.go(view);
+      const btn = t.page.locator('[data-click="view"][data-id="seasonal-tracker"]', { hasText: 'Open Christmas orders' });
+      assert.equal(await btn.count(), 1, view + ' has the button');
+      await btn.click();
+      await t.page.waitForSelector('#seasonal-tracker-root');
+      assert.deepEqual(t.errors, []);
+    } finally { await t.close(); }
+  }
+});
