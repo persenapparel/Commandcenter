@@ -2,7 +2,13 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
-## 2026-12-09: New-order email alerts (built and tested; NOT live, awaiting owner OK)
+## 2026-12-09: Missing order report; Christmas orders link (not live)
+- Owner couldn't find a new order. It was Christmas shop order D6BC2D0A ($45, Venmo, pickup, unpaid; hold ends Dec 10 ~11 AM ET). It is saved, the "New Christmas order" email reached the inbox, and it is listed in Command Center → Store Tracker, not Orders.
+- Branch `claude/cc-christmas-orders-link` (`647dca5`): an "Open Christmas orders" button on Orders and Overview. Browser tests 24/24 passed locally. Awaiting OK to go live.
+
+## 2026-12-09: New-order email alerts (owner approved; LIVE on storefront project, waiting for email secrets)
+- Applied migrations `owner_order_alerts` and `owner_order_alerts_schedule`; deployed edge function `owner-order-alerts` v1 (`0cfd9eb`, adds optional email-to-text via `OWNER_ALERT_TEXT_TO`, 15 checks).
+- Verified live: the 2-minute job runs and passes the secret check, and the checker answers "Email not configured, waiting" until the owner adds the Resend secrets.
 - Branch `claude/owner-order-alerts` (`fefb994`) in Commandcenter. New edge function `owner-order-alerts`, storefront migrations in `supabase/storefront-migrations/`, tests and a CI workflow (passed on GitHub).
 - How it works: every 2 minutes a scheduled check reads new quote requests and online orders and emails service@persenapparel.com. It only reads the order tables, so orders can't be blocked. Old orders are never emailed; failures retry up to 5 times.
 - Database change (storefront project only): one new table `owner_order_alerts` (RLS on, admin read only) and one check function; turns on pg_cron and pg_net. Rollback: `cron.unschedule('owner-order-alerts')`, then drop the function and table.
