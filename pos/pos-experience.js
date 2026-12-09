@@ -57,8 +57,9 @@ function christmasCountdownText(now=new Date()){
 /* Respect active campaigns; otherwise use a local, staging-only Christmas
    fallback during the holiday season. Simple mode always wins. */
 function automaticHoliday(now=new Date()){
- const month=now.getMonth(),day=now.getDate();
- return month===11||(month===10&&day>=15)?{published:true,theme:'christmas'}:null;
+ const month=now.getMonth();
+ // Owner asked (Dec 9) for the holiday look in December only.
+ return month===11?{published:true,theme:'christmas'}:null;
 }
 const MODE_KEY='persen-pos-appearance-v1';
 function mode(){try{return localStorage.getItem(MODE_KEY)||'auto'}catch(_){return 'auto'}}
