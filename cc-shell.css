@@ -120,3 +120,26 @@ html{scroll-padding-top:84px}
 @media(max-width:980px){.cc-app .owner-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.fu-item .fu-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;gap:6px}.fu-item .fu-actions .btn{padding:8px 4px;font-size:12px;justify-content:center}}
 .crm-row strong .loy-pill{display:inline-block;width:auto;margin:0 0 0 6px;padding:2px 7px;font-size:10px}
+/* Collapsible "+ New" forms */
+.cc-create{margin:0 0 18px;border:1px dashed #c9d7ec;border-radius:16px;background:#fbfdff}
+.cc-create>summary{cursor:pointer;list-style:none;padding:14px 20px;font-weight:800;color:var(--cc-blue);font-size:14.5px}
+.cc-create>summary::-webkit-details-marker{display:none}
+.cc-create[open]{border-style:solid;border-color:var(--cc-line);background:transparent}
+.cc-create[open]>summary{color:var(--cc-sub)}
+.cc-create>.owner-section{margin:0 8px 8px;box-shadow:none}
+/* Filter chips + money summary */
+.cc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px}
+.cc-chip{all:unset;box-sizing:border-box;cursor:pointer;padding:6px 12px;border-radius:99px;border:1px solid var(--cc-line);background:#fff;font-size:13px;font-weight:700;color:#33507a}
+.cc-chip b{margin-left:4px;color:var(--cc-sub);font-weight:800}
+.cc-chip:hover{border-color:#b7cbea}.cc-chip:focus-visible{outline:2px solid var(--cc-blue)}
+.cc-chip.on{background:var(--cc-navy);border-color:var(--cc-navy);color:#fff}.cc-chip.on b{color:#9fc0ff}
+.cc-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.cc-sum div{padding:12px 14px;border-radius:12px;background:#f5f8fc;border:1px solid var(--cc-line)}
+.cc-sum span{display:block;font-size:12px;font-weight:750;color:var(--cc-sub)}.cc-sum strong{font-size:20px;font-weight:850}
+.cc-sum .bad{background:#fff5f4;border-color:#f3c7c2}.cc-sum .bad strong{color:var(--cc-red)}
+@media(max-width:640px){.cc-create>summary{padding:13px 16px}}
+.cc-agree{margin-top:12px;border:1px solid var(--cc-line);border-radius:12px;background:#fafcff}
+.cc-agree>summary{cursor:pointer;padding:11px 14px;font-size:13px;font-weight:800;color:#33507a}
+.cc-agree[open]>summary{border-bottom:1px solid var(--cc-line)}
+.cc-agree>*:not(summary){margin:10px}
+@media(max-width:640px){.cc-sum{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.cc-sum div{padding:9px 10px}.cc-sum strong{font-size:15px}.cc-sum span{font-size:11px}}

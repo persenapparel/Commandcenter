@@ -687,3 +687,39 @@ test('Who to Reach lists people with personal email links, escaped', async () =>
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+// ---- List-first pages ----
+test('Invoices: list first with money summary and status filters; + New opens the form', async () => {
+  const d = sampleData();
+  d.business_invoices.push({ id: 'i3', invoice_number: 'PA-2026-0003', document_type: 'Invoice', status: 'Draft', total: 90, customer_name: 'Lee Park', line_items: [], created_at: new Date().toISOString() });
+  const t = await harness.open({ tables: d });
+  try {
+    await t.go('invoices');
+    assert.match(await t.page.textContent('.cc-sum'), /Owed to you\s*\$380\.00/);
+    assert.equal(await t.page.$eval('#cc-new-doc', (x) => x.open), false, 'form starts collapsed when documents exist');
+    await t.page.click('[data-click="doc-filter"][data-id="draft"]');
+    let text = await t.mainText();
+    assert.match(text, /PA-2026-0003/);
+    assert.doesNotMatch(text, /PA-2026-000000001 —/);
+    await t.page.click('[data-click="doc-filter"][data-id="overdue"]');
+    text = await t.mainText();
+    assert.match(text, /PA-2026-000000001/);
+    await t.page.click('[data-click="open-create"][data-id="cc-new-doc"]');
+    assert.equal(await t.page.$eval('#cc-new-doc', (x) => x.open), true);
+    assert.ok(await t.page.isVisible('[data-form="new-invoice"] [name="customer_name"]'));
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Follow-Ups, Orders and Apparel show the list before a collapsed add form', async () => {
+  const t = await harness.open();
+  try {
+    for (const [view, id] of [['tasks', 'cc-new-task'], ['products', 'cc-new-product']]) {
+      await t.go(view);
+      assert.equal(await t.page.$eval('#' + id, (x) => x.open), false, view + ' form should be collapsed');
+    }
+    await t.go('orders');
+    assert.equal(await t.page.$eval('#cc-new-manual', (x) => x.open), true, 'opens when there are no manual orders yet');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
