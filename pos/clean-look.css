@@ -1,0 +1,93 @@
+/* Persen clean look (Dec 9, owner asked for a Square-style register).
+   White cards on a light grey page, Persen navy for actions, big tap targets.
+   Loaded last on the register. "Simple black" appearance is left as it was.
+   In December the holiday lights, garland and tree stay as small accents. */
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]){
+ --clean-bg:#f4f5f7;--clean-card:#ffffff;--clean-line:#e3e6eb;--clean-text:#1b1f24;
+ --clean-muted:#6b7380;--clean-navy:#0c2547;--clean-navy-hover:#163a6b;--clean-soft:#eef1f5;
+ --clean-red:#b3283a;--clean-radius:14px;
+ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;color:var(--clean-text)
+}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) body{background:var(--clean-bg)!important;color:var(--clean-text)}
+/* Header: plain white bar */
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) body>header{background:var(--clean-card)!important;color:var(--clean-text)!important;border-bottom:1px solid var(--clean-line);box-shadow:none!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) body>header strong,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) body>header strong span{color:var(--clean-navy)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) body>header a,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) body>header small{color:var(--clean-muted)!important}
+/* Hero banner becomes a quiet title */
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .hero{background:transparent!important;color:var(--clean-text)!important;box-shadow:none!important;border:0!important;padding:4px 0!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .hero::before,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .hero::after{display:none!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .hero h1{color:var(--clean-text)!important;font-size:30px}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .hero small,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .hero .experience-overline{color:var(--clean-muted)!important}
+/* Cards */
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .panel,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .register-launch,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .quick-toolbar,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .swivel-topbar,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .cashier-stage-header{background:var(--clean-card)!important;border:1px solid var(--clean-line)!important;border-radius:var(--clean-radius)!important;box-shadow:0 1px 2px #0000000d!important;color:var(--clean-text)}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .register-launch h2,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-brand h2,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .panel h2{color:var(--clean-text)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .register-launch p,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-intro,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-role,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-status{color:var(--clean-muted)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-idle,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-idle time{color:var(--clean-text)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-brand{background:transparent!important;border:0!important;box-shadow:none!important}
+/* Buttons */
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) button{border-radius:10px;font-weight:650}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) button:not(.primary):not(.pin-pad-key):not(.quick-product){background:var(--clean-card);border:1px solid var(--clean-line);color:var(--clean-text)}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) button:not(.primary):not(.pin-pad-key):not(.quick-product):hover:not(:disabled){background:var(--clean-soft)}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .primary,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .register-launch .primary,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) #start{background:var(--clean-navy)!important;color:#fff!important;border:0!important;box-shadow:none!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .primary:hover:not(:disabled),
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) #start:hover:not(:disabled){background:var(--clean-navy-hover)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) #swivel-lock,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .quick-toolbar .manual-register-lock{background:var(--clean-text)!important;color:#fff!important;border:0!important}
+/* Employee Home: Square-style action tiles */
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-actions button{background:var(--clean-card)!important;border:1px solid var(--clean-line)!important;border-radius:var(--clean-radius)!important;box-shadow:none!important;color:var(--clean-text)!important;min-height:120px}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-actions button::after{display:none!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-actions button:hover:not(:disabled){border-color:var(--clean-navy)!important;background:var(--clean-card)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-actions button:disabled{background:var(--clean-soft)!important;color:#9aa1ab!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-actions small{color:var(--clean-muted)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) #employee-home-sales{background:var(--clean-navy)!important;color:#fff!important;border-color:var(--clean-navy)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) #employee-home-sales small{color:#c9d5e6!important}
+/* Sales screen */
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .pos-scan-form{background:var(--clean-soft)!important;border:1px solid var(--clean-line)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .pos-scan-actions{display:flex;gap:8px;align-items:stretch}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .pos-scan-actions #scan-code{flex:1 1 auto;min-width:0;width:auto;border:1px solid var(--clean-line)!important;background:#fff}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .pos-scan-actions #scan-submit{flex:0 0 auto;width:auto!important;padding:0 18px}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .quick-product{background:var(--clean-card)!important;border:1px solid var(--clean-line)!important;border-radius:var(--clean-radius)!important;box-shadow:none!important;color:var(--clean-text)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .quick-product:hover{border-color:var(--clean-navy)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .quick-price{color:var(--clean-text)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .cart-row{background:transparent!important;border:0!important;border-bottom:1px solid var(--clean-line)!important;border-radius:0!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .total strong,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .total{color:var(--clean-text)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .discount button[aria-pressed="true"],
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .discount button.active{background:var(--clean-navy)!important;color:#fff!important}
+/* Dialogs */
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) dialog{background:var(--clean-card)!important;border:1px solid var(--clean-line)!important;border-radius:18px!important;color:var(--clean-text)}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) dialog h2{color:var(--clean-text)!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) input,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) select{border-color:var(--clean-line);border-radius:10px}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) input:focus-visible,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) select:focus-visible{outline:2px solid var(--clean-navy);outline-offset:1px}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .pin-pad-key{border-color:var(--clean-line);color:var(--clean-text)}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .pin-pad-key:active{background:var(--clean-navy);color:#fff}
+/* Appearance picker: small and out of the way */
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .pos-appearance-control{background:var(--clean-card)!important;border:1px solid var(--clean-line)!important;box-shadow:none!important;transform:scale(.85);transform-origin:bottom right;opacity:.85}
+/* December lights: a thin string along the very top, clear of the buttons */
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .pos-holiday-lights{height:9px;border-top:1px solid #1f5c43;overflow:hidden}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .pos-holiday-lights span{font-size:11px;line-height:.6;text-shadow:0 0 5px currentColor}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .quick-name,
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .quick-product strong{color:var(--clean-text)!important}
+/* Keep the Appearance picker off the sales screen so it never covers the cart buttons */
+:root[data-pos-look="clean"] body[data-employee-mode="sales"] .pos-appearance-control{display:none!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .hero h1{text-shadow:none!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .pos-christmas-countdown{background:#eaf4ee!important;color:#1f5c43!important;border:1px solid #cfe5d8!important;text-shadow:none!important}
