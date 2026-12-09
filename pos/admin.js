@@ -141,6 +141,7 @@ async function loadResponses(){
   ]);
   customerResponses=(checkouts||[]).filter(hasResponses);
   responseSales=new Map((sales||[]).map(x=>[x.checkout_id,x]));
+  window.PersenDailySummary?.update({sales,checkouts});
   renderResponses();
  }catch(err){
   $('response-message').textContent='Could not load saved responses: '+err.message;
