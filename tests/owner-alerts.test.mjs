@@ -37,7 +37,7 @@ function fake(w) {
   };
 }
 const env = { SUPABASE_URL: 'https://naaqcspvbntzdtwuchrr.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'svc', RESEND_TRANSACTIONAL_API_KEY: 're_x', RESEND_RECEIPTS_FROM: 'Persen <orders@send.persenapparel.com>' };
-const call = async (w, o = {}) => { const r = await handle(new Request('https://x/', { method: o.method || 'POST', headers: { 'x-owner-alert-secret': o.secret ?? SECRET } }), o.env || env, fake(w)); return { status: r.status, body: await r.json() }; };
+const call = async (w, o = {}) => { const r = await handle(new Request('https://x/', { method: o.method || 'POST', headers: { 'x-owner-alert-secret': o.secret ?? SECRET }, body: o.body }), o.env || env, fake(w)); return { status: r.status, body: await r.json() }; };
 let n = 0; const ok = (s) => console.log('  ✓', ++n, s);
 const xmas = (i) => ({ id: uid(i), name: 'Jo', phone: '6315551234', total: 4500, method: 'venmo', fulfillment: 'pickup', items: 'Snow Hoodie M x1' });
 
@@ -70,4 +70,8 @@ const xmas = (i) => ({ id: uid(i), name: 'Jo', phone: '6315551234', total: 4500,
   assert.ok(!m.html.includes('<script>') && !m.html.includes('<img')); assert.ok(!/[\r\n]/.test(m.subject + m.sms)); ok('customer text is escaped and cannot break subject or text'); }
 { const w = world(); w.christmas.push(xmas(11)); w.quotes.push({ id: uid(12), name: 'E' }); await call(w);
   assert.ok(w.calls.every((c) => !/holiday_shop|\/orders|quote_requests|customer_orders/.test(c) || c.includes('rpc'))); ok('it never touches order tables directly (read-only functions only)'); }
+{ const w = world(); w.christmas.push(xmas(13)); const r = await call(w, { body: '{"test":true}' });
+  assert.equal(r.body.test, 'sent'); assert.equal(w.mails.length, 1); assert.match(w.mails[0].text, /test alert/); assert.equal(w.log.length, 0, 'test does not touch orders');
+  const w2 = world(); assert.equal((await call(w2, { secret: 'b'.repeat(64), body: '{"test":true}' })).status, 403); assert.equal(w2.mails.length, 0);
+  ok('a test text needs the secret and sends exactly one text'); }
 console.log(`owner-alerts: ${n} checks passed`);

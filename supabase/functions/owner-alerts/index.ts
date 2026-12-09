@@ -90,6 +90,16 @@ export async function handle(req, env, fetchImpl = fetch) {
     return out.id;
   };
 
+  // One-off test text, only for a caller that passed the secret check.
+  const body = await req.json().catch(() => ({}));
+  if (body && body.test === true) {
+    if (!texts.length) return respond({ error: "No text address set" }, 503);
+    try {
+      for (const t of texts) await send(t, { subject: "Persen", text: "Persen: test alert - new order texts are working." }, "owner-text-test-" + new Date().toISOString().slice(0, 16) + "-" + t);
+      return respond({ test: "sent", to: texts.length });
+    } catch (e) { return respond({ test: "failed", detail: String(e.message).slice(0, 120) }, 502); }
+  }
+
   const candidates = [], problems = [];
   try { for (const row of await db("/rpc/owner_alerts_recent_christmas", { method: "POST", body: "{}" })) candidates.push(["christmas", row]); }
   catch (e) { problems.push("christmas: " + e.message); }
