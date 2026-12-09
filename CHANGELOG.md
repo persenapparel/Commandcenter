@@ -2,6 +2,13 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-09: Order texts + emails LIVE (owner approved)
+- POS/Christmas project: table `owner_alerts_log`, owner-only read functions, vault secrets created in-database, edge function `owner-alerts` v1, job `owner-alerts` every 2 min. Storefront: `owner_alert_feed` (token-gated); storefront job `owner-order-alerts` unscheduled (its function is idle). Code merged to `main`.
+- New Christmas order -> text to (631) 644-0633 (Verizon vtext). Website quote/order -> email to service@ + text. Checkout untouched.
+- Verified live: test text accepted by the email service (200); a normal run returned no problems, so both databases connect. Delivery to the phone depends on Verizon; the owner confirms.
+- The link code between databases was created by the POS database and handed over directly through a one-time slot, removed right after; it was never displayed.
+- Rollback: `select cron.unschedule('owner-alerts')` on the POS project.
+
 ## 2026-12-09: Missing order report; Christmas orders link (not live)
 - Owner couldn't find a new order. It was Christmas shop order D6BC2D0A ($45, Venmo, pickup, unpaid; hold ends Dec 10 ~11 AM ET). It is saved, the "New Christmas order" email reached the inbox, and it is listed in Command Center → Store Tracker, not Orders.
 - Branch `claude/cc-christmas-orders-link` (`647dca5`): an "Open Christmas orders" button on Orders and Overview. Browser tests 24/24 passed locally. Awaiting OK to go live.
