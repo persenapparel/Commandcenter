@@ -2,6 +2,28 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-10 (night) — POS: Quick Quote, Settings, invoices, pre-orders
+
+POS branch `claude/pos-quickquote-20261210` (not on pos.persenapparel.com yet; needs owner OK).
+
+- **Quick Quote** (Employee Home tile + button on the sales screen): prices custom printing from the
+  Command Center price list. Tee, full front + back, 12 pcs = $29.00 each / $348.00. Owner-only cost/profit line.
+  Add to sale (owner shift), make an estimate, or print for the customer.
+- **Settings page** (`settings.html`, owner sign-in): quick amount buttons, discount buttons, lock time,
+  Quick Quote on/off + quantities, feature switches, full price list. Saving needs the owner PIN.
+- **Christmas pre-orders**: pick product, sizes (sold-out allowed), quantity, customer → opens a filled-in
+  invoice → Draft in Command Center → owner approves with PIN → customer pay link.
+- Tests: 24/24 local groups pass; new unit, edge and mock-browser tests; GitHub checks green.
+
+LIVE now (server functions, deployed tonight):
+- New `pos-settings` (POS project) and `pos-pricing-source` (Command Center project). Checked live: other
+  websites refused, non-owner refused, fake signatures refused.
+- `pos-showroom-estimate` and `pos-estimate-destination` updated: the live register can save **draft invoices**
+  (INV-POS numbers) after owner badge + PIN; never printed or emailed from the register. Smoke-tested live
+  (fails closed on bad requests). A real invoice from the iPad has NOT been tested yet.
+
+Not done: card payments (needs a card processor account), Epson hardware check (owner on site).
+
 ## 2026-12-10: Storefront checkout: account button was invisible (fix ready, not live)
 - On the checkout choice screen ("How would you like to check out?") the "Sign in or create an account" button had dark green text on a dark green button, so customers could not see it. Fixed in `campaign/store.css`; the guest form's account link now also keeps the bag. Guest checkout unchanged.
 - Branch `fix/checkout-account-button-20261210` (`05d3ede`) on `persenapparel/website`. Checked on the live site with the new files swapped in (phone size, no errors); storefront tests 6/6. Publishing to persenapparel.com was refused by the session's permission check; it needs the owner's OK.
