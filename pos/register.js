@@ -207,7 +207,8 @@ function draw(){
 // Lightweight status refresh: never rebuild the cart while the cashier types.
 function syncCheckoutUI(){
  const inventoryOnly=employeeMode==='inventory';
- by('start').disabled=!!checkout||!!pendingCash||!cart.length||inventoryOnly;
+ // No internet (show-tools.js): don't start a customer checkout that can't be saved.
+ by('start').disabled=!!checkout||!!pendingCash||!cart.length||inventoryOnly||window.PersenPOSShowTools?.isOffline?.()===true;
  by('cancel').disabled=!checkout||checkout.status==='completed';
  const cashier=activeStaffRole()==='cashier';
  by('discount').disabled=!!checkout||cashier||inventoryOnly;
@@ -366,6 +367,7 @@ function updateExternalApprovalPanel(){
  const payTo=EXTERNAL_PAY_TO[method];
  by('external-pay-to-label').textContent='Show the customer · send '+C.money(checkout.total_cents)+' by '+payTo.name+' to';
  by('external-pay-to-handle').textContent=payTo.handle;
+ try{window.PersenPOSShowTools?.renderPayQr?.(method,checkout.total_cents)}catch{/* QR is a convenience; the handle above still shows */}
 }
 async function ownerApproveExternalPayment(){
  if(busy||!checkout||checkout.status!=='contact_received')return;
@@ -524,6 +526,41 @@ window.PersenPOSRegister=Object.freeze({
  // Christmas pre-orders: every priced Sales Product size, sold out or not (read-only copy).
  getPreorderCatalog:()=>stock.filter(x=>isSalesStock(x)&&hasPrice(x)).map(x=>({id:x.id,name:x.product_name||x.sku,color:x.color||'',size:x.size||'',quantity:Number(x.quantity)||0,price_cents:catalogEntry(x).price_cents,category:variantMeta.get(x.id)?.category||'Apparel'})),
  getRegisterId:()=>register?.id||null,
+ // Show tools (show-tools.js): hold/resume a cart, today's tally, end-of-show cash count, connection check.
+ holdCart:()=>{
+  if(busy||checkout||pendingCash)throw Error('Finish the current order first.');
+  if(employeeMode==='inventory')throw Error('Inventory Check is read-only.');
+  if(!cart.length)throw Error('The cart is empty.');
+  const items=cart.map(x=>({...x}));cart=[];draw();return items;
+ },
+ restoreCart:items=>{
+  if(!window.PersenPOSSwivel?.canUseRegister?.())throw Error('Scan your employee badge and PIN first.');
+  if(busy||checkout||pendingCash||employeeMode==='inventory')throw Error('Finish the current order first.');
+  if(cart.length)throw Error('Hold or clear the current cart before resuming another one.');
+  let restored=0,skipped=0;
+  for(const raw of Array.isArray(items)?items:[]){
+   const qty=Number(raw?.qty),unit=Number(raw?.unit_cents);
+   if(!Number.isSafeInteger(qty)||qty<1||!Number.isSafeInteger(unit)||unit<0||unit>10000000||typeof raw.name!=='string'){skipped++;continue}
+   let take=Math.min(qty,999);
+   if(raw.stock_id){
+    const item=stock.find(x=>x.id===raw.stock_id);
+    if(!item||!readyToSell(item)){skipped++;continue}
+    take=Math.min(take,Number(item.quantity)||0);
+    if(take<qty)skipped++;
+    if(take<1)continue;
+   }
+   cart.push({stock_id:raw.stock_id||null,name:raw.name.slice(0,200),color:raw.color||'',size:raw.size||'',qty:take,unit_cents:unit,service:typeof raw.service==='string'?raw.service:'Apparel',taxable:raw.taxable!==false});
+   restored++;
+  }
+  draw();return {restored,skipped};
+ },
+ cartSize:()=>cart.length,
+ canStartSale:()=>!busy&&!checkout&&!pendingCash&&employeeMode!=='inventory',
+ recentSales:()=>sales.map(s=>({total_cents:Number(s.total_cents)||0,created_at:s.created_at,items:Array.isArray(s.snapshot?.items)?s.snapshot.items.map(i=>({name:String(i?.name||'Item'),size:i?.size||'',qty:Number(i?.qty)||0})):[]})),
+ drawerExpected:()=>({configured:drawerConfigured===true,cents:CASH.drawerValue(drawer)}),
+ ping:async()=>{if(!db||!register)return null;const {error}=await db.from('pos_registers').select('id').eq('id',register.id).limit(1);return !error},
+ refreshCheckoutUI:()=>syncCheckoutUI(),
+ showNotice:text=>notice(String(text||'')),
  isShowroomCartClear:()=>!!db&&!!user&&!!register&&!busy&&!checkout&&!pendingCash&&cart.length===0,
  secureHandoffClient,
  getStaffCheckoutRequest:secureHandoffRequest,

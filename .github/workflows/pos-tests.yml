@@ -59,7 +59,7 @@ jobs:
           node --check pos/epson-center.js
           node --check pos/checkout-flow.js
           node --check pos/display.js
-          for f in pricing.js pos-settings-model.js pos-settings.js quick-quote.js preorder-picker.js settings.js; do node --check pos/$f; done
+          for f in pricing.js pos-settings-model.js pos-settings.js quick-quote.js preorder-picker.js settings.js show-tools.js vendor-qrcode.js; do node --check pos/$f; done
           node --check pos/epson-station/agent.cjs
       - name: Run POS unit tests
         run: node pos/tests.cjs
@@ -165,6 +165,7 @@ jobs:
           test ! -e pos-dist/test-fake-supabase.js
           test ! -e pos-dist/browser-full-flow-test.cjs
           test ! -e pos-dist/browser-quick-quote-settings-test.cjs
+          test ! -e pos-dist/browser-show-tools-test.cjs
           test -f pos-dist/settings.html
           test -f pos-dist/quick-quote.js
           test -f pos-dist/register.html
@@ -194,6 +195,8 @@ jobs:
         run: |
           node --check pos/browser-quick-quote-settings-test.cjs
           node pos/browser-quick-quote-settings-test.cjs
+          node --check pos/browser-show-tools-test.cjs
+          node pos/browser-show-tools-test.cjs
       - name: Verify no payment backend is executed by tests
         run: |
           echo "Static build and offline unit tests only; do not run live payments or production DB changes"
