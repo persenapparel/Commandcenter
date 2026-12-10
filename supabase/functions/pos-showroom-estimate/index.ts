@@ -59,7 +59,7 @@ Deno.serve(async req=>{
     if(!status||typeof status!=="object"||Array.isArray(status))throw Error("Invalid recovery status");
     const enabled=status.state==="clear" && await staffRPC("pos_estimate_register_enabled",proof).catch(()=>false)===true;
     const estimate=enabled&&(!live||(await liveDestination({action:"status"}).catch(()=>null))?.ready===true);
-    return reply(200,{...status,register_features:{estimate,invoice:!live&&estimate&&env("POS_DRAFT_INVOICES_ENABLED")==="YES"}});
+    return reply(200,{...status,register_features:{estimate,invoice:estimate&&(live||env("POS_DRAFT_INVOICES_ENABLED")==="YES")}});
    }
    if(!UUID.test(body.request_id||"")||!/^(EST|INV)-POS-[A-F0-9]{48}$/.test(body.invoice_number||""))return reply(400,{error:"Invalid recovery request"});
    if(await staffRPC("pos_estimate_acknowledge",{...proof,p_request:body.request_id,p_number:body.invoice_number})!==true)return reply(409,{error:"Estimate recovery not confirmed"});
@@ -70,8 +70,9 @@ Deno.serve(async req=>{
  const emailRequested=body.email===true;
  const kind=body.document_kind===undefined?'Estimate':body.document_kind;
  if(kind!=='Estimate'&&kind!=='Invoice')return reply(400,{error:'Invalid document type'});
- // Direct invoices remain draft-only and separately disabled until integration.
- if(kind==='Invoice'&&(live||env('POS_DRAFT_INVOICES_ENABLED')!=='YES'||body.print||emailRequested))return reply(403,{error:'Unsigned invoices cannot be sent or printed for customers'});
+ // Register invoices are saved to Command Center as drafts only. The owner approves them there with
+ // the approval PIN before a customer sees them, so the register may not print or email them.
+ if(kind==='Invoice'&&((!live&&env('POS_DRAFT_INVOICES_ENABLED')!=='YES')||body.print||emailRequested))return reply(403,{error:'Unsigned invoices cannot be sent or printed for customers'});
  let normalized,record;
  try{normalized=normalizeEstimate(body.estimate);record={...commandCenterEstimate(normalized),document_type:kind}}catch{return reply(400,{error:"Invalid estimate details"})}
  if(typeof body.owner_badge!=="string"||body.owner_badge.trim().length<8||body.owner_badge.length>256||
@@ -92,7 +93,7 @@ Deno.serve(async req=>{
  let saved;
  try{
   if(live) {
-   saved=await liveDestination({action:"save",invoice_number:number,estimate:normalized});
+   saved=await liveDestination({action:"save",invoice_number:number,document_kind:kind,estimate:normalized});
   } else {
    await request(base+"?on_conflict=invoice_number",{method:"POST",headers:{...h,Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify({...record,invoice_number:number})});
    const rows=await request(base+"?invoice_number=eq."+encodeURIComponent(number)+"&select=id,invoice_number,document_type,status,customer_name,customer_email,customer_organization,line_items,subtotal,shipping,tax_amount,discount_type,discount_value,discount_amount,total,public_notes,created_at",{headers:h});
