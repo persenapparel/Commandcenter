@@ -2,6 +2,15 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-11: Fair 100+ prices from Harsh's costs (not live yet)
+- **100+ pieces now get a suggested price** (Command Center → Pricing → Quote a job, and POS Quick Quote): (Harsh's price + shipping + your handling fee) plus profit by order size, rounded up. You check it and keep it or type your own price.
+- **Harsh's prices (from the owner, Dec 11):** tees $7, long sleeves $10, hoodies $12 DTF / $17 embroidery. New "Harsh embroidery" column on My garments (and POS Settings). Garments with no Harsh price still ask you for the price. Saved settings still holding the old starting numbers (tees $8, hoodies $15) are updated; numbers you changed are kept.
+- **Handling fee:** $1.50 a piece (yours, like pressing pay). **Profit on top:** 40% at 100+, 35% at 250+, 30% at 500+, 25% at 1000+. All editable on Costs & profit and in POS Settings.
+- **Shipping:** type Harsh's shipping for the whole order and it's split across the pieces; until then a $1-a-piece estimate is used and the quote says so.
+- **Decoration:** DTF or embroidery, named on the invoice lines. Bigger sizes add the same size fees Harsh charges (2XL +$2.50 …).
+- Examples at 100 with estimated shipping: tee $13.50, long sleeve $17.50, hoodie $20.50 DTF / $27.50 embroidery (you make $5.50 / $6.50 / $7.50 / $9.50 a piece).
+- The in-app price sheet shows suggested 100+ prices; the printed/copied customer sheet still says "call for price" so you can finalize shipping first.
+
 ## 2026-12-10: Pricing for everything you sell; POS keeps only Quick Quote for pricing (not live yet)
 - **Catalog:** 51 popular S&S Activewear blanks (tees, long sleeve, performance, tanks, crewnecks, hoodies, zips, quarter-zips, polos, youth, pants/shorts, jackets, hats, bags) plus the 5 original basic garments, grouped by type and searchable ("gildan hoodie", "18500", "polo") in Command Center → Pricing and in POS Quick Quote. Costs are typical S&S prices entered from general knowledge, not read from the owner's S&S account; check and edit them on My garments. (`pricing.js`, `pricing-ui.js`, POS `quick-quote.js`)
 - **Size add-ons:** 2XL +$2.50, 3XL +$4, 4XL +$5.50, 5XL +$7 (5XL is new). Editable on Costs & profit and in POS Settings. Hats and bags are one size.

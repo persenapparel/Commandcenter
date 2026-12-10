@@ -1368,6 +1368,34 @@ test('Pricing: in-person discount shows the standard price, takes it off, and th
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+test('Pricing: 100+ hoodies get a suggested price from Harsh (embroidery, real shipping), and the owner can change it', async () => {
+  const t = await harness.open();
+  try {
+    await openPricing(t);
+    await t.page.selectOption('#pr-quote [name=garment]', 'g18500');
+    await t.page.fill('#pr-quote [name=size_M]', '98');
+    await t.page.fill('#pr-quote [name=size_XXL]', '2');
+    await t.page.waitForSelector('#pr-quote-out .pr-bulk');
+    let out = await t.page.textContent('#pr-quote-out');
+    assert.match(out, /Suggested price \$20\.50 each/);       // (12 + 1 est. + 1.50) × 1.40 = 20.30 → 20.50
+    assert.match(out, /Shipping is an estimate/);
+    await t.page.selectOption('#pr-quote [name=deco]', 'emb');
+    await t.page.fill('#pr-quote [name=shipping]', '200');      // $2 a piece
+    await t.page.waitForFunction(() => /Suggested price \$29\.00/.test(document.getElementById('pr-quote-out').textContent)); // (17+2+1.5)×1.4 = 28.70 → 29.00
+    out = await t.page.textContent('#pr-quote-out');
+    assert.doesNotMatch(out, /Shipping is an estimate/);
+    assert.match(out, /You make \$10\.00 a piece/);           // 29.00 − 19 (Harsh + shipping)
+    await t.page.fill('#pr-quote [name=owner_price]', '32');
+    await t.page.waitForFunction(() => /Suggested was \$29\.00/.test(document.getElementById('pr-quote-out').textContent));
+    await t.page.fill('#pr-make [name=name]', 'Lakeside Soccer');
+    await t.page.click('[data-pr="make"][data-doc="Estimate"]');
+    await waitForToast(t, /created as a draft/);
+    const ins = (await t.writes('insert', 'business_invoices'))[0]?.payload;
+    assert.deepEqual(ins.line_items.map((x) => [x.size, x.unit_price]), [['M', 32], ['XXL', 34.5]]);
+    assert.match(ins.line_items[0].description, /^Embroidery/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
 test('Pricing: price sheet, garments and costs save to the account; every tab renders', async () => {
   const t = await harness.open();
   try {

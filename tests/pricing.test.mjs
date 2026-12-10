@@ -25,7 +25,9 @@ test('price per shirt never goes up with quantity, always covers cost plus minim
   for (const g of S.garments) for (const ids of [['front'], ['back'], ['front', 'back']]) {
     const rows = P.sheet(S, g.id, ids);
     for (let i = 1; i < rows.length; i++) assert.ok(rows[i].price <= rows[i - 1].price, `${g.id} ${ids} q${rows[i].qty}`);
-    for (const r of rows) assert.ok(r.price - r.costEach >= S.minProfit - 0.01, `${g.id} ${ids} q${r.qty} profit ${r.price - r.costEach}`);
+    // 100+ made by the bulk supplier use the markup by order size instead of the minimum profit.
+    for (const r of rows) if (!r.bulk) assert.ok(r.price - r.costEach >= S.minProfit - 0.01, `${g.id} ${ids} q${r.qty} profit ${r.price - r.costEach}`);
+    for (const r of rows) if (r.bulk) assert.ok(r.bulk.profitEach > 0 && r.bulk.youEach >= r.bulk.handling, `${g.id} ${ids} q${r.qty} bulk profit`);
   }
 });
 
@@ -76,18 +78,19 @@ test('normalize keeps old or partial settings working', () => {
 });
 
 test('customer price is the same whoever makes it; only my cost and profit change', () => {
-  const s = P.normalize({ garments: [{ id: 'tee', name: 'T-shirt', cost: 4.5, india: 3 }] });
-  const here = P.quote(s, 'tee', 200, ['front', 'back'], 'inhouse'), away = P.quote(s, 'tee', 200, ['front', 'back'], 'india'), best = P.quote(s, 'tee', 200, ['front', 'back']);
+  // Below the 100+ bulk pricing (here: supplier from 50 pieces), the price comes from making it yourself.
+  const s = P.normalize({ garments: [{ id: 'tee', name: 'T-shirt', cost: 4.5, india: 3 }], india: { minQty: 50 } });
+  const here = P.quote(s, 'tee', 80, ['front', 'back'], 'inhouse'), away = P.quote(s, 'tee', 80, ['front', 'back'], 'india'), best = P.quote(s, 'tee', 80, ['front', 'back']);
   assert.equal(here.price, away.price); assert.equal(best.price, here.price);
   assert.ok(away.costEach < here.costEach && away.profitEach > here.profitEach);
-  const a = P.lineItems(s, 'tee', { M: 150, L: 50 }, ['front'], { source: 'india' }), b = P.lineItems(s, 'tee', { M: 150, L: 50 }, ['front'], { source: 'inhouse' });
+  const a = P.lineItems(s, 'tee', { M: 60, L: 20 }, ['front'], { source: 'india' }), b = P.lineItems(s, 'tee', { M: 60, L: 20 }, ['front'], { source: 'inhouse' });
   assert.deepEqual(a.items, b.items); assert.ok(a.cost < b.cost);
   assert.equal(P.DEFAULTS.india.dutyPct, 0, 'no supplier numbers are prefilled');
 });
 
 test('every price keeps at least the minimum profit per shirt', () => {
   const s = P.normalize({});
-  for (const g of s.garments) for (const r of P.sheet(s, g.id, ['front', 'back'])) assert.ok(r.profitEach >= s.minProfit - 0.001, g.id + ' ' + r.qty);
+  for (const g of s.garments) for (const r of P.sheet(s, g.id, ['front', 'back'])) if (!r.bulk) assert.ok(r.profitEach >= s.minProfit - 0.001, g.id + ' ' + r.qty);
   assert.equal(s.minProfit, 6);
 });
 
@@ -133,9 +136,11 @@ test('size add-ons 2XL +2.50, 3XL +4, 4XL +5.50, 5XL +7; older saved up2x/up3x s
   assert.equal(P.sizeKey('5XL'), 'XXXXXL');
 });
 
-test('100+ pieces: marked for the owner to price, with the bulk supplier hint; owner price is used', () => {
+test('100+ pieces: suggested from the bulk supplier, owner can change it; no supplier cost = owner types it', () => {
   const q = P.quote({}, 'hoodie', 120, ['front-full']);
-  assert.equal(q.ownerPrice, true); assert.equal(q.bulkHint, 15);
+  assert.equal(q.ownerPrice, true); assert.equal(q.suggested, true); assert.equal(q.needsPrice, false); assert.equal(q.bulkHint, 12);
+  const crew = P.quote({}, 'crew', 120, ['front-full']);
+  assert.equal(crew.needsPrice, true, 'no bulk supplier price for crewnecks yet');
   assert.equal(P.quote({}, 'tee', 99, ['front-full']).ownerPrice, false);
   const li = P.lineItems({}, 'tee', { M: 100, XXL: 20 }, ['front-full'], { price: 10 });
   assert.equal(li.ownerSet, true);
@@ -177,4 +182,45 @@ test('discounts: in-person shows +pct then takes it off (pays the normal price);
   const c = P.discountQuote(L, { inPerson: true, type: 'Fixed', value: 1000 });
   assert.equal(c.total, 0, 'a $ discount never goes below zero');
   assert.equal(P.discountQuote(L, {}).discountAmount, 0);
+});
+
+test('100+ bulk price: supplier cost + shipping + handling, plus profit by order size, rounded up', () => {
+  const s = P.normalize({});
+  // Owner's numbers: tee $7, long sleeve $10, hoodie $12 DTF / $17 embroidery; $1.50 handling; $1 shipping estimate.
+  const tee = P.quote(s, 'g5000', 100, ['front-full']);
+  assert.deepEqual([tee.bulk.base, tee.bulk.ship, tee.bulk.handling, tee.bulk.markupPct], [7, 1, 1.5, 40]);
+  assert.equal(tee.price, 13.5);           // (7 + 1 + 1.5) × 1.40 = 13.30 → 13.50
+  assert.equal(tee.bulk.youEach, 5.5);     // handling 1.50 + profit 4.00
+  assert.equal(P.quote(s, 'g5400', 100, ['front-full']).price, 17.5);   // (10+1+1.5)×1.4 = 17.50
+  assert.equal(P.quote(s, 'g18500', 100, ['front-full']).price, 20.5);  // (12+1+1.5)×1.4 = 20.30 → 20.50
+  const emb = P.quote(s, 'g18500', 100, ['front'], 'best', undefined, { deco: 'emb' });
+  assert.equal(emb.bulk.deco, 'emb'); assert.equal(emb.price, 27.5);   // (17+1+1.5)×1.4 = 27.30 → 27.50
+  // Profit steps down as orders get bigger.
+  assert.deepEqual([100, 250, 500, 1000].map((q) => P.quote(s, 'g5000', q, ['front-full']).price), [13.5, 13, 12.5, 12]);
+  // Real shipping for the order is split across the pieces.
+  const shipped = P.quote(s, 'g5000', 100, ['front-full'], 'best', undefined, { shipping: 150 });
+  assert.equal(shipped.bulk.ship, 1.5); assert.equal(shipped.bulk.shipEstimated, false); assert.equal(shipped.price, 14);
+  // Picking "make it myself" keeps the in-house price.
+  assert.equal(P.quote(s, 'g5000', 100, ['front-full'], 'inhouse').bulk, null);
+});
+test('100+ invoice lines: same size add-ons as the supplier, embroidery named, owner price wins', () => {
+  const li = P.lineItems({}, 'g18500', { M: 80, L: 18, XXL: 2 }, ['front'], { deco: 'emb', shipping: 100 });
+  assert.equal(li.items[0].description.startsWith('Embroidery'), true);
+  const each = li.quote.price;               // (17 + 1 + 1.5) × 1.4 = 27.30 → 27.50
+  assert.equal(each, 27.5);
+  assert.equal(li.items.find((x) => x.size === 'XXL').unit_price, 30);
+  assert.equal(li.cost, 100 * 18 + 2 * 2.5, 'supplier cost + shipping, plus the 2XL fee he charges');
+  const mine = P.lineItems({}, 'g18500', { M: 100 }, ['front'], { deco: 'emb', price: 30 });
+  assert.equal(mine.ownerSet, true); assert.equal(mine.items[0].unit_price, 30);
+});
+test('Dec 11 upgrade: old starting supplier prices are replaced, numbers you changed are kept', () => {
+  const s = P.normalize({ garments: [{ id: 'g5000', name: 'Gildan 5000', cost: 3.05, india: 8 }, { id: 'g18500', name: 'Hoodie', cost: 12.45, india: 14 }, { id: 'mine', name: 'My own', cost: 2, india: 8 }], india: { minQty: 24, shippingEach: 0 } });
+  const g = (id) => s.garments.find((x) => x.id === id);
+  assert.equal(g('g5000').india, 7);
+  assert.equal(g('g18500').india, 14, 'owner-changed price kept');
+  assert.equal(g('g18500').indiaEmb, 17);
+  assert.equal(g('mine').india, 8, 'garments not in the catalog are left alone');
+  assert.equal(s.india.minQty, 24); assert.equal(s.india.shippingEach, 1); assert.equal(s.bulkVersion, 2);
+  const again = P.normalize({ ...s, garments: s.garments.map((x) => (x.id === 'g5000' ? { ...x, india: 8 } : x)) });
+  assert.equal(again.garments.find((x) => x.id === 'g5000').india, 8, 'after the upgrade, an 8 typed in stays 8');
 });
