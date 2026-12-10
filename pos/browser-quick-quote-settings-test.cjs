@@ -77,21 +77,18 @@ const FAKE_FUNCTIONS=`(function(){const make=window.supabase.createClient;window
    if(shots)await cashier.screenshot({path:shots+'/qq-2-quote.png'});
    console.log('  quote:',each,'each,',await cashier.locator('.qq-dialog [data-qq="total"]').textContent(),'total');
   });
-  await step('100+ pieces: price suggested from Harsh, shipping changes it, owner can type their own',async()=>{
+  await step('100+ pieces: priced from the Ninja cost; owner can type their own price for a Harsh order',async()=>{
    await cashier.locator('.qq-dialog [data-qq="qchips"] button',{hasText:/^100\+?$/}).click();
    await visible(cashier,'.qq-dialog [data-qq="mine"]');
-   // Harsh formula (7 + 1 est. + 1.50) × 1.40 = $13.50, raised by the smooth price scale (front + back costs more to make here).
-   await txt(cashier,'.qq-dialog [data-qq="mine-hint"]','= $13.50, raised to keep your price scale smooth');
+   await txt(cashier,'.qq-dialog [data-qq="mine-hint"]','Ninja cost');
    const hint=await cashier.locator('.qq-dialog [data-qq="mine-hint"]').textContent(),sug=hint.match(/Suggested (\$\d+\.\d\d) each/)[1];
    assert.equal(await cashier.locator('.qq-dialog [data-qq="each"]').textContent(),sug);
-   await cashier.locator('.qq-dialog [data-qq="ship"]').fill('150');                 // Harsh's real shipping: $1.50 a piece
-   await txt(cashier,'.qq-dialog [data-qq="mine-hint"]','shipping $1.50 +');
+   assert.equal(await cashier.locator('.qq-dialog [data-qq="ship"]').isVisible(),false,'no Harsh shipping box when suggestions are off');
    assert.equal(await cashier.locator('.qq-dialog [data-qq="add"]').isDisabled(),false);
    if(shots)await cashier.screenshot({path:shots+'/qq-4-bulk.png'});
    await cashier.locator('.qq-dialog [data-qq="mine-price"]').fill('15');
    await txt(cashier,'.qq-dialog [data-qq="each"]','$15.00');
    await cashier.locator('.qq-dialog [data-qq="mine-price"]').fill('');
-   await cashier.locator('.qq-dialog [data-qq="ship"]').fill('');
   });
   await step('Sizes split into cart lines; Add to sale goes to Sales with custom printing lines',async()=>{
    await cashier.locator('.qq-dialog [data-qq="toggle-sizes"]').click();
