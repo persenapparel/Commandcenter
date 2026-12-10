@@ -2,6 +2,17 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-10: Pricing page built (waiting for the owner's OK to publish)
+- Branch `claude/cc-pricing-20261210` (`cf762c5`, based on live `main` `16c10f3`). A new menu item, Orders & Money → Pricing, with five tabs:
+  - **Quote a job:** garment, print locations and sizes; the cheapest way to make it (Ninja DTF or the supplier in India); price, cost and profit. It creates a draft estimate or invoice. The cost is saved privately and is never on the invoice.
+  - **Price sheet:** price per shirt at 1, 6+, 12+, 24+, 48+, 100+, 250+ and 500+. The price per shirt never rises with quantity. Every price covers cost plus a $5 minimum profit. Shows "your price" next to each, plus print and copy.
+  - **My garments:** blank cost for S–XL, 2XL and 3XL+, the India price, and your current prices.
+  - **Costs & profit:** Ninja gang-sheet rates per sq in (starting numbers from S&S Activewear's Ninja list: 2 ft $0.034 … 20 ft $0.022); shipping; usual sheet; spacing; print sizes (front 4.5×4.5, back 10×10); pressing and supplies. India: minimum quantity, extra location, shipping, duty %, order fee. Profit % by quantity (55% at 1 down to 30% at 500+), minimum profit, rounding, 2XL/3XL extra.
+  - **Profit check:** each sent invoice, charged vs cost, with losses and thin jobs flagged.
+- Small jobs share a gang sheet (they pay for their own area); big jobs get the cheapest mix of sheet lengths.
+- Database: `cc_pricing` (storefront project), owner-only, applied after a local test. If it can't load, the page saves in the browser and says so.
+- Tests: pricing unit 8/8; browser 68/68 (3 new); other units 29/29; routes 7/7. Production publish was refused by the session's permission check until the owner says go.
+
 ## 2026-12-09: Website menu fix live; v6 features live in the Command Center
 - **Website (owner approved):** `persenapparel/website` main fast-forwarded to `e7695c1` (Cloudflare Pages). Live check 48/48 (/, /events/, /#/about at 16 widths). Rollback: redeploy `0335a60`.
 - **Command Center (owner approved, "finish everything"):** merge `16c10f3` on `main` (branch `claude/cc-v6-port-20261209`) brings the features from `claude/command-center-v6-20261209` into the live layout:
