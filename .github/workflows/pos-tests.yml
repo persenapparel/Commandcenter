@@ -79,7 +79,7 @@ jobs:
         run: node --test pos/tests/*.test.cjs
       - name: Run native showroom estimate and recovery tests (mock services only)
         run: |
-          node --experimental-strip-types --test pos/tests/showroom-estimate-*.test.mjs
+          node --experimental-strip-types --test pos/tests/showroom-estimate-*.test.mjs pos/tests/pos-settings-edge.test.mjs
           node pos/preorder-durable-recovery.test.cjs
           node pos/preorder-view-recovery.test.cjs
       - name: Fail if a browser PIN is embedded in the staging home
