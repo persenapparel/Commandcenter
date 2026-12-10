@@ -147,3 +147,22 @@ test('hats and bags are one size: no size add-ons', () => {
   const li = P.lineItems({}, 'r112', { S: 10, XXL: 2 }, ['front']);
   assert.equal(li.items.length, 1); assert.equal(li.items[0].size, 'One size'); assert.equal(li.items[0].quantity, 12);
 });
+
+test('orders under 50 pieces always keep at least 50% profit, even if the tiers are set lower', () => {
+  for (const g of S.garments) for (const r of P.sheet(S, g.id, ['front-full'], [1, 6, 12, 24, 48])) assert.ok(r.price >= 2 * r.costEach - 0.01, `${g.id} q${r.qty}`);
+  const low = P.normalize({ tiers: [{ min: 1, margin: 20 }] });
+  assert.ok(P.quote(low, 'tee', 49, ['front-full']).marginPct >= 50);
+  assert.equal(P.quote(low, 'tee', 50, ['front-full']).tier.margin, 20);
+});
+
+test('every quantity 1-99: never more per piece than a smaller order, and under 50 pieces at least 50% profit', () => {
+  for (const g of S.garments) for (const ids of [['front'], ['front-full'], ['front', 'back']]) {
+    let prev = Infinity;
+    for (let n = 1; n < S.ownerPriceMin; n++) {
+      const r = P.quote(S, g.id, n, ids);
+      assert.ok(r.price <= prev, `${g.id} ${ids} ${n}: ${r.price} > ${prev}`); prev = r.price;
+      assert.ok(r.price - r.costEach >= S.minProfit - 0.01);
+      if (n < 50) assert.ok(r.price >= 2 * r.costEach - 0.01, `${g.id} ${ids} ${n}`);
+    }
+  }
+});

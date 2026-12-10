@@ -7,6 +7,8 @@ Significant changes to the Persen Apparel Command Center and POS. Newest first.
 - **Size add-ons:** 2XL +$2.50, 3XL +$4, 4XL +$5.50, 5XL +$7 (5XL is new). Editable on Costs & profit and in POS Settings. Hats and bags are one size.
 - **100+ pieces:** no automatic price. Quick Quote and Quote a job ask for your price per piece; the owner sees the bulk supplier's usual cost (tee about $8, hoodie about $15). The price sheet shows "You set" / "Call".
 - **Bug fix:** the price ladder could drop below the $6 minimum profit at 48 pieces for cheap blanks; smaller quantities are now raised instead.
+- **Owner rule: under 50 pieces, at least 50% profit** (price at least double the cost), even if the tiers are set lower. Editable: "Orders under (pieces)" and "…keep at least this profit (%)". Default tiers 12/24/48 are now 50%; a new 50+ tier is 40%.
+- **Smoother prices:** a job just past a full gang sheet no longer pays for the whole extra sheet (the leftover goes to other orders), and a bigger order never costs more per piece than a smaller one. Checked for every garment and every quantity from 1 to 99.
 - **POS:** Custom Estimates and Invoice Management buttons and Quick Quote's "Make an estimate" are removed; their switches are gone from POS Settings. Christmas pre-orders stay (they still use the invoice service behind the scenes).
 - Saved price lists keep working: garments you saved stay as they are, new catalog items are added, removed ones stay removed. No database changes.
 

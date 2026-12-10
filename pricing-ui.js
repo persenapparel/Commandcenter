@@ -154,7 +154,7 @@ window.PersenPricingUI=(()=>{
    <div class="pr-grid"><label><span>Only for orders of at least</span>${n('minQty',s.india.minQty,'1')}</label><label><span>Extra print location ($ each)</span>${n('extra',s.india.extraPlacement)}</label><label><span>Shipping to you per piece ($)</span>${n('shipEach',s.india.shippingEach)}</label><label><span>Import duty / tariff (%)</span>${n('duty',s.india.dutyPct,'0.1')}</label><label><span>Fixed cost per order ($)</span>${n('fee',s.india.orderFee)}</label><label><span>Days to arrive</span>${n('lead',s.india.leadDays,'1')}</label></div></section>
   <section class="owner-section"><span class="eyebrow">PROFIT</span><h2>How much you keep</h2><p>Profit target as a share of the price, by order size. Bigger orders take a smaller share so they stay competitive. Every shirt still makes at least the minimum.</p>
    <div class="pr-grid">${s.tiers.map((t,i)=>`<label><span>${t.min===1?'1':t.min+'+'} pieces · profit %</span>${n('m_'+i,t.margin,'1','max="85"')}<input type="hidden" name="min_${i}" value="${t.min}"></label>`).join('')}</div>
-   <div class="pr-grid"><label><span>Minimum profit per shirt ($)</span>${n('minProfit',s.minProfit)}</label><label><span>Round prices up to ($)</span>${n('roundTo',s.roundTo)}</label>${['XXL','XXXL','XXXXL','XXXXXL'].map(z=>`<label><span>${SIZE_LABEL[z]} extra ($)</span>${n('up_'+z,s.ups[z])}</label>`).join('')}<label><span>You set the price from (pieces)</span>${n('ownerMin',s.ownerPriceMin,'1')}</label></div></section>
+   <div class="pr-grid"><label><span>Minimum profit per shirt ($)</span>${n('minProfit',s.minProfit)}</label><label><span>Round prices up to ($)</span>${n('roundTo',s.roundTo)}</label>${['XXL','XXXL','XXXXL','XXXXXL'].map(z=>`<label><span>${SIZE_LABEL[z]} extra ($)</span>${n('up_'+z,s.ups[z])}</label>`).join('')}<label><span>You set the price from (pieces)</span>${n('ownerMin',s.ownerPriceMin,'1')}</label><label><span>Orders under (pieces)</span>${n('smallQty',s.smallOrderQty,'1')}</label><label><span>…keep at least this profit (%)</span>${n('smallMargin',s.smallOrderMargin,'1','max="85"')}</label></div></section>
   <div class="pr-actions"><button type="button" class="btn ghost" data-pr="reset">Reset to starting numbers</button><button type="button" class="btn primary" data-pr="save-costs">Save costs & profit</button></div></form>`;
  }
  function readCosts(s){
@@ -169,6 +169,7 @@ window.PersenPricingUI=(()=>{
   for(const k of ['minProfit','roundTo'])next[k]=v(k,s[k]);
   next.ups={};for(const z of ['XXL','XXXL','XXXXL','XXXXXL'])next.ups[z]=v('up_'+z,s.ups[z]);delete next.up2x;delete next.up3x;
   next.ownerPriceMin=Math.max(2,v('ownerMin',s.ownerPriceMin)|0);
+  next.smallOrderQty=Math.max(1,v('smallQty',s.smallOrderQty)|0);next.smallOrderMargin=Math.min(85,v('smallMargin',s.smallOrderMargin));
   if(!(next.roundTo>0))next.roundTo=0.5;
   return next;
  }
