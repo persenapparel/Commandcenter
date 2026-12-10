@@ -166,3 +166,15 @@ test('every quantity 1-99: never more per piece than a smaller order, and under 
     }
   }
 });
+
+test('discounts: in-person shows +pct then takes it off (pays the normal price); extra % or $ comes off after', () => {
+  const L = [{ qty: 12, unit: 20 }, { qty: 2, unit: 22.5 }];
+  const a = P.discountQuote(L, { inPerson: true });
+  assert.equal(a.total, 285); assert.equal(a.lines[0].unit, 22.22); assert.ok(a.listSubtotal > 285);
+  assert.equal(a.invoice.discount_type, 'Fixed'); assert.equal(Math.round((a.listSubtotal - a.invoice.discount_amount) * 100), 28500);
+  const b = P.discountQuote(L, { type: 'Percent', value: 10 });
+  assert.equal(b.total, 256.5); assert.deepEqual(b.invoice, { discount_type: 'Percent', discount_value: 10, discount_amount: 28.5 });
+  const c = P.discountQuote(L, { inPerson: true, type: 'Fixed', value: 1000 });
+  assert.equal(c.total, 0, 'a $ discount never goes below zero');
+  assert.equal(P.discountQuote(L, {}).discountAmount, 0);
+});

@@ -1346,6 +1346,28 @@ test('Pricing: quote a job shows price, cost and profit, and makes a draft invoi
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+test('Pricing: in-person discount shows the standard price, takes it off, and the invoice total equals the normal price', async () => {
+  const t = await harness.open();
+  try {
+    await openPricing(t);
+    await t.page.selectOption('#pr-quote [name=garment]', 'tee');
+    await t.page.fill('#pr-quote [name=size_M]', '12');
+    await t.page.waitForSelector('#pr-quote-out .pr-sum');
+    const normal = await t.page.evaluate(() => { const S = window.PersenPricingUI._state().settings; return window.PersenPricing.lineItems(S, 'tee', { M: 12 }, ['front', 'back']).subtotal; });
+    await t.page.check('#pr-quote [name=in_person]');
+    await t.page.waitForSelector('#pr-quote-out .pr-disc');
+    assert.match(await t.page.textContent('#pr-quote-out'), /in-person discount \(10%\)/);
+    await t.page.fill('#pr-make [name=name]', 'Walk-in');
+    await t.page.click('[data-pr="make"][data-doc="Estimate"]');
+    await waitForToast(t, /created as a draft/);
+    const ins = (await t.writes('insert', 'business_invoices'))[0]?.payload;
+    assert.equal(ins.total, normal, 'customer pays the normal price');
+    assert.ok(ins.subtotal > normal, 'standard price shown higher');
+    assert.equal(ins.discount_type, 'Fixed'); assert.equal(Math.round((ins.subtotal - ins.discount_amount) * 100), Math.round(ins.total * 100));
+    assert.match(ins.public_notes, /In-person discount 10%/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
 test('Pricing: price sheet, garments and costs save to the account; every tab renders', async () => {
   const t = await harness.open();
   try {

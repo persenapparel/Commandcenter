@@ -6,6 +6,7 @@ window.PersenPricingUI=(()=>{
  const LKEY='persen_pricing_v1';
  const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
  const usd=n=>n==null||!Number.isFinite(Number(n))?'—':'$'+Number(n).toFixed(2);
+ const r2=n=>Math.round(n*100)/100;
  const SIZE_LABEL={S:'S',M:'M',L:'L',XL:'XL',XXL:'2XL',XXXL:'3XL',XXXXL:'4XL',XXXXXL:'5XL','One size':'One size'};
  const upsText=s=>['XXL','XXXL','XXXXL','XXXXXL'].filter(z=>s.ups?.[z]>0).map(z=>SIZE_LABEL[z]+' +'+usd(s.ups[z])).join(' · ');
  // Garment <option>s grouped by category.
@@ -15,7 +16,7 @@ window.PersenPricingUI=(()=>{
  // Where prints can go. A spot holds a saved size id, 'custom' (typed-in size) or '' (no print).
  const SPOTS=[['front','Front','front'],['back','Back','back'],['sleeveL','Left sleeve','sleeve'],['sleeveR','Right sleeve','sleeve']];
  let sheetSpots={front:'front',back:'back'};
- let form={garment:'tee',spots:{front:'front',back:'back',sleeveL:'',sleeveR:''},custom:{front:{w:10,h:10},back:{w:10,h:10},sleeveL:{w:3,h:3},sleeveR:{w:3,h:3}},sizes:{S:0,M:0,L:0,XL:0,XXL:0,XXXL:0,XXXXL:0,XXXXXL:0},ownerPrice:0,source:'best',blank:null,design:'',contact:'',name:'',email:''};
+ let form={garment:'tee',spots:{front:'front',back:'back',sleeveL:'',sleeveR:''},custom:{front:{w:10,h:10},back:{w:10,h:10},sleeveL:{w:3,h:3},sleeveR:{w:3,h:3}},sizes:{S:0,M:0,L:0,XL:0,XXL:0,XXXL:0,XXXXL:0,XXXXXL:0},ownerPrice:0,inPerson:false,discType:'None',discValue:0,source:'best',blank:null,design:'',contact:'',name:'',email:''};
  const S=()=>P().normalize(state.settings);
  // Blanks on hand come from Inventory (stock_items). A blank is a product name, plus a color when it has one.
  const blankId=r=>String(r.product_name||r.sku||'').trim()+(r.color?' | '+String(r.color).trim():'');
@@ -76,6 +77,11 @@ window.PersenPricingUI=(()=>{
    <fieldset class="pr-fs"><legend>Prints and design size</legend>${spotRows(s)}<small class="owner-mini">Pick a size, or "Custom size…" to type the design's width × height in inches. The cost uses the real size on the gang sheet.</small></fieldset>
    <fieldset class="pr-fs"><legend>How many of each size</legend><div class="pr-sizes">${P().SIZES.map(z=>`<label><span>${SIZE_LABEL[z]}</span><input type="number" inputmode="numeric" min="0" max="100000" step="1" name="size_${z}" value="${form.sizes[z]||''}" placeholder="0"></label>`).join('')}</div></fieldset>
    <label><span>Your price per piece for ${esc(s.ownerPriceMin)}+ pieces ($)</span><input name="owner_price" type="number" inputmode="decimal" min="0" max="1000" step="0.25" value="${form.ownerPrice||''}" placeholder="You set the price on big orders"><small class="owner-mini">Orders of ${esc(s.ownerPriceMin)} or more have no automatic price. Size add-ons are still added.</small></label>
+   <fieldset class="pr-fs"><legend>Discounts</legend><div class="pr-grid">
+    <label class="pr-check"><input type="checkbox" name="in_person"${form.inPerson?' checked':''}> In-person discount: show the standard price (${esc(s.inPersonPct)}% higher), then take ${esc(s.inPersonPct)}% off. They pay your normal price.</label>
+    <label><span>Extra discount</span><select name="disc_type">${[['None','None'],['Percent','% off'],['Fixed','$ off']].map(([v,t])=>`<option value="${v}"${form.discType===v?' selected':''}>${t}</option>`).join('')}</select></label>
+    <label><span>Amount (% or $)</span><input name="disc_value" type="number" inputmode="decimal" min="0" max="100000" step="0.01" value="${form.discValue||''}" placeholder="0"></label></div>
+    <small class="owner-mini">Only show the higher standard price if you really charge it to customers who don't order in person (online or phone orders).</small></fieldset>
    <label><span>Design / notes for the invoice (optional)</span><input name="design" maxlength="250" value="${esc(form.design)}" placeholder="e.g. Team logo, white ink"></label>
   </form><div id="pr-quote-out">${quoteOut(s)}</div></section>
   <section class="owner-section"><span class="eyebrow">TURN IT INTO AN ESTIMATE OR INVOICE</span><h2>Send it to the customer</h2><p>Creates a <strong>draft</strong> in Estimates or Invoices with every size and price filled in. Nothing reaches the customer until you check the draft and send it yourself; a pay link won't open for a draft. From there you send it, collect signatures, or make a pay link like any other invoice. Your cost is saved privately for the profit check; customers never see it.</p>
@@ -89,22 +95,26 @@ window.PersenPricingUI=(()=>{
   if(f.elements.garment.value!==form.garment)form.blank=null;else{const v=f.elements.blank.value,d=S().garments.find(g=>g.id===form.garment)?.blank||'';form.blank=v===d?null:v}
   form.garment=f.elements.garment.value;form.source=f.elements.source.value;form.design=f.elements.design.value;
   for(const [k] of SPOTS){form.spots[k]=f.elements['spot_'+k]?.value||'';const w=Number(f.elements['w_'+k]?.value),h=Number(f.elements['h_'+k]?.value);if(f.elements['w_'+k])form.custom[k]={w:w>0?Math.min(22,w):'',h:h>0?Math.min(30,h):''}}
+  form.inPerson=!!f.elements.in_person?.checked;form.discType=['Percent','Fixed'].includes(f.elements.disc_type?.value)?f.elements.disc_type.value:'None';
+  {const x=Number(f.elements.disc_value?.value);form.discValue=Number.isFinite(x)&&x>0?Math.min(form.discType==='Percent'?100:100000,Math.round(x*100)/100):0}
   {const x=Number(f.elements.owner_price?.value);form.ownerPrice=Number.isFinite(x)&&x>0&&x<=1000?Math.round(x*100)/100:0}
   for(const z of P().SIZES){const n=Number(f.elements['size_'+z].value);form.sizes[z]=Number.isSafeInteger(n)&&n>0&&n<=100000?n:0}
   const m=document.getElementById('pr-make');if(m){form.contact=m.elements.contact.value;form.name=m.elements.name.value;form.email=m.elements.email.value}
  }
+ function discountsFor(s,li){return P().discountQuote(li.items.map(x=>({...x,qty:x.quantity,unit:x.unit_price})),{inPerson:form.inPerson,inPersonPct:s.inPersonPct,type:form.discType,value:form.discValue})}
  function quoteOut(s){
   const li=P().lineItems(s,form.garment,form.sizes,placesFor(s,form.spots,form.custom),{design:form.design,source:form.source,price:form.ownerPrice});
   if(!li){const q=P().SIZES.reduce((n,z)=>n+(form.sizes[z]||0),0);return `<div class="owner-empty">${q?(form.source==='india'?'Your bulk supplier needs a price for this garment (My garments) and at least '+esc(S().india.minQty)+' pieces.':'Pick a garment.'):'Enter how many of each size to see the price.'}</div>`}
   const r=li.quote,c=r.cost,other=c.source==='inhouse'?r.india:r.inhouse;
   if(r.ownerPrice&&!li.ownerSet)return `<div class="owner-empty pr-mine"><strong>${li.qty} pieces: you set the price.</strong> Type your price per piece above.${r.bulkHint?` Your bulk supplier (Harsh) usually charges about ${usd(r.bulkHint)} each for this kind of garment.`:' Ask your bulk supplier (Harsh) for the cost.'}</div>`;
-  const each=li.ownerSet?form.ownerPrice:r.price;
+  const each=li.ownerSet?form.ownerPrice:r.price,dq=discountsFor(s,li),pay=dq.total,profit=r2(pay-li.cost);
   const how=c.source==='inhouse'?(c.sheets.shared?`Shares a ${c.sheets.usualFt} ft gang sheet with other orders (about ${c.sheets.feet} ft of it).`:`Order ${c.sheets.sheets.map(f=>f+' ft').join(' + ')} of gang sheet (${c.inches}" of transfers).`):`Made by your bulk supplier${c.leadDays?`: about ${esc(c.leadDays)} days`:''}. Your cost includes the shipping, duty and order fee you entered.`;
-  return `<div class="tl-sum pr-sum"><div><span>Charge each${li.ownerSet?' (your price)':''}</span><strong>${usd(each)}</strong><small>${r.garment.oneSize?'One size':esc(upsText(s))}</small></div><div><span>Order total</span><strong>${usd(li.subtotal)}</strong><small>${li.qty} pieces</small></div><div><span>Your cost</span><strong>${usd(li.cost)}</strong><small>${usd(r.costEach)} each</small></div><div class="${r.marginPct<20?'pr-warn':''}"><span>Your profit</span><strong>${usd(li.subtotal-li.cost)}</strong><small>${Math.round(100*(li.subtotal-li.cost)/li.subtotal)}% of the price</small></div></div>
+  return `<div class="tl-sum pr-sum"><div><span>Charge each${li.ownerSet?' (your price)':''}</span><strong>${usd(each)}</strong><small>${r.garment.oneSize?'One size':esc(upsText(s))}</small></div><div><span>${dq.discountAmount?'Customer pays':'Order total'}</span><strong>${usd(pay)}</strong><small>${li.qty} pieces${dq.discountAmount?' · '+esc(dq.note):''}</small></div><div><span>Your cost</span><strong>${usd(li.cost)}</strong><small>${usd(r.costEach)} each</small></div><div class="${pay>0&&100*profit/pay<20?'pr-warn':''}"><span>Your profit</span><strong>${usd(profit)}</strong><small>${pay>0?Math.round(100*profit/pay):0}% of what they pay</small></div></div>
+  ${dq.discountAmount?`<p class="owner-mini pr-disc">Quote shows: standard price ${usd(dq.listSubtotal)}${dq.inPersonAmount?` · in-person discount (${esc(dq.inPersonPct)}%) −${usd(dq.inPersonAmount)}`:''}${dq.extraAmount?` · discount −${usd(dq.extraAmount)}`:''} · <strong>they pay ${usd(pay)}</strong>${profit<0?' · ⚠ this loses money':''}</p>`:''}
   <p class="owner-mini">${how} ${c.source==='inhouse'?`Cost each: blank ${usd(c.blank)} + transfers ${usd(c.transfers)} + pressing and supplies.`:''} Profit target at ${li.qty} pieces: ${r.tier.margin}% (minimum ${usd(S().minProfit)} a shirt).</p>
   ${other?`<p class="owner-mini">${other.source==='india'?'Your bulk supplier':'Making it yourself'} would cost ${usd(other.each)} each (${other.each<r.costEach?'cheaper':'more'}).</p>`:''}
   ${blankOut(s,r.garment,c.source)}
-  <table class="pr-table"><thead><tr><th>Size</th><th>Qty</th><th>Each</th><th>Line</th></tr></thead><tbody>${li.items.map(x=>`<tr><td>${SIZE_LABEL[x.size]}</td><td>${x.quantity}</td><td>${usd(x.unit_price)}</td><td>${usd(x.quantity*x.unit_price)}</td></tr>`).join('')}</tbody></table>`;
+  <table class="pr-table"><thead><tr><th>Size</th><th>Qty</th><th>Each</th><th>Line</th></tr></thead><tbody>${dq.lines.map(x=>`<tr><td>${SIZE_LABEL[x.size]}</td><td>${x.quantity}</td><td>${usd(x.unit)}</td><td>${usd(x.quantity*x.unit)}</td></tr>`).join('')}</tbody></table>`;
  }
  // What blanks to buy for this job, after what is already in inventory.
  function blankOut(s,g,source){
@@ -154,7 +164,7 @@ window.PersenPricingUI=(()=>{
    <div class="pr-grid"><label><span>Only for orders of at least</span>${n('minQty',s.india.minQty,'1')}</label><label><span>Extra print location ($ each)</span>${n('extra',s.india.extraPlacement)}</label><label><span>Shipping to you per piece ($)</span>${n('shipEach',s.india.shippingEach)}</label><label><span>Import duty / tariff (%)</span>${n('duty',s.india.dutyPct,'0.1')}</label><label><span>Fixed cost per order ($)</span>${n('fee',s.india.orderFee)}</label><label><span>Days to arrive</span>${n('lead',s.india.leadDays,'1')}</label></div></section>
   <section class="owner-section"><span class="eyebrow">PROFIT</span><h2>How much you keep</h2><p>Profit target as a share of the price, by order size. Bigger orders take a smaller share so they stay competitive. Every shirt still makes at least the minimum.</p>
    <div class="pr-grid">${s.tiers.map((t,i)=>`<label><span>${t.min===1?'1':t.min+'+'} pieces · profit %</span>${n('m_'+i,t.margin,'1','max="85"')}<input type="hidden" name="min_${i}" value="${t.min}"></label>`).join('')}</div>
-   <div class="pr-grid"><label><span>Minimum profit per shirt ($)</span>${n('minProfit',s.minProfit)}</label><label><span>Round prices up to ($)</span>${n('roundTo',s.roundTo)}</label>${['XXL','XXXL','XXXXL','XXXXXL'].map(z=>`<label><span>${SIZE_LABEL[z]} extra ($)</span>${n('up_'+z,s.ups[z])}</label>`).join('')}<label><span>You set the price from (pieces)</span>${n('ownerMin',s.ownerPriceMin,'1')}</label><label><span>Orders under (pieces)</span>${n('smallQty',s.smallOrderQty,'1')}</label><label><span>…keep at least this profit (%)</span>${n('smallMargin',s.smallOrderMargin,'1','max="85"')}</label></div></section>
+   <div class="pr-grid"><label><span>Minimum profit per shirt ($)</span>${n('minProfit',s.minProfit)}</label><label><span>Round prices up to ($)</span>${n('roundTo',s.roundTo)}</label>${['XXL','XXXL','XXXXL','XXXXXL'].map(z=>`<label><span>${SIZE_LABEL[z]} extra ($)</span>${n('up_'+z,s.ups[z])}</label>`).join('')}<label><span>You set the price from (pieces)</span>${n('ownerMin',s.ownerPriceMin,'1')}</label><label><span>Orders under (pieces)</span>${n('smallQty',s.smallOrderQty,'1')}</label><label><span>…keep at least this profit (%)</span>${n('smallMargin',s.smallOrderMargin,'1','max="85"')}</label><label><span>In-person discount (%)</span>${n('inPersonPct',s.inPersonPct,'1','max="50"')}</label></div></section>
   <div class="pr-actions"><button type="button" class="btn ghost" data-pr="reset">Reset to starting numbers</button><button type="button" class="btn primary" data-pr="save-costs">Save costs & profit</button></div></form>`;
  }
  function readCosts(s){
@@ -169,7 +179,7 @@ window.PersenPricingUI=(()=>{
   for(const k of ['minProfit','roundTo'])next[k]=v(k,s[k]);
   next.ups={};for(const z of ['XXL','XXXL','XXXXL','XXXXXL'])next.ups[z]=v('up_'+z,s.ups[z]);delete next.up2x;delete next.up3x;
   next.ownerPriceMin=Math.max(2,v('ownerMin',s.ownerPriceMin)|0);
-  next.smallOrderQty=Math.max(1,v('smallQty',s.smallOrderQty)|0);next.smallOrderMargin=Math.min(85,v('smallMargin',s.smallOrderMargin));
+  next.smallOrderQty=Math.max(1,v('smallQty',s.smallOrderQty)|0);next.smallOrderMargin=Math.min(85,v('smallMargin',s.smallOrderMargin));next.inPersonPct=Math.min(50,v('inPersonPct',s.inPersonPct));
   if(!(next.roundTo>0))next.roundTo=0.5;
   return next;
  }
@@ -189,7 +199,8 @@ window.PersenPricingUI=(()=>{
   const name=String(c?.full_name||form.name||'').trim().slice(0,150),email=String(c?.email||form.email||'').trim().slice(0,250);
   if(!name)return CC().toast('Pick a customer or type their name.');
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return CC().toast('Check the email address.');
-  const inv={document_type:kind,contact_id:c?.id||null,invoice_number:await CC().nextInvoiceNumber(),customer_name:name,customer_email:email,customer_organization:String(c?.organization||'').slice(0,160),line_items:li.items,subtotal:li.subtotal,shipping:0,tax_amount:0,discount_type:'None',discount_value:0,discount_amount:0,total:li.subtotal,due_date:null,public_notes:'',status:'Draft'};
+  const dq=discountsFor(s,li),items=li.items.map((x,i)=>({...x,unit_price:dq.lines[i].unit}));
+  const inv={document_type:kind,contact_id:c?.id||null,invoice_number:await CC().nextInvoiceNumber(),customer_name:name,customer_email:email,customer_organization:String(c?.organization||'').slice(0,160),line_items:items,subtotal:dq.listSubtotal,shipping:0,tax_amount:0,...dq.invoice,total:dq.total,due_date:null,public_notes:dq.note,status:'Draft'};
   const {data:row,error}=await PA.db.from('business_invoices').insert(inv).select('id').single();
   if(error)throw error;
   if(row?.id){state.jobCosts={...state.jobCosts,[row.id]:li.cost};try{await save('job_costs',state.jobCosts)}catch(_){CC().toast('Created, but the job cost could not be saved.')}}
