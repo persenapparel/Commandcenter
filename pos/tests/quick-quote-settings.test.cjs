@@ -43,11 +43,12 @@ test('settings and price-list checks refuse bad input',()=>{
 test('Quick Quote: tee, full front + full back, 12 shirts',()=>{
  const r=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full',back:'back'},qty:12});
  assert.equal(r.error,undefined);
- assert.equal(r.each,29);assert.equal(r.total,348);
- assert.equal(r.costEach,15.63);assert.equal(r.marginPct,46);
- assert.deepEqual(r.ladder.map(x=>[x.qty,x.price]),[[1,36.5],[6,36.5],[12,29],[24,24],[48,21.5],[100,20.5]]);
+ // Under 50 pieces the price keeps at least 50% profit (owner rule, Dec 10).
+ assert.equal(r.each,27);assert.equal(r.total,324);
+ assert.equal(r.costEach,13.49);assert.equal(r.marginPct,50);
+ assert.deepEqual(r.ladder.map(x=>[x.qty,x.price]),[[1,36.5],[6,31],[12,27],[24,26],[48,26],[100,20]]);
  const lines=Q.cartLines(r);
- assert.equal(lines.length,1);assert.equal(lines[0].qty,12);assert.equal(lines[0].unit_cents,2900);
+ assert.equal(lines.length,1);assert.equal(lines[0].qty,12);assert.equal(lines[0].unit_cents,2700);
 });
 
 test('Quick Quote: price per shirt never goes up with more shirts',()=>{

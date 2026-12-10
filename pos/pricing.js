@@ -83,7 +83,10 @@
   ninja:{width:22,gap:0.5,shipping:8,usualFt:5,sheets:[{ft:2,rate:0.034},{ft:5,rate:0.033},{ft:7,rate:0.029},{ft:10,rate:0.026},{ft:15,rate:0.023},{ft:20,rate:0.022}]},
   inhouse:{labor:1.5,supplies:0.25},
   india:{minQty:100,extraPlacement:0,shippingEach:0,dutyPct:0,orderFee:0,leadDays:0},
-  tiers:[{min:1,margin:55},{min:6,margin:50},{min:12,margin:46},{min:24,margin:42},{min:48,margin:38},{min:100,margin:35},{min:250,margin:32},{min:500,margin:30}],
+  tiers:[{min:1,margin:55},{min:6,margin:50},{min:12,margin:50},{min:24,margin:50},{min:48,margin:50},{min:50,margin:40},{min:100,margin:35},{min:250,margin:32},{min:500,margin:30}],
+  // Owner rule (Dec 10): every order under 50 pieces keeps at least 50% of the price as profit,
+  // whatever the tiers say.
+  smallOrderQty:50,smallOrderMargin:50,
   minProfit:6,roundTo:0.5,up2x:2.5,up3x:4,
   // Added to the customer's price per piece for bigger sizes.
   ups:{XXL:2.5,XXXL:4,XXXXL:5.5,XXXXXL:7},
@@ -116,6 +119,7 @@
   out.ups={};for(const z of ['XXL','XXXL','XXXXL','XXXXXL'])out.ups[z]=Math.max(0,num(oldUps[z],d.ups[z]));
   out.up2x=out.ups.XXL;out.up3x=out.ups.XXXL;
   out.ownerPriceMin=Math.max(2,num(o.ownerPriceMin,d.ownerPriceMin)|0);
+  out.smallOrderQty=Math.max(1,num(o.smallOrderQty,d.smallOrderQty)|0);out.smallOrderMargin=Math.min(85,Math.max(0,num(o.smallOrderMargin,d.smallOrderMargin)));
   return out;
  }
  // How many inches of a 22" gang sheet the transfers need.
@@ -153,7 +157,12 @@
   const usual=s.ninja.sheets.find(x=>x.ft>=num(s.ninja.usualFt,5))||s.ninja.sheets[s.ninja.sheets.length-1],usualIn=usual.ft*12;
   let sheets;
   if(len.inches<usualIn){const gap=num(s.ninja.gap,0.5),area=places.reduce((n,p)=>n+q*(p.w+gap)*(p.h+gap),0),share=area/(usualIn*s.ninja.width);sheets={shared:true,cost:r2(area*usual.rate),sheets:[],feet:r2(area/s.ninja.width/12),usualFt:usual.ft,shipping:r2(num(s.ninja.shipping)*share)}}
-  else{sheets=cheapestSheets(len.inches,s.ninja);if(!sheets)return null;sheets.shipping=num(s.ninja.shipping)}
+  else{sheets=cheapestSheets(len.inches,s.ninja);if(!sheets)return null;sheets.shipping=num(s.ninja.shipping);
+   // Space left on the last sheet goes to other orders, so charge this job only for the area it uses
+   // at the rate of the sheet length it needs. This stops a price jump just past a full sheet.
+   const gap=num(s.ninja.gap,0.5),area=places.reduce((n,p)=>n+q*(p.w+gap)*(p.h+gap),0),needFt=Math.ceil(len.inches/12);
+   const fit=s.ninja.sheets.find(x=>x.ft>=needFt)||s.ninja.sheets[s.ninja.sheets.length-1],byArea=r2(area*fit.rate);
+   if(byArea<sheets.cost){sheets.cost=byArea;sheets.leftoverShared=true}}
   const transfers=places.length?r2((sheets.cost+sheets.shipping)/q):0;
   const each=r2(num(g.cost)+transfers+num(s.inhouse.labor)*Math.max(1,places.length)+num(s.inhouse.supplies));
   return {source:'inhouse',each,blank:num(g.cost),transfers,sheets,inches:len.inches,fits:len.fits};
@@ -169,23 +178,36 @@
  function tierFor(s,qty){return s.tiers.filter(t=>qty>=t.min).pop()||s.tiers[0]}
  function roundUp(n,step){const st=num(step,0.5)>0?num(step,0.5):0.5;return r2(Math.ceil(n/st-1e-9)*st)}
  // Fair price for one quantity. source: 'best' | 'inhouse' | 'india'.
- function quote(settings,garmentId,qty,ids,source='best'){
-  const s=normalize(settings),g=s.garments.find(x=>x.id===garmentId);if(!g)return null;
+ // Profit target for a quantity: the tier, but at least smallOrderMargin under smallOrderQty pieces.
+ function marginTier(s,q){const t0=tierFor(s,q);return q<s.smallOrderQty&&t0.margin<s.smallOrderMargin?{...t0,margin:s.smallOrderMargin}:t0}
+ function rawPrice(s,costEach,q){const t=marginTier(s,q);return roundUp(Math.max(costEach/(1-t.margin/100),costEach+num(s.minProfit)),s.roundTo)}
+ // lift (internal): a precomputed "bigger orders" floor, so the price sheet doesn't redo the work per row.
+ function quote(settings,garmentId,qty,ids,source='best',lift){
+  const s=settings&&settings.__normalized?settings:normalize(settings),g=s.garments.find(x=>x.id===garmentId);if(!g)return null;
   const q=Math.max(1,qty|0),here=inhouseCost(s,g,q,ids),away=indiaCost(s,g,q,ids);
   const pick=source==='inhouse'?here:source==='india'?away:[here,away].filter(Boolean).sort((a,b)=>a.each-b.each)[0];
   if(!pick)return null;
   // The customer's price is the same whoever makes it: it comes from the cost of making it here.
   // Who makes it only changes your cost and profit.
   const base=here||pick;
-  const t=tierFor(s,q),byMargin=base.each/(1-t.margin/100),floor=base.each+num(s.minProfit);
-  const price=roundUp(Math.max(byMargin,floor),s.roundTo);
+  const t=marginTier(s,q);
+  // A bigger order never pays more per piece than a smaller one: when making more costs more
+  // (for example a whole gang sheet instead of a shared one), the smaller order is raised to match.
+  let price=rawPrice(s,base.each,q);
+  if(lift!==undefined)price=Math.max(price,lift);
+  else if(q<s.ownerPriceMin)for(let m=q+1;m<s.ownerPriceMin;m++){const h=inhouseCost(s,g,m,ids)||(away&&indiaCost(s,g,m,ids));if(h)price=Math.max(price,rawPrice(s,h.each,m))}
   return {ownerPrice:q>=s.ownerPriceMin,bulkHint:num(g.india)>0?num(g.india):null,ups:s.ups,garment:g,qty:q,tier:t,cost:pick,costEach:pick.each,price,profitEach:r2(price-pick.each),marginPct:Math.round(100*(price-pick.each)/price),total:r2(price*q),profit:r2((price-pick.each)*q),inhouse:here,india:away,up2x:num(s.up2x),up3x:num(s.up3x)};
  }
  // Price sheet row for one garment: never more per shirt as the quantity goes up.
  function sheet(settings,garmentId,ids,qtys=QTYS){
   // Never lower a price below cost + minimum profit to keep the ladder going down:
   // instead a smaller quantity is raised to match the next bigger one.
-  const rows=qtys.map(q=>quote(settings,garmentId,q,ids)||{qty:q,missing:true});
+  const s=normalize(settings),g=s.garments.find(x=>x.id===garmentId);
+  // best[m] = highest raw price for any quantity from m up to ownerPriceMin-1 (computed once).
+  const top=s.ownerPriceMin-1,best=new Array(top+2).fill(0);
+  if(g)for(let m=top;m>=1;m--){const h=inhouseCost(s,g,m,ids)||indiaCost(s,g,m,ids);best[m]=Math.max(best[m+1],h?rawPrice(s,h.each,m):0)}
+  Object.defineProperty(s,'__normalized',{value:true});
+  const rows=qtys.map(q=>quote(s,garmentId,q,ids,'best',q<=top?best[Math.min(q+1,top+1)]:undefined)||{qty:q,missing:true});
   let next=0;
   for(let i=rows.length-1;i>=0;i--){const r=rows[i];if(r.missing)continue;
    if(r.price<next){const price=next;r.price=price;r.profitEach=r2(price-r.costEach);r.marginPct=Math.round(100*r.profitEach/price);r.total=r2(price*r.qty);r.profit=r2(r.profitEach*r.qty)}
