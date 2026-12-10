@@ -82,8 +82,9 @@
    {key:'cost',label:'Blank cost (S–XL)',type:'number',min:0,max:1000},
    {key:'cost2x',label:'2XL cost',type:'number',min:0,max:1000},
    {key:'cost3x',label:'3XL+ cost',type:'number',min:0,max:1000},
-   {key:'india',label:'Bulk supplier price (0 = none)',type:'number',min:0,max:1000}
-  ],{minRows:1,addLabel:'+ Add garment',add:()=>({id:newId('g'),name:'New garment',type:'other',cost:0,cost2x:0,cost3x:0,india:0})});
+   {key:'india',label:'Harsh DTF price (0 = none)',type:'number',min:0,max:1000},
+   {key:'indiaEmb',label:'Harsh embroidery price (0 = none)',type:'number',min:0,max:1000}
+  ],{minRows:1,addLabel:'+ Add garment',add:()=>({id:newId('g'),name:'New garment',type:'other',cost:0,cost2x:0,cost3x:0,india:0,indiaEmb:0})});
   table($('ed-places'),pricing.placements,[
    {key:'name',label:'Name',type:'text',max:60},
    {key:'spot',label:'Where',type:'select',options:[['front','Front'],['back','Back'],['sleeve','Sleeve']]},
@@ -128,10 +129,16 @@
   fields($('ed-bulk'),pricing.india,[
    {key:'minQty',label:'Minimum order',step:'1',min:1},
    {key:'extraPlacement',label:'Extra print location ($ each)',min:0},
-   {key:'shippingEach',label:'Shipping per shirt ($)',min:0},
+   {key:'shippingEach',label:'Shipping estimate per shirt ($)',min:0},
+   {key:'handlingEach',label:'Your handling fee per piece ($)',min:0},
    {key:'dutyPct',label:'Duty (%)',step:'0.1',min:0,max:100},
    {key:'orderFee',label:'Fee per order ($)',min:0}
   ]);
+  if(!Array.isArray(pricing.india.markups))pricing.india.markups=P.normalize(pricing).india.markups;
+  table($('ed-markups'),pricing.india.markups,[
+   {key:'min',label:'From (pieces)',type:'number',step:'1',min:1,max:100000},
+   {key:'pct',label:'Profit on top (%)',type:'number',step:'1',min:0,max:300}
+  ],{minRows:1,addLabel:'+ Add a size',add:()=>({min:2000,pct:20})});
   renderPreviewOptions();renderPreview();
  }
  function renderPreviewOptions(){
@@ -153,7 +160,7 @@
   const t=el('table','st-table st-preview-table'),h=el('tr');
   for(const x of ['Quantity','Price per shirt','Your cost','Profit each'])h.append(el('th','',x));
   const thead=el('thead');thead.append(h);t.append(thead);const body=el('tbody');
-  for(const r of rows){const tr=el('tr');if(!r.missing&&r.qty>=s.ownerPriceMin){tr.append(el('td','',r.qty+'+'),el('td','st-strong','You set'),el('td','',r.bulkHint?'about '+money(r.bulkHint)+' (bulk)':'—'),el('td','','—'))}else if(r.missing){tr.append(el('td','',r.qty+'+'),el('td','','—'),el('td','','—'),el('td','','—'))}else tr.append(el('td','',r.qty+(r.qty>1?'+':'')),el('td','st-strong',money(r.price)),el('td','',money(r.costEach)),el('td','',money(r.profitEach)+' ('+r.marginPct+'%)'));body.append(tr)}
+  for(const r of rows){const tr=el('tr');if(!r.missing&&r.bulk){tr.append(el('td','',r.qty+'+'),el('td','st-strong',money(r.price)+' (suggested, Harsh)'),el('td','',money(r.costEach)+' + '+money(r.bulk.handling)+' handling'),el('td','',money(r.bulk.profitEach)+' + handling'))}else if(!r.missing&&r.qty>=s.ownerPriceMin){tr.append(el('td','',r.qty+'+'),el('td','st-strong','You set'),el('td','','no Harsh price yet'),el('td','','—'))}else if(r.missing){tr.append(el('td','',r.qty+'+'),el('td','','—'),el('td','','—'),el('td','','—'))}else tr.append(el('td','',r.qty+(r.qty>1?'+':'')),el('td','st-strong',money(r.price)),el('td','',money(r.costEach)),el('td','',money(r.profitEach)+' ('+r.marginPct+'%)'));body.append(tr)}
   t.append(body);host.append(t);
  }
  function pricingChanged(rerender){
