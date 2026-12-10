@@ -1368,31 +1368,23 @@ test('Pricing: in-person discount shows the standard price, takes it off, and th
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
-test('Pricing: 100+ hoodies get a suggested price from Harsh (embroidery, real shipping), and the owner can change it', async () => {
+test('Pricing: 100+ hoodies are priced from the Ninja cost; for a Harsh order the owner types the price', async () => {
   const t = await harness.open();
   try {
     await openPricing(t);
     await t.page.selectOption('#pr-quote [name=garment]', 'g18500');
     await t.page.fill('#pr-quote [name=size_M]', '98');
     await t.page.fill('#pr-quote [name=size_XXL]', '2');
-    await t.page.waitForSelector('#pr-quote-out .pr-bulk');
+    const expected = await t.page.evaluate(() => window.PersenPricing.quote(window.PersenPricingUI._state().settings, 'g18500', 100, ['front', 'back']).price);
+    await t.page.waitForFunction((p) => document.getElementById('pr-quote-out').textContent.includes('$' + p.toFixed(2)), expected);
     let out = await t.page.textContent('#pr-quote-out');
-    // Left chest + full back: Harsh formula (12 + 1 est. + 1.50) × 1.25 × 1.15 = 20.84 → 21.00, but the smooth
-    // scale keeps 100 within 20% of the 50–99 price, so it is raised.
-    const fiftyTo99 = await t.page.evaluate(() => window.PersenPricing.quote(window.PersenPricingUI._state().settings, 'g18500', 99, ['front', 'back']).price);
-    const floor = Math.ceil(fiftyTo99 * 0.8 / 0.5 - 1e-9) * 0.5;
-    assert.match(out, new RegExp('Suggested price \\$' + floor.toFixed(2).replace('.', '\\.') + ' each'));
-    assert.match(out, /25% profit \+ 15% hoodie raise/);
-    assert.match(out, /= \$21\.00, raised to/);
-    assert.match(out, /Shipping is an estimate/);
+    assert.equal(await t.page.$('#pr-quote-out .pr-bulk'), null, 'no Harsh suggestion box');
+    assert.doesNotMatch(out, /you set the price/i);
+    assert.match(await t.page.textContent('#pr-quote'), /Your own price \(100\+ pieces, for example made by Harsh\)/);
+    assert.equal(await t.page.$('#pr-quote [name=shipping]'), null, 'no Harsh shipping box when suggestions are off');
     await t.page.selectOption('#pr-quote [name=deco]', 'emb');
-    await t.page.fill('#pr-quote [name=shipping]', '200');      // $2 a piece
-    await t.page.waitForFunction(() => /Suggested price \$29\.50/.test(document.getElementById('pr-quote-out').textContent)); // (17+2+1.5)×1.25×1.15 = 29.47 → 29.50
-    out = await t.page.textContent('#pr-quote-out');
-    assert.doesNotMatch(out, /Shipping is an estimate/);
-    assert.match(out, /You make \$10\.50 a piece/);           // 29.50 − 19 (Harsh + shipping)
     await t.page.fill('#pr-quote [name=owner_price]', '32');
-    await t.page.waitForFunction(() => /Suggested was \$29\.50/.test(document.getElementById('pr-quote-out').textContent));
+    await t.page.waitForFunction(() => /your price/.test(document.getElementById('pr-quote-out').textContent));
     await t.page.fill('#pr-make [name=name]', 'Lakeside Soccer');
     await t.page.click('[data-pr="make"][data-doc="Estimate"]');
     await waitForToast(t, /created as a draft/);

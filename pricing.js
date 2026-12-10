@@ -86,7 +86,9 @@
   // Bulk supplier (Harsh). shippingEach = estimate per piece when the order's shipping isn't typed in.
   // handlingEach = the owner's handling fee per piece. markups = profit added on top of
   // (Harsh + shipping + handling), by order size. The owner checks and can change the price on every quote.
-  india:{minQty:100,extraPlacement:0,shippingEach:1,dutyPct:0,orderFee:0,leadDays:0,handlingEach:1.5,markups:[{min:100,pct:25},{min:250,pct:20},{min:500,pct:15},{min:1000,pct:12}]},
+  // auto=false (owner, Dec 11): every price comes from the Ninja cost, 100+ too. For a Harsh order the owner
+  // types the price. auto=true turns the Harsh-based suggestion back on.
+  india:{minQty:100,extraPlacement:0,shippingEach:1,dutyPct:0,orderFee:0,leadDays:0,handlingEach:1.5,auto:false,markups:[{min:100,pct:25},{min:250,pct:20},{min:500,pct:15},{min:1000,pct:12}]},
   bulkVersion:2,
   // Market-checked prices (Dec 11): profit by order size, set to the top of what local shops charge.
   pricingVersion:3,
@@ -134,7 +136,7 @@
   out.up2x=out.ups.XXL;out.up3x=out.ups.XXXL;
   out.ownerPriceMin=Math.max(2,num(o.ownerPriceMin,d.ownerPriceMin)|0);
   out.india.markups=(Array.isArray(out.india.markups)&&out.india.markups.length?out.india.markups:d.india.markups).map(t=>({min:Math.max(1,num(t.min,1)|0),pct:Math.min(300,Math.max(0,num(t.pct)))})).sort((a,b)=>a.min-b.min);
-  out.india.handlingEach=Math.max(0,num(out.india.handlingEach,d.india.handlingEach));out.india.shippingEach=Math.max(0,num(out.india.shippingEach));
+  out.india.auto=out.india.auto===true;out.india.handlingEach=Math.max(0,num(out.india.handlingEach,d.india.handlingEach));out.india.shippingEach=Math.max(0,num(out.india.shippingEach));
   // Dec 11 upgrade: settings saved before then still hold the old starting supplier prices (tees $8, hoodies $15)
   // and no shipping estimate. Swap in the new starting numbers only where the owner never changed them.
   if(num(o.bulkVersion)<2&&Array.isArray(o.garments)){
@@ -269,8 +271,10 @@
  function quoteBase(settings,garmentId,qty,ids,source='best',lift,opts={}){
   const s=settings&&settings.__normalized?settings:normalize(settings),g=s.garments.find(x=>x.id===garmentId);if(!g)return null;
   const q=Math.max(1,qty|0),here=inhouseCost(s,g,q,ids),away=indiaCost(s,g,q,ids);
-  const pick=source==='inhouse'?here:source==='india'?away:[here,away].filter(Boolean).sort((a,b)=>a.each-b.each)[0];
-  const bulk=q>=s.ownerPriceMin&&source!=='inhouse'?bulkQuote(s,g,q,ids,opts):null;
+  const auto=s.india.auto===true;
+  // Ninja-only (auto off): the cost shown is making it yourself, unless "bulk supplier" is picked.
+  const pick=source==='inhouse'?here:source==='india'?(auto?away:away||here):auto?[here,away].filter(Boolean).sort((a,b)=>a.each-b.each)[0]:here||away;
+  const bulk=auto&&q>=s.ownerPriceMin&&source!=='inhouse'?bulkQuote(s,g,q,ids,opts):null;
   if(bulk){
    // 100+: priced from the bulk supplier's cost. The owner checks it and can type their own price.
    return {ownerPrice:true,suggested:true,needsPrice:false,bulk,bulkHint:bulk.base,ups:s.ups,garment:g,qty:q,tier:{min:q,margin:Math.round(100*(bulk.price-bulk.each)/bulk.price)},cost:bulk,costEach:bulk.each,price:bulk.price,profitEach:r2(bulk.price-bulk.each),marginPct:Math.round(100*(bulk.price-bulk.each)/bulk.price),total:r2(bulk.price*q),profit:r2((bulk.price-bulk.each)*q),inhouse:here,india:away,up2x:num(s.up2x),up3x:num(s.up3x)};
@@ -285,7 +289,10 @@
   let price=rawPrice(s,base.each,q,g);
   if(lift!==undefined)price=Math.max(price,lift);
   else if(q<s.ownerPriceMin)for(let m=q+1;m<s.ownerPriceMin;m++){const h=inhouseCost(s,g,m,ids)||(away&&indiaCost(s,g,m,ids));if(h)price=Math.max(price,rawPrice(s,h.each,m,g))}
-  return {ownerPrice:q>=s.ownerPriceMin,needsPrice:q>=s.ownerPriceMin,suggested:false,bulk:null,bulkHint:num(g.india)>0?num(g.india):null,ups:s.ups,garment:g,qty:q,tier:t,cost:pick,costEach:pick.each,price,profitEach:r2(price-pick.each),marginPct:Math.round(100*(price-pick.each)/price),total:r2(price*q),profit:r2((price-pick.each)*q),inhouse:here,india:away,up2x:num(s.up2x),up3x:num(s.up3x)};
+  // From ownerPriceMin pieces the owner can type their own price (for example when Harsh makes it).
+  // With auto off the Ninja price is suggested, so a price is only required when there is no Ninja cost.
+  const big=q>=s.ownerPriceMin;
+  return {ownerPrice:big,needsPrice:big&&(auto||!here),suggested:big&&!auto&&!!here,bulk:null,bulkHint:num(g.india)>0?num(g.india):null,ups:s.ups,garment:g,qty:q,tier:t,cost:pick,costEach:pick.each,price,profitEach:r2(price-pick.each),marginPct:Math.round(100*(price-pick.each)/price),total:r2(price*q),profit:r2((price-pick.each)*q),inhouse:here,india:away,up2x:num(s.up2x),up3x:num(s.up3x)};
  }
  // Price sheet row for one garment: never more per shirt as the quantity goes up.
  function sheet(settings,garmentId,ids,qtys=QTYS){
@@ -321,7 +328,7 @@
  function lineItems(settings,garmentId,sizes,ids,{design='',source='best',price=0,deco='dtf',shipping=0}={}){
   const s=normalize(settings),q=SIZES.reduce((n,z)=>n+Math.max(0,sizes?.[z]|0),0);if(!q)return null;
   const r=quote(s,garmentId,q,ids,source,undefined,{deco,shipping});if(!r)return null;
-  const places=placementsOf(s,ids).map(placeLabel).join(' + ')||'Blank',how=r.bulk&&r.bulk.deco==='emb'?'Embroidery · ':'DTF · ';
+  const places=placementsOf(s,ids).map(placeLabel).join(' + ')||'Blank',how=deco==='emb'?'Embroidery · ':'DTF · ';
   const g=r.garment,items=[];let cost=0;const base=num(price)>0?r2(num(price)):r.price;
   if(g.oneSize){items.push({name:g.name.slice(0,100),description:(how+places).slice(0,250),size:'One size',design:String(design).slice(0,250),quantity:q,unit_price:base});cost=q*r.costEach}
   else for(const z of SIZES){const n=Math.max(0,sizes?.[z]|0);if(!n)continue;
