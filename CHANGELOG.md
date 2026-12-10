@@ -2,6 +2,14 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-10: Pricing for everything you sell; POS keeps only Quick Quote for pricing (not live yet)
+- **Catalog:** 51 popular S&S Activewear blanks (tees, long sleeve, performance, tanks, crewnecks, hoodies, zips, quarter-zips, polos, youth, pants/shorts, jackets, hats, bags) plus the 5 original basic garments, grouped by type and searchable ("gildan hoodie", "18500", "polo") in Command Center → Pricing and in POS Quick Quote. Costs are typical S&S prices entered from general knowledge, not read from the owner's S&S account; check and edit them on My garments. (`pricing.js`, `pricing-ui.js`, POS `quick-quote.js`)
+- **Size add-ons:** 2XL +$2.50, 3XL +$4, 4XL +$5.50, 5XL +$7 (5XL is new). Editable on Costs & profit and in POS Settings. Hats and bags are one size.
+- **100+ pieces:** no automatic price. Quick Quote and Quote a job ask for your price per piece; the owner sees the bulk supplier's usual cost (tee about $8, hoodie about $15). The price sheet shows "You set" / "Call".
+- **Bug fix:** the price ladder could drop below the $6 minimum profit at 48 pieces for cheap blanks; smaller quantities are now raised instead.
+- **POS:** Custom Estimates and Invoice Management buttons and Quick Quote's "Make an estimate" are removed; their switches are gone from POS Settings. Christmas pre-orders stay (they still use the invoice service behind the scenes).
+- Saved price lists keep working: garments you saved stay as they are, new catalog items are added, removed ones stay removed. No database changes.
+
 ## 2026-12-10: Customers hub: one place per customer (branch `claude/cc-customers-20261210`, not live yet)
 - **One menu item:** "Customer Accounts" is folded into Customers. Website accounts with no customer record are listed at the bottom of the Customers list with "Make customer record". (`admin.js`)
 - **Customer page:** tapping a customer opens their own page (address `#customer=<id>`, Back returns to the list) with: progress stage, login account panel, files, details + address, notes you can edit or delete, follow-ups, estimates/invoices/orders/quotes, print, Email/Call/Text, delete. (`customer-hub.js`, `customer-hub.css`)

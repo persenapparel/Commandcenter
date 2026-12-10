@@ -6,13 +6,16 @@ window.PersenPricingUI=(()=>{
  const LKEY='persen_pricing_v1';
  const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
  const usd=n=>n==null||!Number.isFinite(Number(n))?'—':'$'+Number(n).toFixed(2);
- const SIZE_LABEL={S:'S',M:'M',L:'L',XL:'XL',XXL:'2XL',XXXL:'3XL',XXXXL:'4XL'};
+ const SIZE_LABEL={S:'S',M:'M',L:'L',XL:'XL',XXL:'2XL',XXXL:'3XL',XXXXL:'4XL',XXXXXL:'5XL','One size':'One size'};
+ const upsText=s=>['XXL','XXXL','XXXXL','XXXXXL'].filter(z=>s.ups?.[z]>0).map(z=>SIZE_LABEL[z]+' +'+usd(s.ups[z])).join(' · ');
+ // Garment <option>s grouped by category.
+ const garmentOptions=(s,sel)=>{const P0=window.PersenPricing;return (P0.categories?P0.categories(s):['']).map(c=>`<optgroup label="${esc(c)}">${s.garments.filter(g=>g.cat===c).map(g=>`<option value="${esc(g.id)}"${g.id===sel?' selected':''}>${esc(g.name)}</option>`).join('')}</optgroup>`).join('')};
  let state={settings:null,jobCosts:{},loaded:false,where:'account',issue:''};
  let tab='quote',showCost=true,busy=false;
  // Where prints can go. A spot holds a saved size id, 'custom' (typed-in size) or '' (no print).
  const SPOTS=[['front','Front','front'],['back','Back','back'],['sleeveL','Left sleeve','sleeve'],['sleeveR','Right sleeve','sleeve']];
  let sheetSpots={front:'front',back:'back'};
- let form={garment:'tee',spots:{front:'front',back:'back',sleeveL:'',sleeveR:''},custom:{front:{w:10,h:10},back:{w:10,h:10},sleeveL:{w:3,h:3},sleeveR:{w:3,h:3}},sizes:{S:0,M:0,L:0,XL:0,XXL:0,XXXL:0,XXXXL:0},source:'best',blank:null,design:'',contact:'',name:'',email:''};
+ let form={garment:'tee',spots:{front:'front',back:'back',sleeveL:'',sleeveR:''},custom:{front:{w:10,h:10},back:{w:10,h:10},sleeveL:{w:3,h:3},sleeveR:{w:3,h:3}},sizes:{S:0,M:0,L:0,XL:0,XXL:0,XXXL:0,XXXXL:0,XXXXXL:0},ownerPrice:0,source:'best',blank:null,design:'',contact:'',name:'',email:''};
  const S=()=>P().normalize(state.settings);
  // Blanks on hand come from Inventory (stock_items). A blank is a product name, plus a color when it has one.
  const blankId=r=>String(r.product_name||r.sku||'').trim()+(r.color?' | '+String(r.color).trim():'');
@@ -67,11 +70,12 @@ window.PersenPricingUI=(()=>{
   const contacts=(CC().data().contacts||[]).slice().sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||'')));
   return `<section class="owner-section"><span class="eyebrow">QUOTE A JOB</span><h2>What does this order cost, and what should I charge?</h2>
   <form id="pr-quote" class="tl-form pr-form" autocomplete="off">
-   <div class="pr-grid"><label><span>Garment</span><select name="garment">${s.garments.map(g=>`<option value="${esc(g.id)}"${g.id===form.garment?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label>
+   <div class="pr-grid"><label><span>Find a garment</span><input name="gfind" type="search" placeholder="gildan hoodie, 18500, polo…" autocomplete="off" data-pr-find="garment"></label><label><span>Garment</span><select name="garment">${garmentOptions(s,form.garment)}</select></label>
    <label><span>Who makes it</span><select name="source"><option value="best"${form.source==='best'?' selected':''}>Cheapest option</option><option value="inhouse"${form.source==='inhouse'?' selected':''}>Me (Ninja DTF)</option><option value="india"${form.source==='india'?' selected':''}>My bulk supplier</option></select><small class="owner-mini">The customer's price stays the same either way. This only changes your cost and profit.</small></label>
    <label><span>Blank from inventory</span><select name="blank">${blankOptions(blankFor(s.garments.find(g=>g.id===form.garment)),'— Not set —')}</select></label></div>
    <fieldset class="pr-fs"><legend>Prints and design size</legend>${spotRows(s)}<small class="owner-mini">Pick a size, or "Custom size…" to type the design's width × height in inches. The cost uses the real size on the gang sheet.</small></fieldset>
    <fieldset class="pr-fs"><legend>How many of each size</legend><div class="pr-sizes">${P().SIZES.map(z=>`<label><span>${SIZE_LABEL[z]}</span><input type="number" inputmode="numeric" min="0" max="100000" step="1" name="size_${z}" value="${form.sizes[z]||''}" placeholder="0"></label>`).join('')}</div></fieldset>
+   <label><span>Your price per piece for ${esc(s.ownerPriceMin)}+ pieces ($)</span><input name="owner_price" type="number" inputmode="decimal" min="0" max="1000" step="0.25" value="${form.ownerPrice||''}" placeholder="You set the price on big orders"><small class="owner-mini">Orders of ${esc(s.ownerPriceMin)} or more have no automatic price. Size add-ons are still added.</small></label>
    <label><span>Design / notes for the invoice (optional)</span><input name="design" maxlength="250" value="${esc(form.design)}" placeholder="e.g. Team logo, white ink"></label>
   </form><div id="pr-quote-out">${quoteOut(s)}</div></section>
   <section class="owner-section"><span class="eyebrow">TURN IT INTO AN ESTIMATE OR INVOICE</span><h2>Send it to the customer</h2><p>Creates a <strong>draft</strong> in Estimates or Invoices with every size and price filled in. Nothing reaches the customer until you check the draft and send it yourself; a pay link won't open for a draft. From there you send it, collect signatures, or make a pay link like any other invoice. Your cost is saved privately for the profit check; customers never see it.</p>
@@ -85,15 +89,18 @@ window.PersenPricingUI=(()=>{
   if(f.elements.garment.value!==form.garment)form.blank=null;else{const v=f.elements.blank.value,d=S().garments.find(g=>g.id===form.garment)?.blank||'';form.blank=v===d?null:v}
   form.garment=f.elements.garment.value;form.source=f.elements.source.value;form.design=f.elements.design.value;
   for(const [k] of SPOTS){form.spots[k]=f.elements['spot_'+k]?.value||'';const w=Number(f.elements['w_'+k]?.value),h=Number(f.elements['h_'+k]?.value);if(f.elements['w_'+k])form.custom[k]={w:w>0?Math.min(22,w):'',h:h>0?Math.min(30,h):''}}
+  {const x=Number(f.elements.owner_price?.value);form.ownerPrice=Number.isFinite(x)&&x>0&&x<=1000?Math.round(x*100)/100:0}
   for(const z of P().SIZES){const n=Number(f.elements['size_'+z].value);form.sizes[z]=Number.isSafeInteger(n)&&n>0&&n<=100000?n:0}
   const m=document.getElementById('pr-make');if(m){form.contact=m.elements.contact.value;form.name=m.elements.name.value;form.email=m.elements.email.value}
  }
  function quoteOut(s){
-  const li=P().lineItems(s,form.garment,form.sizes,placesFor(s,form.spots,form.custom),{design:form.design,source:form.source});
+  const li=P().lineItems(s,form.garment,form.sizes,placesFor(s,form.spots,form.custom),{design:form.design,source:form.source,price:form.ownerPrice});
   if(!li){const q=P().SIZES.reduce((n,z)=>n+(form.sizes[z]||0),0);return `<div class="owner-empty">${q?(form.source==='india'?'Your bulk supplier needs a price for this garment (My garments) and at least '+esc(S().india.minQty)+' pieces.':'Pick a garment.'):'Enter how many of each size to see the price.'}</div>`}
   const r=li.quote,c=r.cost,other=c.source==='inhouse'?r.india:r.inhouse;
+  if(r.ownerPrice&&!li.ownerSet)return `<div class="owner-empty pr-mine"><strong>${li.qty} pieces: you set the price.</strong> Type your price per piece above.${r.bulkHint?` Your bulk supplier (Harsh) usually charges about ${usd(r.bulkHint)} each for this kind of garment.`:' Ask your bulk supplier (Harsh) for the cost.'}</div>`;
+  const each=li.ownerSet?form.ownerPrice:r.price;
   const how=c.source==='inhouse'?(c.sheets.shared?`Shares a ${c.sheets.usualFt} ft gang sheet with other orders (about ${c.sheets.feet} ft of it).`:`Order ${c.sheets.sheets.map(f=>f+' ft').join(' + ')} of gang sheet (${c.inches}" of transfers).`):`Made by your bulk supplier${c.leadDays?`: about ${esc(c.leadDays)} days`:''}. Your cost includes the shipping, duty and order fee you entered.`;
-  return `<div class="tl-sum pr-sum"><div><span>Charge each</span><strong>${usd(r.price)}</strong><small>2XL +${usd(r.up2x)} · 3XL+ +${usd(r.up3x)}</small></div><div><span>Order total</span><strong>${usd(li.subtotal)}</strong><small>${li.qty} pieces</small></div><div><span>Your cost</span><strong>${usd(li.cost)}</strong><small>${usd(r.costEach)} each</small></div><div class="${r.marginPct<20?'pr-warn':''}"><span>Your profit</span><strong>${usd(li.subtotal-li.cost)}</strong><small>${Math.round(100*(li.subtotal-li.cost)/li.subtotal)}% of the price</small></div></div>
+  return `<div class="tl-sum pr-sum"><div><span>Charge each${li.ownerSet?' (your price)':''}</span><strong>${usd(each)}</strong><small>${r.garment.oneSize?'One size':esc(upsText(s))}</small></div><div><span>Order total</span><strong>${usd(li.subtotal)}</strong><small>${li.qty} pieces</small></div><div><span>Your cost</span><strong>${usd(li.cost)}</strong><small>${usd(r.costEach)} each</small></div><div class="${r.marginPct<20?'pr-warn':''}"><span>Your profit</span><strong>${usd(li.subtotal-li.cost)}</strong><small>${Math.round(100*(li.subtotal-li.cost)/li.subtotal)}% of the price</small></div></div>
   <p class="owner-mini">${how} ${c.source==='inhouse'?`Cost each: blank ${usd(c.blank)} + transfers ${usd(c.transfers)} + pressing and supplies.`:''} Profit target at ${li.qty} pieces: ${r.tier.margin}% (minimum ${usd(S().minProfit)} a shirt).</p>
   ${other?`<p class="owner-mini">${other.source==='india'?'Your bulk supplier':'Making it yourself'} would cost ${usd(other.each)} each (${other.each<r.costEach?'cheaper':'more'}).</p>`:''}
   ${blankOut(s,r.garment,c.source)}
@@ -113,25 +120,26 @@ window.PersenPricingUI=(()=>{
   const ids=placesFor(s,sheetSpots,{});
   return `<section class="owner-section"><div class="owner-row"><div><span class="eyebrow">PRICE SHEET</span><h2>Price per shirt by quantity</h2><p>Bigger orders get a lower price per shirt, and every price still covers your cost and profit. "Your price" shows the prices you entered on My garments, for comparison.</p></div><div class="pr-actions"><button type="button" class="btn ghost sm" data-pr="print-sheet">🖨 Print for customers</button><button type="button" class="btn ghost sm" data-pr="copy-sheet">Copy as text</button></div></div>
   <div class="pr-chips pr-sheet-pick">${SPOTS.slice(0,2).map(([k,label,kind])=>`<label class="pr-spot"><span class="pr-spot-name">${label}</span>${spotSelect(s,k,label,kind,sheetSpots[k]||'','sheet_'+k,false)}</label>`).join('')}<label class="pr-check"><input type="checkbox" data-pr="showcost"${showCost?' checked':''}> Show my cost & profit</label></div>
-  <div class="pr-scroll"><table class="pr-table pr-sheet"><thead><tr><th>Garment</th>${P().QTYS.map(q=>`<th>${q===1?'1':q+'+'}</th>`).join('')}</tr></thead><tbody>${s.garments.map(g=>{const rows=P().sheet(s,g.id,ids);return `<tr><th>${esc(g.name)}</th>${rows.map(r=>r.missing?'<td>—</td>':`<td><strong>${usd(r.price)}</strong>${showCost?`<small>cost ${usd(r.costEach)} · ${r.marginPct}%</small>`:''}${r.mine?`<small class="${r.mineProfitEach<0?'pr-bad':r.mineMarginPct<20?'pr-thin':''}">your price ${usd(r.mine)}${showCost?' · '+r.mineMarginPct+'%':''}</small>`:''}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>
-  <p class="owner-mini">2XL adds ${usd(s.up2x)}, 3XL and up add ${usd(s.up3x)} per shirt. Prices round up to the next ${usd(s.roundTo)}.</p></section>`;
+  <div class="pr-scroll"><table class="pr-table pr-sheet"><thead><tr><th>Garment</th>${P().QTYS.map(q=>`<th>${q===1?'1':q+'+'}</th>`).join('')}</tr></thead><tbody>${s.garments.map((g,gi)=>{const rows=P().sheet(s,g.id,ids);return `${gi===0||s.garments[gi-1].cat!==g.cat?`<tr class="pr-cat"><th colspan="${P().QTYS.length+1}">${esc(g.cat)}</th></tr>`:''}<tr><th>${esc(g.name)}</th>${rows.map(r=>r.missing?'<td>—</td>':r.qty>=s.ownerPriceMin?`<td><strong>You set</strong>${showCost&&r.bulkHint?`<small>Harsh ~${usd(r.bulkHint)}</small>`:''}${r.mine?`<small>your price ${usd(r.mine)}</small>`:''}</td>`:`<td><strong>${usd(r.price)}</strong>${showCost?`<small>cost ${usd(r.costEach)} · ${r.marginPct}%</small>`:''}${r.mine?`<small class="${r.mineProfitEach<0?'pr-bad':r.mineMarginPct<20?'pr-thin':''}">your price ${usd(r.mine)}${showCost?' · '+r.mineMarginPct+'%':''}</small>`:''}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>
+  <p class="owner-mini">Bigger sizes add per piece: ${esc(upsText(s))}. ${esc(s.ownerPriceMin)}+ pieces: you set the price. Prices round up to the next ${usd(s.roundTo)}.</p></section>`;
  }
  function sheetLabel(s){return placesFor(s,sheetSpots,{}).map(p=>p.name+' '+p.w+'" × '+p.h+'"').join(' + ')||'Blank, no print'}
- function sheetText(s){const ids=placesFor(s,sheetSpots,{}),label=sheetLabel(s);return `Persen Apparel custom DTF pricing (${label}), price per shirt\n`+s.garments.map(g=>g.name+': '+P().sheet(s,g.id,ids).filter(r=>!r.missing).map(r=>(r.qty===1?'1':r.qty+'+')+' '+usd(r.price)).join(' · ')).join('\n')+`\n2XL +${usd(s.up2x)}, 3XL+ +${usd(s.up3x)}.`}
+ function sheetText(s){const ids=placesFor(s,sheetSpots,{}),label=sheetLabel(s);return `Persen Apparel custom DTF pricing (${label}), price per shirt\n`+s.garments.map(g=>g.name+': '+P().sheet(s,g.id,ids).filter(r=>!r.missing).map(r=>(r.qty===1?'1':r.qty+'+')+' '+(r.qty>=s.ownerPriceMin?'call for price':usd(r.price))).join(' · ')).join('\n')+`\n${upsText(s)} per piece.`}
  function printSheet(s){const ids=placesFor(s,sheetSpots,{}),w=window.open('','_blank','width=900,height=700');if(!w){CC().toast('Allow pop-ups to print the price sheet.');return}
   const label=sheetLabel(s);
-  w.document.write(`<!doctype html><title>Persen Apparel price sheet</title><style>body{font:14px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;color:#0b1b33;margin:28px}h1{font-size:22px;margin:0}p{color:#5b6f8c}table{border-collapse:collapse;width:100%;margin-top:14px}th,td{border:1px solid #d6dfeb;padding:8px;text-align:center}th:first-child,td:first-child{text-align:left}thead th{background:#f1f5fb}</style><h1>Persen Apparel · Custom apparel pricing</h1><p>${esc(label)} · price per piece · DTF full color</p><table><thead><tr><th>Garment</th>${P().QTYS.map(q=>`<th>${q===1?'1':q+'+'}</th>`).join('')}</tr></thead><tbody>${s.garments.map(g=>`<tr><td>${esc(g.name)}</td>${P().sheet(s,g.id,ids).map(r=>`<td>${r.missing?'—':usd(r.price)}</td>`).join('')}</tr>`).join('')}</tbody></table><p>2XL +${usd(s.up2x)} · 3XL and up +${usd(s.up3x)} per piece. Prices before tax and shipping. Questions: (631) 644-0633 · persenapparel.com</p>`);
+  w.document.write(`<!doctype html><title>Persen Apparel price sheet</title><style>body{font:14px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;color:#0b1b33;margin:28px}h1{font-size:22px;margin:0}p{color:#5b6f8c}table{border-collapse:collapse;width:100%;margin-top:14px}th,td{border:1px solid #d6dfeb;padding:8px;text-align:center}th:first-child,td:first-child{text-align:left}thead th{background:#f1f5fb}</style><h1>Persen Apparel · Custom apparel pricing</h1><p>${esc(label)} · price per piece · DTF full color</p><table><thead><tr><th>Garment</th>${P().QTYS.map(q=>`<th>${q===1?'1':q+'+'}</th>`).join('')}</tr></thead><tbody>${s.garments.map(g=>`<tr><td>${esc(g.name)}</td>${P().sheet(s,g.id,ids).map(r=>`<td>${r.missing?'—':r.qty>=s.ownerPriceMin?'Call':usd(r.price)}</td>`).join('')}</tr>`).join('')}</tbody></table><p>Bigger sizes add per piece: ${esc(upsText(s))}. ${esc(s.ownerPriceMin)}+ pieces: call for price. Prices before tax and shipping. Questions: (631) 644-0633 · persenapparel.com</p>`);
   w.document.close();w.focus();setTimeout(()=>w.print(),300)}
  function garmentsView(s){
   return `<section class="owner-section"><span class="eyebrow">MY GARMENTS</span><h2>Blank shirts and what they cost you</h2><p>Enter what you pay for each blank. "Blank in inventory" links it to your Inventory so quotes tell you what to order. "Bulk supplier price" is what your bulk supplier charges per finished piece with a front print (leave 0 if you don't use them). "Your price" boxes: put in what you charge now; the price sheet shows them next to the suggested prices.</p>
-  <form id="pr-garments" class="pr-form" autocomplete="off"><div class="pr-scroll"><table class="pr-table pr-edit"><thead><tr><th>Name</th><th>Blank S–XL</th><th>2XL</th><th>3XL+</th><th>Bulk supplier price</th><th>Blank in inventory</th>${[1,12,24,48,100].map(q=>`<th>Your price ${q===1?'1':q+'+'}</th>`).join('')}<th></th></tr></thead><tbody>${s.garments.map((g,i)=>`<tr data-row="${i}"><td><input name="name" maxlength="80" value="${esc(g.name)}" aria-label="Garment name"><input type="hidden" name="id" value="${esc(g.id)}"><input type="hidden" name="type" value="${esc(g.type)}"></td>${['cost','cost2x','cost3x','india'].map(k=>`<td><input name="${k}" type="number" step="0.01" min="0" max="1000" value="${g[k]||0}" aria-label="${k}"></td>`).join('')}<td><select name="blank" aria-label="Blank in inventory for ${esc(g.name)}">${blankOptions(g.blank,'— None —')}</select></td>${[1,12,24,48,100].map(q=>`<td><input name="my_${q}" type="number" step="0.01" min="0" max="1000" value="${g.my?.[q]||''}" placeholder="—" aria-label="Your price for ${q}"></td>`).join('')}<td><button type="button" class="btn ghost sm" data-pr="del-garment" data-id="${i}" aria-label="Remove ${esc(g.name)}">✕</button></td></tr>`).join('')}</tbody></table></div>
+  <form id="pr-garments" class="pr-form" autocomplete="off"><label class="pr-findrow"><span>Find</span><input type="search" placeholder="Search brand, style, type…" data-pr-find="rows" autocomplete="off"></label><p class="owner-mini">Costs for the S&amp;S items are typical S&amp;S prices entered Dec 10, not read from your S&amp;S account. Check them against your account and change any that are off.</p><div class="pr-scroll"><table class="pr-table pr-edit"><thead><tr><th>Type</th><th>Name</th><th>Blank S–XL</th><th>2XL</th><th>3XL+</th><th>Bulk supplier price</th><th>Blank in inventory</th>${[1,12,24,48,100].map(q=>`<th>Your price ${q===1?'1':q+'+'}</th>`).join('')}<th></th></tr></thead><tbody>${s.garments.map((g,i)=>`<tr data-row="${i}" data-search="${esc([g.name,g.brand,g.style,g.cat].join(' ').toLowerCase())}"><td><input name="cat" maxlength="40" value="${esc(g.cat)}" aria-label="Type" class="pr-cat-in"></td><td><input name="name" maxlength="80" value="${esc(g.name)}" aria-label="Garment name"><input type="hidden" name="id" value="${esc(g.id)}"><input type="hidden" name="type" value="${esc(g.type)}"></td>${['cost','cost2x','cost3x','india'].map(k=>`<td><input name="${k}" type="number" step="0.01" min="0" max="1000" value="${g[k]||0}" aria-label="${k}"></td>`).join('')}<td><select name="blank" aria-label="Blank in inventory for ${esc(g.name)}">${blankOptions(g.blank,'— None —')}</select></td>${[1,12,24,48,100].map(q=>`<td><input name="my_${q}" type="number" step="0.01" min="0" max="1000" value="${g.my?.[q]||''}" placeholder="—" aria-label="Your price for ${q}"></td>`).join('')}<td><button type="button" class="btn ghost sm" data-pr="del-garment" data-id="${i}" aria-label="Remove ${esc(g.name)}">✕</button></td></tr>`).join('')}</tbody></table></div>
   <div class="pr-actions"><button type="button" class="btn ghost" data-pr="add-garment">+ Add garment</button><button type="button" class="btn primary" data-pr="save-garments">Save garments</button></div></form></section>`;
  }
  function readGarments(){
   const rows=[...document.querySelectorAll('#pr-garments tr[data-row]')];
   return rows.map(r=>{const v=n=>r.querySelector(`[name="${n}"]`)?.value;const num=n=>{const x=Number(v(n));return Number.isFinite(x)&&x>=0&&x<=1000?Math.round(x*100)/100:0};
    const my={};for(const q of [1,12,24,48,100]){const x=num('my_'+q);if(x>0)my[q]=x}
-   return {id:v('id'),type:v('type'),name:String(v('name')||'').trim().slice(0,80)||'Garment',cost:num('cost'),cost2x:num('cost2x'),cost3x:num('cost3x'),india:num('india'),blank:String(v('blank')||'').slice(0,200),my}});
+   const was=S().garments.find(x=>x.id===v('id'))||{};
+   return {...was,id:v('id'),type:v('type'),cat:String(v('cat')||'').trim().slice(0,40)||was.cat||'Other',name:String(v('name')||'').trim().slice(0,80)||'Garment',cost:num('cost'),cost2x:num('cost2x'),cost3x:num('cost3x'),india:num('india'),blank:String(v('blank')||'').slice(0,200),my}});
  }
  function costsView(s){
   const n=(name,val,step='0.01',extra='')=>`<input name="${name}" type="number" step="${step}" min="0" value="${val}" ${extra}>`;
@@ -146,7 +154,7 @@ window.PersenPricingUI=(()=>{
    <div class="pr-grid"><label><span>Only for orders of at least</span>${n('minQty',s.india.minQty,'1')}</label><label><span>Extra print location ($ each)</span>${n('extra',s.india.extraPlacement)}</label><label><span>Shipping to you per piece ($)</span>${n('shipEach',s.india.shippingEach)}</label><label><span>Import duty / tariff (%)</span>${n('duty',s.india.dutyPct,'0.1')}</label><label><span>Fixed cost per order ($)</span>${n('fee',s.india.orderFee)}</label><label><span>Days to arrive</span>${n('lead',s.india.leadDays,'1')}</label></div></section>
   <section class="owner-section"><span class="eyebrow">PROFIT</span><h2>How much you keep</h2><p>Profit target as a share of the price, by order size. Bigger orders take a smaller share so they stay competitive. Every shirt still makes at least the minimum.</p>
    <div class="pr-grid">${s.tiers.map((t,i)=>`<label><span>${t.min===1?'1':t.min+'+'} pieces · profit %</span>${n('m_'+i,t.margin,'1','max="85"')}<input type="hidden" name="min_${i}" value="${t.min}"></label>`).join('')}</div>
-   <div class="pr-grid"><label><span>Minimum profit per shirt ($)</span>${n('minProfit',s.minProfit)}</label><label><span>Round prices up to ($)</span>${n('roundTo',s.roundTo)}</label><label><span>2XL extra ($)</span>${n('up2x',s.up2x)}</label><label><span>3XL+ extra ($)</span>${n('up3x',s.up3x)}</label></div></section>
+   <div class="pr-grid"><label><span>Minimum profit per shirt ($)</span>${n('minProfit',s.minProfit)}</label><label><span>Round prices up to ($)</span>${n('roundTo',s.roundTo)}</label>${['XXL','XXXL','XXXXL','XXXXXL'].map(z=>`<label><span>${SIZE_LABEL[z]} extra ($)</span>${n('up_'+z,s.ups[z])}</label>`).join('')}<label><span>You set the price from (pieces)</span>${n('ownerMin',s.ownerPriceMin,'1')}</label></div></section>
   <div class="pr-actions"><button type="button" class="btn ghost" data-pr="reset">Reset to starting numbers</button><button type="button" class="btn primary" data-pr="save-costs">Save costs & profit</button></div></form>`;
  }
  function readCosts(s){
@@ -158,7 +166,9 @@ window.PersenPricingUI=(()=>{
   next.inhouse={labor:v('labor',s.inhouse.labor),supplies:v('supplies',s.inhouse.supplies)};
   next.india={minQty:v('minQty',s.india.minQty),extraPlacement:v('extra',s.india.extraPlacement),shippingEach:v('shipEach',s.india.shippingEach),dutyPct:v('duty',s.india.dutyPct),orderFee:v('fee',s.india.orderFee),leadDays:v('lead',s.india.leadDays)};
   next.tiers=s.tiers.map((t,i)=>({min:t.min,margin:Math.min(85,v('m_'+i,t.margin))}));
-  for(const k of ['minProfit','roundTo','up2x','up3x'])next[k]=v(k,s[k]);
+  for(const k of ['minProfit','roundTo'])next[k]=v(k,s[k]);
+  next.ups={};for(const z of ['XXL','XXXL','XXXXL','XXXXXL'])next.ups[z]=v('up_'+z,s.ups[z]);delete next.up2x;delete next.up3x;
+  next.ownerPriceMin=Math.max(2,v('ownerMin',s.ownerPriceMin)|0);
   if(!(next.roundTo>0))next.roundTo=0.5;
   return next;
  }
@@ -171,8 +181,9 @@ window.PersenPricingUI=(()=>{
  // ---------- actions ----------
  async function makeDoc(kind){
   readQuote();const s=S();
-  const li=P().lineItems(s,form.garment,form.sizes,placesFor(s,form.spots,form.custom),{design:form.design,source:form.source});
+  const li=P().lineItems(s,form.garment,form.sizes,placesFor(s,form.spots,form.custom),{design:form.design,source:form.source,price:form.ownerPrice});
   if(!li)return CC().toast('Enter sizes and quantities first.');
+  if(li.quote.ownerPrice&&!li.ownerSet)return CC().toast('Orders of '+s.ownerPriceMin+'+ pieces need your price per piece first.');
   const c=(CC().data().contacts||[]).find(x=>x.id===form.contact);
   const name=String(c?.full_name||form.name||'').trim().slice(0,150),email=String(c?.email||form.email||'').trim().slice(0,250);
   if(!name)return CC().toast('Pick a customer or type their name.');
@@ -190,11 +201,11 @@ window.PersenPricingUI=(()=>{
   if(a==='print-sheet')return printSheet(s);
   if(a==='copy-sheet'){try{await navigator.clipboard.writeText(sheetText(s));CC().toast('Price sheet copied.')}catch(_){CC().toast('Copy is blocked in this browser.')}return}
   if(a==='make')return makeDoc(btn.dataset.doc==='Estimate'?'Estimate':'Invoice');
-  if(a==='add-garment'){const g=readGarments();g.push({id:'g'+Date.now().toString(36),type:'other',name:'New garment',cost:0,cost2x:0,cost3x:0,india:0,blank:'',my:{}});state.settings={...s,garments:g};return draw()}
-  if(a==='del-garment'){const g=readGarments();if(g.length<=1)return CC().toast('Keep at least one garment.');const i=Number(btn.dataset.id);if(!confirm('Remove '+(g[i]?.name||'this garment')+'?'))return;g.splice(i,1);return saveSettings({...s,garments:g},'Garment removed.')}
+  if(a==='add-garment'){const g=readGarments();g.push({id:'g'+Date.now().toString(36),type:'other',cat:'Other',name:'New garment',cost:0,cost2x:0,cost3x:0,india:0,blank:'',my:{}});state.settings={...s,garments:g};return draw()}
+  if(a==='del-garment'){const g=readGarments();if(g.length<=1)return CC().toast('Keep at least one garment.');const i=Number(btn.dataset.id);if(!confirm('Remove '+(g[i]?.name||'this garment')+'?'))return;const gone=g.splice(i,1)[0];return saveSettings({...s,garments:g,removed:[...new Set([...(s.removed||[]),gone?.id].filter(Boolean))]},'Garment removed.')}
   if(a==='save-garments')return saveSettings({...s,garments:readGarments()},'Garments saved.');
   if(a==='save-costs')return saveSettings(readCosts(s),'Costs & profit saved.');
-  if(a==='reset'){if(!confirm('Put every cost and profit number back to the starting numbers? Your garments stay.'))return;const d=P().normalize({});return saveSettings({...d,garments:s.garments},'Starting numbers restored.')}
+  if(a==='reset'){if(!confirm('Put every cost and profit number back to the starting numbers? Your garments stay.'))return;const d=P().normalize({});return saveSettings({...d,garments:s.garments,removed:s.removed},'Starting numbers restored.')}
   if(a==='save-costs-jobs'){const next={...state.jobCosts};for(const el of document.querySelectorAll('#pr-profit input[name^="cost_"]')){const id=el.name.slice(5),v=el.value.trim();if(v===''){delete next[id];continue}const x=Number(v);if(!Number.isFinite(x)||x<0||x>1000000)return CC().toast('Check the job costs.');next[id]=Math.round(x*100)/100}state.jobCosts=next;await save('job_costs',next);CC().toast('Job costs saved.');return draw()}
  }
  function draw(){const root=document.getElementById('pr-root');if(!root)return;if(!state.loaded){root.textContent='Loading pricing…';return}root.innerHTML=shell()}
@@ -208,7 +219,11 @@ window.PersenPricingUI=(()=>{
    try{await act(b)}catch(err){CC().toast(String(err?.message||err||'Something went wrong.').slice(0,200))}finally{busy=false;if(document.body.contains(b))b.disabled=false}
   });
   document.addEventListener('change',e=>{if(e.target.matches?.('[data-pr="showcost"]')){showCost=e.target.checked;draw()}if(e.target.matches?.('#pr-quote select[name="garment"],#pr-quote select[name^="spot_"]')){readQuote();draw()}if(e.target.matches?.('#pr-root select[name^="sheet_"]')){sheetSpots[e.target.name.slice(6)]=e.target.value;draw()}});
-  document.addEventListener('input',e=>{if(e.target.closest?.('#pr-quote')||e.target.closest?.('#pr-make')){readQuote();if(e.target.closest('#pr-quote')){const o=document.getElementById('pr-quote-out');if(o)o.innerHTML=quoteOut(S())}}});
+  document.addEventListener('input',e=>{const fd=e.target.dataset?.prFind;if(fd){const words=String(e.target.value||'').toLowerCase().split(/\s+/).filter(Boolean);
+    if(fd==='rows')for(const tr of document.querySelectorAll('#pr-garments tr[data-row]'))tr.hidden=!words.every(w=>tr.dataset.search.includes(w));
+    if(fd==='garment'){const sel=document.querySelector('#pr-quote select[name="garment"]'),hits=words.length?P().findGarments(S(),e.target.value).map(g=>g.id):null;if(sel){for(const o of sel.options)o.hidden=!!hits&&!hits.includes(o.value);if(hits&&hits.length&&!hits.includes(sel.value)){sel.value=hits[0];readQuote();draw();const fi=document.querySelector('#pr-quote [data-pr-find="garment"]');if(fi){fi.value=words.join(' ');fi.focus()}}}}
+    return}
+   if(e.target.closest?.('#pr-quote')||e.target.closest?.('#pr-make')){readQuote();if(e.target.closest('#pr-quote')){const o=document.getElementById('pr-quote-out');if(o)o.innerHTML=quoteOut(S())}}});
  }
  async function mount(){wire();if(!state.loaded){draw();await load()}draw()}
  return Object.freeze({view,mount,_state:()=>state});

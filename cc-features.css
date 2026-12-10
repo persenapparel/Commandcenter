@@ -234,3 +234,9 @@ tr.pr-loss td{background:#fff4f2}tr.pr-thin td{background:#fffaf0}
 .pd-total{font-weight:800;margin:0}.pd-err{color:#a32020;font-weight:700;margin:0}
 .btn.danger{background:#b4231a;color:#fff;border:0}
 @media(max-width:640px){.pd-lf>span{position:static;width:auto;height:auto;overflow:visible;clip:auto;display:block;font-size:12px;font-weight:700;color:#5b6f8c}.pd-line{grid-template-columns:1fr 1fr;padding:8px;border:1px solid #e3e9f2;border-radius:10px}.pd-line-head{display:none}.pd-line button{justify-self:end}}
+/* Pricing: catalog categories, search and owner-set prices (Dec 10) */
+.pr-sheet tr.pr-cat th{background:#eef3fa;text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#33465e}
+.pr-findrow{display:flex;gap:8px;align-items:center;margin:6px 0 4px;max-width:420px}
+.pr-findrow input{flex:1;min-width:0;font:inherit;padding:8px 10px;border:1px solid #cfd8e3;border-radius:10px}
+.pr-cat-in{width:110px}
+.pr-mine{border:2px solid #174eb5;background:#f4f8ff}

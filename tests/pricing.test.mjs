@@ -111,3 +111,39 @@ test('design size: typed-in sizes and repeated sizes are priced by their real ar
   assert.equal(old.placements.find((p) => p.id === 'front').w, 4); assert.ok(old.placements.some((p) => p.id === 'front-full'));
   assert.equal(old.placements.find((p) => p.id === 'back').spot, 'back');
 });
+
+test('S&S catalog: searchable, grouped, and old saved lists still get the new items', () => {
+  const s = P.normalize({});
+  assert.ok(s.garments.length >= 50);
+  for (const id of ['g5000', 'g18500', 'st350', 'g8800', 'r112']) assert.ok(s.garments.some((g) => g.id === id), id);
+  assert.ok(P.findGarments(s, 'gildan 18500').some((g) => g.id === 'g18500'));
+  assert.ok(P.categories(s).includes('Polos') && P.categories(s).includes('Performance'));
+  const old = P.normalize({ garments: [{ id: 'tee', name: 'My tee', cost: 3 }], removed: ['g5000'] });
+  assert.equal(old.garments[0].name, 'My tee', 'owner garments stay first and unchanged');
+  assert.ok(!old.garments.some((g) => g.id === 'g5000'), 'removed items stay removed');
+  assert.ok(old.garments.some((g) => g.id === 'g18500'), 'new catalog items are added');
+});
+
+test('size add-ons 2XL +2.50, 3XL +4, 4XL +5.50, 5XL +7; older saved up2x/up3x still read', () => {
+  const li = P.lineItems({}, 'g5000', { M: 1, XXL: 1, XXXL: 1, XXXXL: 1, XXXXXL: 1 }, ['front-full']);
+  const by = Object.fromEntries(li.items.map((x) => [x.size, x.unit_price]));
+  assert.deepEqual([by.XXL - by.M, by.XXXL - by.M, by.XXXXL - by.M, by.XXXXXL - by.M], [2.5, 4, 5.5, 7]);
+  const old = P.normalize({ up2x: 3, up3x: 5 });
+  assert.equal(old.ups.XXL, 3); assert.equal(old.ups.XXXL, 5);
+  assert.equal(P.sizeKey('5XL'), 'XXXXXL');
+});
+
+test('100+ pieces: marked for the owner to price, with the bulk supplier hint; owner price is used', () => {
+  const q = P.quote({}, 'hoodie', 120, ['front-full']);
+  assert.equal(q.ownerPrice, true); assert.equal(q.bulkHint, 15);
+  assert.equal(P.quote({}, 'tee', 99, ['front-full']).ownerPrice, false);
+  const li = P.lineItems({}, 'tee', { M: 100, XXL: 20 }, ['front-full'], { price: 10 });
+  assert.equal(li.ownerSet, true);
+  assert.equal(li.items.find((x) => x.size === 'M').unit_price, 10);
+  assert.equal(li.items.find((x) => x.size === 'XXL').unit_price, 12.5);
+});
+
+test('hats and bags are one size: no size add-ons', () => {
+  const li = P.lineItems({}, 'r112', { S: 10, XXL: 2 }, ['front']);
+  assert.equal(li.items.length, 1); assert.equal(li.items[0].size, 'One size'); assert.equal(li.items[0].quantity, 12);
+});
