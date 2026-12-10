@@ -905,7 +905,7 @@ test('invoice numbers fall back to the old format until the database function ex
   try {
     const n = await convertEstimate(t);
     assert.match(n, /^PA-\d{4}-\d{9}$/);
-    assert.deepEqual(await t.writes('rpc', 'next_invoice_number'), [{ op: 'rpc', table: 'next_invoice_number' }]);
+    assert.deepEqual((await t.writes('rpc', 'next_invoice_number')).map(({ op, table }) => ({ op, table })), [{ op: 'rpc', table: 'next_invoice_number' }]);
   } finally { await t.close(); }
 });
 
@@ -1066,6 +1066,7 @@ test('Request payment from an invoice opens a ready message with every way to pa
   const t = await harness.open();
   try {
     await t.go('invoices');
+    await t.page.evaluate(() => document.querySelectorAll('.pd-more').forEach((d) => { d.open = true; })); // older buttons live under More options
     await t.page.click('[data-click="pay-request"][data-id="i1"]');
     await t.page.waitForSelector('#pay-i1 .tl-pre');
     const msgText = await t.page.textContent('#pay-i1 .tl-pre');
@@ -1167,6 +1168,7 @@ test('Checkout view opens a customer-style order page; links copy when switched 
   const t = await harness.open();
   try {
     await t.go('invoices');
+    await t.page.evaluate(() => document.querySelectorAll('.pd-more').forEach((d) => { d.open = true; })); // older buttons live under More options
     const [popup] = await Promise.all([t.page.context().waitForEvent('page'), t.page.click('[data-click="checkout-view"][data-id="i1"]')]);
     await popup.waitForLoadState();
     const text = await popup.textContent('body');
@@ -1190,6 +1192,7 @@ test('Checkout link explains itself when links are not set up; paid claims show 
   const off = await harness.open({ fail: { invoice_checkout_links: { message: 'relation does not exist', code: '42P01' } } });
   try {
     await off.go('invoices');
+    await off.page.evaluate(() => document.querySelectorAll('.pd-more').forEach((d) => { d.open = true; })); // older buttons live under More options
     await off.page.click('[data-click="checkout-link"][data-id="i1"]');
     await waitForToast(off, /not switched on yet/);
     assert.equal(await off.page.$('.owner-load-issue'), null, 'a missing links table is not an error banner');
@@ -1200,6 +1203,7 @@ test('Checkout link explains itself when links are not set up; paid claims show 
   try {
     assert.match(await t.page.textContent('.cc-attention'), /Customer says they paid/);
     await t.go('invoices');
+    await t.page.evaluate(() => document.querySelectorAll('.pd-more').forEach((d) => { d.open = true; })); // older buttons live under More options
     assert.match(await t.page.textContent('.cc-claim'), /paid with Venmo/);
     await t.go('tools');
     await t.page.click('[data-tl="tab"][data-id="payments"]');
@@ -1254,6 +1258,7 @@ test('New invoice with a 50% deposit writes the deposit line; cards and checkout
   try {
     assert.match(await t2.page.textContent('.cc-attention'), /Deposit not paid yet/);
     await t2.go('invoices');
+    await t2.page.evaluate(() => document.querySelectorAll('.pd-more').forEach((d) => { d.open = true; })); // older buttons live under More options
     assert.match(await t2.page.textContent('.cc-dep'), /50% deposit: \$140\.00 still due/);
     const [popup] = await Promise.all([t2.page.context().waitForEvent('page'), t2.page.click('[data-click="checkout-view"][data-id="i1"]')]);
     await popup.waitForLoadState();
@@ -1272,6 +1277,7 @@ test('Ticket prints here on a computer; on "send to station" it queues a job', a
   const t = await harness.open();
   try {
     await t.go('invoices');
+    await t.page.evaluate(() => document.querySelectorAll('.pd-more').forEach((d) => { d.open = true; })); // older buttons live under More options
     await t.page.click('[data-click="thermal"][data-kind="ticket"][data-id="i1"]');
     await t.page.waitForFunction(() => [...document.querySelectorAll('iframe[srcdoc]')].some((f) => /ORDER TICKET/.test(f.srcdoc)));
     assert.equal((await t.writes('insert', 'cc_print_jobs')).length, 0);
@@ -1432,6 +1438,119 @@ test('Pricing: any design size, e.g. a 10x10 front only or a custom size, change
     await waitForToast(t, /created as a draft/);
     const ins = (await t.writes('insert', 'business_invoices'))[0]?.payload;
     assert.match(ins.line_items[0].description, /Front \(custom\) 11"×13" \+ Left sleeve: Sleeve 3"×3"/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+// ---- Estimates & invoices: PIN approval, edit, delete, send (owner request, Dec 10) ----
+async function openInvoices(t) { await t.go('invoices'); await t.page.waitForSelector('.pd-bar'); }
+async function stubOpen(t) { await t.page.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(String(u || '')); return { document: { write() {}, close() {} }, focus() {}, print() {} }; }; }); }
+test('Invoices: clean main buttons, old options kept under More, nothing approved without the PIN', async () => {
+  const t = await harness.open();
+  try {
+    await openInvoices(t);
+    const bar = await t.page.textContent('.pd-bar');
+    assert.match(bar, /Not approved yet/); assert.match(bar, /Edit/); assert.match(bar, /Approve & send/); assert.match(bar, /Invoice PDF/); assert.match(bar, /Receipt PDF/); assert.match(bar, /Epson receipt/); assert.match(bar, /Delete/);
+    assert.equal(await t.page.$eval('.pd-more', (d) => d.open), false);
+    assert.ok(await t.page.$('.pd-more [data-form="invoice-status"]'), 'old status form kept');
+    assert.ok(await t.page.$('.pd-more [data-click="compose-invoice"]'), 'old compose kept');
+    await t.page.click('[data-pd="approve"][data-id="i1"]');
+    await t.page.waitForSelector('#pd-approve');
+    assert.equal(await t.page.inputValue('#pd-approve [name=deposit]'), '50', 'big order starts at 50%');
+    await t.page.evaluate(() => { window.__fake.rpc.cc_approve_document = { data: { ok: false, error: 'Wrong PIN.' }, error: null }; });
+    await t.page.fill('#pd-approve [name=pin]', '11111');
+    await t.page.click('#pd-approve [type=submit]');
+    await t.page.waitForSelector('#pd-approve .pd-err');
+    assert.match(await t.page.textContent('#pd-approve .pd-err'), /Wrong PIN/);
+    assert.equal(await t.page.inputValue('#pd-approve [name=pin]'), '', 'PIN cleared');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+test('Invoices: approve with PIN, then send by Gmail or copy the link', async () => {
+  const t = await harness.open();
+  try {
+    await openInvoices(t); await stubOpen(t);
+    await t.page.evaluate(() => { window.__fake.rpc.cc_approve_document = { data: { ok: true, agreement_id: 'ag1' }, error: null }; });
+    await t.page.click('[data-pd="approve"][data-id="i1"]');
+    await t.page.selectOption('#pd-approve [name=deposit]', '25');
+    await t.page.fill('#pd-approve [name=pin]', '24680');
+    await t.page.click('#pd-approve [type=submit]');
+    await t.page.waitForSelector('#pd-send');
+    const call = (await t.writes('rpc', 'cc_approve_document'))[0].payload;
+    assert.equal(call.p_id, 'i1'); assert.equal(call.p_pin, '24680'); assert.match(call.p_public_notes, /25%/); assert.ok(call.p_terms.length >= 20);
+    const link = await t.page.inputValue('#pd-send [name=url]');
+    assert.match(link, /checkout\.html#t=[a-f0-9]{48}$/);
+    assert.match(await t.page.inputValue('#pd-send [name=body]'), /Review and sign it: https:\/\/persenapparel\.com\/#\/account/);
+    await t.page.click('[data-pd="gmail"]');
+    const opened = await t.page.evaluate(() => window.__opened);
+    assert.ok(opened.some((u) => u.startsWith('https://mail.google.com/mail/?view=cm&fs=1&to=sam%40example.com&su=')), opened.join(' '));
+    assert.ok(opened.some((u) => u.includes(encodeURIComponent(link))));
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+test('Invoices: edit any time; delete needs the PIN', async () => {
+  const t = await harness.open();
+  try {
+    await openInvoices(t);
+    await t.page.evaluate(() => { window.__fake.rpc.cc_edit_document = { data: { ok: true, needs_approval: false }, error: null }; window.__fake.rpc.cc_delete_document = { data: { ok: true }, error: null }; });
+    await t.page.click('[data-pd="edit"][data-id="i1"]');
+    await t.page.waitForSelector('#pd-edit');
+    await t.page.fill('#pd-edit [name=l_name]', 'Jersey');
+    await t.page.fill('#pd-edit [name=l_qty]', '30');
+    await t.page.waitForFunction(() => /New total: \$600\.00/.test(document.getElementById('pd-total')?.textContent || ''));
+    await t.page.click('[data-pd="add-line"]');
+    const rows = await t.page.$$('#pd-lines .pd-line');
+    await (await rows[1].$('[name=l_name]')).fill('Setup fee');
+    await (await rows[1].$('[name=l_price]')).fill('25');
+    await t.page.click('#pd-edit [type=submit]');
+    await waitForToast(t, /Saved/);
+    const edit = (await t.writes('rpc', 'cc_edit_document'))[0].payload;
+    assert.equal(edit.p_id, 'i1');
+    assert.deepEqual(edit.p_changes.line_items.map((x) => [x.name, x.quantity, x.unit_price]), [['Jersey', 30, 20], ['Setup fee', 1, 25]]);
+    await t.page.click('[data-pd="delete"][data-id="i1"]');
+    await t.page.waitForSelector('#pd-delete');
+    await t.page.click('#pd-delete [type=submit]');
+    assert.equal((await t.writes('rpc', 'cc_delete_document')).length, 0, 'no delete without PIN');
+    await t.page.fill('#pd-delete [name=pin]', '24680');
+    await t.page.click('#pd-delete [type=submit]');
+    await waitForToast(t, /deleted/);
+    assert.equal((await t.writes('rpc', 'cc_delete_document'))[0].payload.p_pin, '24680');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+test('Invoices: a clear message if the database part is not switched on yet; receipt PDF uses the classic look', async () => {
+  const t = await harness.open();
+  try {
+    await openInvoices(t); await stubOpen(t);
+    await t.page.evaluate(() => { window.__fake.rpc.cc_delete_document = { data: null, error: { message: 'Could not find the function public.cc_delete_document', code: 'PGRST202' } }; });
+    await t.page.click('[data-pd="delete"][data-id="i1"]');
+    await t.page.fill('#pd-delete [name=pin]', '24680');
+    await t.page.click('#pd-delete [type=submit]');
+    await waitForToast(t, /switched on in the database/);
+    await t.page.keyboard.press('Escape');
+    const html = await t.page.evaluate(() => window.PersenClassic.html(window.PersenCC.data().invoices[0], { paid: 100, balance: 380, receipt: true, payments: [{ amount: 100, method: 'Cash', received_on: '2026-11-15' }] }));
+    assert.match(html, /RECEIPT/); assert.match(html, /Balance: \$380\.00/); assert.match(html, /Print \/ Save as PDF/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+test('Receipts and estimates: receipt PDF in the classic invoice look; estimates get approve, edit, delete and make invoice', async () => {
+  const d = sampleData();
+  d.payment_receipts = [{ id: 'r1', receipt_number: 'PA-R-1', source_type: 'invoice', source_payment_id: 'pay1', invoice_id: 'i1', customer_name: 'Sam Rivera', customer_email: 'sam@example.com', document_number: 'PA-2026-000000001', document_title: 'Invoice PA-2026-000000001', line_items: [{ name: 'Jersey', quantity: 24, unit_price: 20 }], subtotal: 480, discount_amount: 0, shipping: 0, tax_amount: 0, total: 480, payment_amount: 100, total_paid: 100, balance_due: 380, payment_method: 'Cash', payment_date: '2026-11-15', created_at: '2026-11-15T10:00:00Z' }];
+  d.business_invoices.push({ id: 'e1', invoice_number: 'PA-2026-000000002', document_type: 'Estimate', status: 'Draft', total: 90, customer_name: 'Lee', customer_email: 'lee@example.com', line_items: [{ name: 'Hoodie', quantity: 2, unit_price: 45 }], created_at: '2026-12-01T10:00:00Z' });
+  const t = await harness.open({ tables: d });
+  try {
+    await t.go('receipts');
+    await t.page.waitForSelector('[data-pd="receipt-pdf-r"][data-id="r1"]');
+    await t.page.evaluate(() => { window.__written = ''; window.open = () => ({ document: { write(h) { window.__written += h; }, close() {} } }); });
+    await t.page.click('[data-pd="receipt-pdf-r"][data-id="r1"]');
+    const html = await t.page.evaluate(() => window.__written);
+    assert.match(html, /RECEIPT/); assert.match(html, /PA-2026-000000001/); assert.match(html, /Balance: \$380\.00/); assert.match(html, /border-bottom:4px solid #174eb5/);
+    await t.go('estimates');
+    await t.page.waitForSelector('.pd-bar [data-pd="approve"][data-id="e1"]');
+    const bar = await t.page.textContent('.pd-bar:has([data-id="e1"])');
+    assert.match(bar, /Estimate PDF/); assert.match(bar, /Make invoice/); assert.match(bar, /Edit/); assert.match(bar, /Delete/);
+    await t.page.click('[data-pd="approve"][data-id="e1"]');
+    await t.page.waitForSelector('#pd-approve');
+    assert.equal(await t.page.$('#pd-approve [name=deposit]'), null, 'estimates have no deposit');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });

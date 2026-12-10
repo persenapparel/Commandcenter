@@ -1,0 +1,25 @@
+'use strict';
+// The classic Persen Apparel invoice look (the original "Print / PDF" page), shared by the dashboard
+// and the customer's pay page so every printed invoice, estimate and receipt looks the same.
+// Pure rendering: all text is escaped. opts: {logo, paid, balance, payments:[{amount,method,received_on}], receipt, signed}
+(function(root){
+ const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
+ const usd=n=>'$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const day=v=>{if(!v)return '';const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v));const d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date(v);return Number.isFinite(d.getTime())?d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):''};
+ const METHOD={venmo:'Venmo',apple_cash:'Apple Cash',cash_check:'Cash or check'};
+ const CSS='body{font:15px Arial,sans-serif;color:#172b42;margin:50px;max-width:900px}header{display:flex;align-items:center;gap:16px;border-bottom:4px solid #174eb5;padding-bottom:18px}header img{width:90px;height:90px}h1{font-size:34px}table{width:100%;border-collapse:collapse;margin:30px 0}th,td{padding:12px;text-align:left;border-bottom:1px solid #d6e0ec}th{background:#eef4fa} .totals{text-align:right;font-size:17px}.total{font-size:27px;font-weight:bold}small{color:#5f6d7c}.note{white-space:pre-wrap}.stamp{display:inline-block;border:3px solid #1d6b43;color:#1d6b43;font-weight:800;font-size:22px;padding:4px 14px;border-radius:8px;transform:rotate(-4deg)}.pays td{padding:8px 12px}@media print{button{display:none}body{margin:20px}}@media(max-width:600px){body{margin:18px}header img{width:60px;height:60px}h1{font-size:26px}th,td{padding:8px}}';
+ function html(inv,opts={}){
+  const lines=Array.isArray(inv.line_items)?inv.line_items:[];
+  const est=inv.document_type==='Estimate',kind=est?'Estimate':'Invoice';
+  const paid=Number(opts.paid||0),balance=opts.balance!=null?Number(opts.balance):Math.max(0,Number(inv.total||0)-paid);
+  const pays=Array.isArray(opts.payments)?opts.payments:[];
+  const title=opts.receipt?'RECEIPT':kind.toUpperCase();
+  const stamp=!est&&Number(inv.total)>0&&balance<=0?'<span class="stamp">PAID</span>':'';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(opts.receipt?'Receipt ':'')}${esc(inv.invoice_number)} | Persen Apparel</title><style>${CSS}</style></head><body><header>${opts.logo?`<img src="${esc(opts.logo)}" alt="Persen Apparel logo">`:''}<div><strong>PERSEN APPAREL</strong><p>Custom apparel · Long Island, New York<br>luke@persenapparel.com · (631) 644-0633</p></div></header><h1>${title} ${stamp}</h1><p><strong>${esc(inv.invoice_number)}</strong> &nbsp; ${esc(opts.receipt?(balance<=0?'Paid in full':'Payment received'):inv.status||'')}<br><small>Created ${esc(day(inv.created_at))}${est?' · Valid until ':' · Due '}${esc(day(inv.due_date)||'As agreed')}</small></p><p><strong>Bill to:</strong><br>${esc(inv.customer_name)}<br>${esc(inv.customer_organization)}${inv.customer_email?'<br>'+esc(inv.customer_email):''}</p><table><thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Amount</th></tr></thead><tbody>${lines.map(l=>`<tr><td><b>${esc(l.name||l.description)}</b>${l.description&&l.name?'<br>'+esc(l.description):''}${l.size?'<br>Size: '+esc(l.size):''}${l.design?'<br>Design: '+esc(l.design):''}</td><td>${esc(l.quantity)}</td><td>${usd(l.unit_price)}</td><td>${usd(Number(l.quantity||0)*Number(l.unit_price||0))}</td></tr>`).join('')}</tbody></table><div class="totals">Subtotal: ${usd(inv.subtotal)}<br>Discount${inv.discount_type==='Percent'?' ('+esc(Number(inv.discount_value))+'%)':''}: −${usd(inv.discount_amount||0)}<br>Shipping: ${usd(inv.shipping)}<br>Tax: ${usd(inv.tax_amount)}<p class="total">Total: ${usd(inv.total)}</p>${!est?`<p>Payments received: ${usd(paid)}<br>Balance: ${usd(balance)}</p>`:''}</div>${pays.length?`<h3>Payments</h3><table class="pays"><tbody>${pays.map(p=>`<tr><td>${esc(day(p.received_on||p.payment_date))}</td><td>${esc(METHOD[p.method]||p.method||'')}</td><td>${usd(p.amount??p.payment_amount)}</td></tr>`).join('')}</tbody></table>`:''}<p class="note">${esc(inv.public_notes)}</p>${opts.signed?'<p><small>Agreement signed by Persen Apparel and the customer.</small></p>':''}<small>${opts.receipt?'Thank you for your order!':'Questions about this '+kind.toLowerCase()+'? Call or text (631) 644-0633.'}</small><p><button onclick="window.print()">Print / Save as PDF</button></p></body></html>`;
+ }
+ // Opens the page in a new window; returns false if pop-ups are blocked.
+ function open(inv,opts){const w=window.open('','_blank','width=850,height=920');if(!w)return false;w.document.write(html(inv,opts));w.document.close();return true}
+ const api=Object.freeze({html,open,CSS});
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ if(root)root.PersenClassic=api;
+})(typeof window!=='undefined'?window:null);

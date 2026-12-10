@@ -40,7 +40,7 @@ export function sampleData() {
 //  - insert adds the rows to tables[table]; delete with .eq('id', x) removes that row. Reads ignore filters.
 function fakeSupabaseSource(options) {
   return `(() => {
-  const fake = window.__fake = { tables: ${JSON.stringify(options.tables || {})}, fail: ${JSON.stringify(options.fail || {})}, emptyWrites: {}, calls: [] };
+  const fake = window.__fake = { tables: ${JSON.stringify(options.tables || {})}, fail: ${JSON.stringify(options.fail || {})}, emptyWrites: {}, calls: [], rpc: {} };
   let nextId = 1;
   const USER = { id: '${OWNER_ID}', email: 'owner@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' };
   function builder(table) {
@@ -78,7 +78,7 @@ function fakeSupabaseSource(options) {
   }
   const client = {
     from: (table) => builder(table),
-    rpc: async (name) => { fake.calls.push({ op: 'rpc', table: name }); return { data: null, error: null }; },
+    rpc: async (name, args) => { fake.calls.push({ op: 'rpc', table: name, payload: args }); const r = fake.rpc && fake.rpc[name]; if (r) return typeof r === 'function' ? r(args) : r; return { data: null, error: null }; },
     auth: {
       getUser: async () => ({ data: { user: USER }, error: null }),
       getSession: async () => ({ data: { session: { access_token: 'fake.jwt.token', user: USER } }, error: null }),

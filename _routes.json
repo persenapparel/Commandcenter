@@ -17,6 +17,8 @@
     "/checkout.html",
     "/checkout.js",
     "/checkout-view.js",
+    "/invoice-classic.js",
+    "/doc-actions.js",
     "/cc-features.css",
     "/config.js",
     "/followups.js",

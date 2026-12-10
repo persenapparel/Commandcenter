@@ -212,3 +212,25 @@ tr.pr-loss td{background:#fff4f2}tr.pr-thin td{background:#fffaf0}
 .pr-wh input{width:76px}
 .pr-sheet-pick{gap:16px}
 .pr-h3{margin:16px 0 4px;font-size:15px}
+/* Estimates & invoices: main buttons + dialogs (doc-actions.js) */
+.pd-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.pd-state{display:inline-flex;align-items:center;padding:5px 11px;border-radius:99px;font-size:13px;font-weight:700;background:#eef2f8;color:#33507a}
+.pd-state.waiting{background:#fff4dc;color:#8a5a00}.pd-state.signed{background:#dff3e8;color:#1d6b43}.pd-state.void{background:#f3e3e3;color:#8a2020}
+.pd-del{color:#a32020}
+.pd-more{margin:6px 0 10px}.pd-more>summary{cursor:pointer;font-weight:700;color:#33507a;padding:6px 0}
+.pd-dialog{border:0;border-radius:18px;padding:0;width:min(760px,96vw);max-height:92vh;box-shadow:0 24px 60px rgba(11,27,51,.3)}
+.pd-dialog::backdrop{background:rgba(11,27,51,.45)}
+.pd-close-row{display:flex;justify-content:flex-end;padding:10px 10px 0}
+.pd-body{padding:0 22px 22px}.pd-body h2{margin:0 0 6px}
+.pd-form{display:grid;gap:12px}.pd-form label{display:grid;gap:4px}.pd-form label>span{font-weight:700;font-size:13px;color:#33507a}
+.pd-form input,.pd-form select,.pd-form textarea{font:inherit;padding:9px 10px;border:1px solid #cfd9e7;border-radius:10px;width:100%;box-sizing:border-box;background:#fff}
+.pd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.pd-fs{border:1px solid #e3e9f2;border-radius:12px;padding:10px}
+.pd-line{display:grid;grid-template-columns:1.4fr 1.2fr .8fr 1.1fr .6fr .8fr auto;gap:6px;margin-bottom:6px;align-items:center}
+.pd-line-head{font-size:12px;font-weight:700;color:#5b6f8c}
+.pd-lf{display:block;position:relative}.pd-lf>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pd-pin input{font-size:22px;letter-spacing:.3em;max-width:220px}
+.pd-actions{display:flex;flex-wrap:wrap;gap:8px}
+.pd-total{font-weight:800;margin:0}.pd-err{color:#a32020;font-weight:700;margin:0}
+.btn.danger{background:#b4231a;color:#fff;border:0}
+@media(max-width:640px){.pd-lf>span{position:static;width:auto;height:auto;overflow:visible;clip:auto;display:block;font-size:12px;font-weight:700;color:#5b6f8c}.pd-line{grid-template-columns:1fr 1fr;padding:8px;border:1px solid #e3e9f2;border-radius:10px}.pd-line-head{display:none}.pd-line button{justify-self:end}}

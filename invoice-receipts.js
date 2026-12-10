@@ -83,6 +83,11 @@
       if (original.parentElement.querySelector('[data-boutique-receipt]')) continue;
       const button = createButton('Print 80mm Boutique', 'official-receipt', original.dataset.id, 'primary');
       original.after(button);
+      // Same receipt as a full-page PDF in the classic invoice look (doc-actions.js).
+      const pdf = document.createElement('button');
+      pdf.type = 'button'; pdf.className = 'btn ghost sm'; pdf.textContent = '📄 Receipt PDF';
+      pdf.dataset.pd = 'receipt-pdf-r'; pdf.dataset.id = original.dataset.id;
+      button.after(pdf);
     }
   }
 
