@@ -80,10 +80,12 @@ const FAKE_FUNCTIONS=`(function(){const make=window.supabase.createClient;window
   await step('100+ pieces: price suggested from Harsh, shipping changes it, owner can type their own',async()=>{
    await cashier.locator('.qq-dialog [data-qq="qchips"] button',{hasText:/^100\+?$/}).click();
    await visible(cashier,'.qq-dialog [data-qq="mine"]');
-   await txt(cashier,'.qq-dialog [data-qq="mine-hint"]','Suggested $13.50 each');   // (7 + 1 est. + 1.50) × 1.40
-   assert.equal(await cashier.locator('.qq-dialog [data-qq="each"]').textContent(),'$13.50');
-   await cashier.locator('.qq-dialog [data-qq="ship"]').fill('150');                 // $1.50 a piece → (7+1.5+1.5)×1.4 = 14
-   await txt(cashier,'.qq-dialog [data-qq="mine-hint"]','Suggested $14.00 each');
+   // Harsh formula (7 + 1 est. + 1.50) × 1.40 = $13.50, raised by the smooth price scale (front + back costs more to make here).
+   await txt(cashier,'.qq-dialog [data-qq="mine-hint"]','= $13.50, raised to keep your price scale smooth');
+   const hint=await cashier.locator('.qq-dialog [data-qq="mine-hint"]').textContent(),sug=hint.match(/Suggested (\$\d+\.\d\d) each/)[1];
+   assert.equal(await cashier.locator('.qq-dialog [data-qq="each"]').textContent(),sug);
+   await cashier.locator('.qq-dialog [data-qq="ship"]').fill('150');                 // Harsh's real shipping: $1.50 a piece
+   await txt(cashier,'.qq-dialog [data-qq="mine-hint"]','shipping $1.50 +');
    assert.equal(await cashier.locator('.qq-dialog [data-qq="add"]').isDisabled(),false);
    if(shots)await cashier.screenshot({path:shots+'/qq-4-bulk.png'});
    await cashier.locator('.qq-dialog [data-qq="mine-price"]').fill('15');

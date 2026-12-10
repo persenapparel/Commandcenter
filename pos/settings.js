@@ -101,7 +101,8 @@
    {key:'ownerPriceMin',label:'You set the price from (pieces)',help:'At this many or more, Quick Quote asks for your price.',step:'1',min:2},
    {key:'smallOrderQty',label:'Orders under (pieces)',step:'1',min:1},
    {key:'smallOrderMargin',label:'…keep at least this profit (%)',help:'50 means the price is at least double your cost.',step:'1',min:0,max:85},
-   {key:'inPersonPct',label:'In-person discount (%)',help:'Quotes show the standard price this much higher, then take it off.',step:'1',min:0,max:50}
+   {key:'inPersonPct',label:'In-person discount (%)',help:'Quotes show the standard price this much higher, then take it off.',step:'1',min:0,max:50},
+   {key:'maxStepDrop',label:'Smooth price scale (%)',help:'Biggest drop from one quantity step to the next (1, 6, 12, 24, 48, 50, 100, 250, 500, 1000). Only raises prices. 0 = off.',step:'1',min:0,max:90}
   ]);
   // Size add-ons (customer price per piece). Older saved lists only had 2XL and 3XL+.
   if(!pricing.ups)pricing.ups=P.normalize(pricing).ups;delete pricing.up2x;delete pricing.up3x;
