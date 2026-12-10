@@ -2,8 +2,13 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
-## 2026-12-10: Estimates & invoices clean-up, PIN approval (built, waiting for the owner's OK)
-- Branch `claude/cc-approvals-20261210` (from live `main` `762a5d6`). Nothing applied to the live database or site yet.
+## 2026-12-10: Storefront checkout: account button was invisible (fix ready, not live)
+- On the checkout choice screen ("How would you like to check out?") the "Sign in or create an account" button had dark green text on a dark green button, so customers could not see it. Fixed in `campaign/store.css`; the guest form's account link now also keeps the bag. Guest checkout unchanged.
+- Branch `fix/checkout-account-button-20261210` (`05d3ede`) on `persenapparel/website`. Checked on the live site with the new files swapped in (phone size, no errors); storefront tests 6/6. Publishing to persenapparel.com was refused by the session's permission check; it needs the owner's OK.
+
+## 2026-12-10: Estimates & invoices clean-up, PIN approval (LIVE)
+- **Live (owner said "okay"):** database change `cc_owner_approvals` applied to the storefront project; owner PIN set (stored only as a hash); `main` fast-forwarded to `99e3419`. Live database check in a thrown-away transaction: wrong PIN refused, right PIN approved, edit returned it to Draft with the new total, delete worked. Live site: new files load (200), no page errors; the pay page loads the classic print.
+- Branch `claude/cc-approvals-20261210` (from live `main` `762a5d6`).
 - **Each estimate/invoice** shows a status ("Not approved yet", "Approved · waiting for the customer to sign", "Customer signed ✓") and the main buttons: Edit, Approve & send, PDF, Receipt PDF, Epson receipt, Make invoice (estimates), Delete. Every older button and form is kept under "More options".
 - **Approve & send** asks for the owner's PIN. The PIN is Persen Apparel's signature; the customer then signs with their email on persenapparel.com (estimates too). Pick the deposit while approving: orders of $250 or more start at 50%, smaller ones at full payment. Then send it: Gmail opens a filled-in draft, or copy the link or the message. "Send from updates email" shows as not set up yet: it needs the email service key on the storefront project.
 - **Edit any time.** If it was approved or signed, saving puts it back to "not approved": approve again and the customer signs the new version. Payments stay.
@@ -12,7 +17,7 @@ Significant changes to the Persen Apparel Command Center and POS. Newest first.
 - **Receipts:** "Receipt PDF" in the classic invoice look on invoices and the Receipts page; the Epson receipt and the old print stay.
 - **Database (`supabase/storefront/cc_owner_approvals.sql`)**: PIN stored only as a bcrypt hash (5 wrong tries = 15-minute lock); approve / edit / delete functions; one active agreement per document; estimates can be signed. Tested on a local copy of the production schema (`tests/sql`, 40+ checks). Rollback notes in `cc_owner_approvals_ROLLBACK.sql`.
 
-## 2026-12-10: Pricing page built (waiting for the owner's OK to publish)
+## 2026-12-10: Pricing page (LIVE since `762a5d6`)
 - **Update 2:** you can now price any design size. Each spot (front, back, left sleeve, right sleeve) takes a saved size (left chest 4.5×4.5, full front 10×10, oversized front 12×14, full back 10×10, oversized back 12×16, back neck 3×3, sleeve 3×3, down the sleeve 3×12) or a custom width × height. The cost uses the real area on the gang sheet, and the invoice line names each print and its size. The price sheet lets you pick the front and back sizes. Sizes can be renamed and resized on Costs & profit. Tests: unit 12/12, browser 70/70.
 - **Update (`f600a10`, same branch, still not live), from the owner's notes:**
   - **Blanks to order:** link each garment to an inventory blank (My garments) or pick one on the quote. The quote lists each size's need, what Inventory has and how many to order, e.g. "Order 8 M, you already have 2". If inventory covers it, it says "Don't order blanks". Inventory counts are only read, never changed.
