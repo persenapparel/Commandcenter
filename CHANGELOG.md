@@ -2,6 +2,16 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-10: Estimates & invoices clean-up, PIN approval (built, waiting for the owner's OK)
+- Branch `claude/cc-approvals-20261210` (from live `main` `762a5d6`). Nothing applied to the live database or site yet.
+- **Each estimate/invoice** shows a status ("Not approved yet", "Approved · waiting for the customer to sign", "Customer signed ✓") and the main buttons: Edit, Approve & send, PDF, Receipt PDF, Epson receipt, Make invoice (estimates), Delete. Every older button and form is kept under "More options".
+- **Approve & send** asks for the owner's PIN. The PIN is Persen Apparel's signature; the customer then signs with their email on persenapparel.com (estimates too). Pick the deposit while approving: orders of $250 or more start at 50%, smaller ones at full payment. Then send it: Gmail opens a filled-in draft, or copy the link or the message. "Send from updates email" shows as not set up yet: it needs the email service key on the storefront project.
+- **Edit any time.** If it was approved or signed, saving puts it back to "not approved": approve again and the customer signs the new version. Payments stay.
+- **Delete with the PIN**, including payments, receipts, signatures and the pay link. A private backup copy is kept (owner-only log).
+- **Pay page:** once approved, the link opens. It asks the customer to sign first, then shows the ways to pay. When the customer signs, the document becomes Sent by itself. New "Invoice PDF" / "Receipt PDF" buttons use the classic invoice look.
+- **Receipts:** "Receipt PDF" in the classic invoice look on invoices and the Receipts page; the Epson receipt and the old print stay.
+- **Database (`supabase/storefront/cc_owner_approvals.sql`)**: PIN stored only as a bcrypt hash (5 wrong tries = 15-minute lock); approve / edit / delete functions; one active agreement per document; estimates can be signed. Tested on a local copy of the production schema (`tests/sql`, 40+ checks). Rollback notes in `cc_owner_approvals_ROLLBACK.sql`.
+
 ## 2026-12-10: Pricing page built (waiting for the owner's OK to publish)
 - **Update 2:** you can now price any design size. Each spot (front, back, left sleeve, right sleeve) takes a saved size (left chest 4.5×4.5, full front 10×10, oversized front 12×14, full back 10×10, oversized back 12×16, back neck 3×3, sleeve 3×3, down the sleeve 3×12) or a custom width × height. The cost uses the real area on the gang sheet, and the invoice line names each print and its size. The price sheet lets you pick the front and back sizes. Sizes can be renamed and resized on Costs & profit. Tests: unit 12/12, browser 70/70.
 - **Update (`f600a10`, same branch, still not live), from the owner's notes:**
