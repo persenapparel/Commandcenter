@@ -91,7 +91,7 @@ test('customer price is the same whoever makes it; only my cost and profit chang
 test('every price keeps at least the minimum profit per shirt', () => {
   const s = P.normalize({});
   for (const g of s.garments) for (const r of P.sheet(s, g.id, ['front', 'back'])) if (!r.bulk) assert.ok(r.profitEach >= s.minProfit - 0.001, g.id + ' ' + r.qty);
-  assert.equal(s.minProfit, 6);
+  assert.equal(s.minProfit, 4);
 });
 
 test('blanks to order subtract what inventory already has, any size spelling', () => {
@@ -153,21 +153,20 @@ test('hats and bags are one size: no size add-ons', () => {
   assert.equal(li.items.length, 1); assert.equal(li.items[0].size, 'One size'); assert.equal(li.items[0].quantity, 12);
 });
 
-test('orders under 50 pieces always keep at least 50% profit, even if the tiers are set lower', () => {
-  for (const g of S.garments) for (const r of P.sheet(S, g.id, ['front-full'], [1, 6, 12, 24, 48])) assert.ok(r.price >= 2 * r.costEach - 0.01, `${g.id} q${r.qty}`);
-  const low = P.normalize({ tiers: [{ min: 1, margin: 20 }] });
+test('the optional small-order floor still works when the owner turns it on (off by default since Dec 11)', () => {
+  assert.equal(S.smallOrderQty, 1); assert.equal(S.smallOrderMargin, 0);
+  const low = P.normalize({ tiers: [{ min: 1, margin: 20 }], smallOrderQty: 50, smallOrderMargin: 50, pricingVersion: 3 });
   assert.ok(P.quote(low, 'tee', 49, ['front-full']).marginPct >= 50);
   assert.equal(P.quote(low, 'tee', 50, ['front-full']).tier.margin, 20);
 });
 
-test('every quantity 1-99: never more per piece than a smaller order, and under 50 pieces at least 50% profit', () => {
+test('every quantity 1-99: never more per piece than a smaller order, and at least the minimum profit', () => {
   for (const g of S.garments) for (const ids of [['front'], ['front-full'], ['front', 'back']]) {
     let prev = Infinity;
     for (let n = 1; n < S.ownerPriceMin; n++) {
       const r = P.quote(S, g.id, n, ids);
       assert.ok(r.price <= prev, `${g.id} ${ids} ${n}: ${r.price} > ${prev}`); prev = r.price;
       assert.ok(r.price - r.costEach >= S.minProfit - 0.01);
-      if (n < 50) assert.ok(r.price >= 2 * r.costEach - 0.01, `${g.id} ${ids} ${n}`);
     }
   }
 });
@@ -188,27 +187,28 @@ test('100+ bulk price: supplier cost + shipping + handling, plus profit by order
   const s = P.normalize({ maxStepDrop: 0 }); // the Harsh formula on its own (smooth scale off)
   // Owner's numbers: tee $7, long sleeve $10, hoodie $12 DTF / $17 embroidery; $1.50 handling; $1 shipping estimate.
   const tee = P.quote(s, 'g5000', 100, ['front-full']);
-  assert.deepEqual([tee.bulk.base, tee.bulk.ship, tee.bulk.handling, tee.bulk.markupPct], [7, 1, 1.5, 40]);
-  assert.equal(tee.price, 13.5);           // (7 + 1 + 1.5) × 1.40 = 13.30 → 13.50
-  assert.equal(tee.bulk.youEach, 5.5);     // handling 1.50 + profit 4.00
-  assert.equal(P.quote(s, 'g5400', 100, ['front-full']).price, 17.5);   // (10+1+1.5)×1.4 = 17.50
-  assert.equal(P.quote(s, 'g18500', 100, ['front-full']).price, 20.5);  // (12+1+1.5)×1.4 = 20.30 → 20.50
+  assert.deepEqual([tee.bulk.base, tee.bulk.ship, tee.bulk.handling, tee.bulk.markupPct], [7, 1, 1.5, 25]);
+  assert.equal(tee.price, 12);             // (7 + 1 + 1.5) × 1.25 = 11.88 → 12.00
+  assert.equal(tee.bulk.youEach, 4);       // handling 1.50 + profit 2.50
+  assert.equal(P.quote(s, 'g5400', 100, ['front-full']).price, 16);     // (10+1+1.5)×1.25 = 15.63 → 16.00
+  // Hoodies are raised 15% (they sell for more everywhere): (12+1+1.5)×1.25×1.15 = 20.84 → 21.00
+  assert.equal(P.quote(s, 'g18500', 100, ['front-full']).price, 21);
   const emb = P.quote(s, 'g18500', 100, ['front'], 'best', undefined, { deco: 'emb' });
-  assert.equal(emb.bulk.deco, 'emb'); assert.equal(emb.price, 27.5);   // (17+1+1.5)×1.4 = 27.30 → 27.50
+  assert.equal(emb.bulk.deco, 'emb'); assert.equal(emb.price, 28.5);   // (17+1+1.5)×1.25×1.15 = 28.03 → 28.50
   // Profit steps down as orders get bigger.
-  assert.deepEqual([100, 250, 500, 1000].map((q) => P.quote(s, 'g5000', q, ['front-full']).price), [13.5, 13, 12.5, 12]);
+  assert.deepEqual([100, 250, 500, 1000].map((q) => P.quote(s, 'g5000', q, ['front-full']).price), [12, 11.5, 11, 11]);
   // Real shipping for the order is split across the pieces.
   const shipped = P.quote(s, 'g5000', 100, ['front-full'], 'best', undefined, { shipping: 150 });
-  assert.equal(shipped.bulk.ship, 1.5); assert.equal(shipped.bulk.shipEstimated, false); assert.equal(shipped.price, 14);
+  assert.equal(shipped.bulk.ship, 1.5); assert.equal(shipped.bulk.shipEstimated, false); assert.equal(shipped.price, 12.5);
   // Picking "make it myself" keeps the in-house price.
   assert.equal(P.quote(s, 'g5000', 100, ['front-full'], 'inhouse').bulk, null);
 });
 test('100+ invoice lines: same size add-ons as the supplier, embroidery named, owner price wins', () => {
   const li = P.lineItems({}, 'g18500', { M: 80, L: 18, XXL: 2 }, ['front'], { deco: 'emb', shipping: 100 });
   assert.equal(li.items[0].description.startsWith('Embroidery'), true);
-  const each = li.quote.price;               // (17 + 1 + 1.5) × 1.4 = 27.30 → 27.50
-  assert.equal(each, 27.5);
-  assert.equal(li.items.find((x) => x.size === 'XXL').unit_price, 30);
+  const each = li.quote.price;               // (17 + 1 + 1.5) × 1.25 × 1.15 = 28.03 → 28.50
+  assert.equal(each, 28.5);
+  assert.equal(li.items.find((x) => x.size === 'XXL').unit_price, 31);
   assert.equal(li.cost, 100 * 18 + 2 * 2.5, 'supplier cost + shipping, plus the 2XL fee he charges');
   const mine = P.lineItems({}, 'g18500', { M: 100 }, ['front'], { deco: 'emb', price: 30 });
   assert.equal(mine.ownerSet, true); assert.equal(mine.items[0].unit_price, 30);
@@ -242,9 +242,31 @@ test('smooth price scale: each quantity step is at most 20% cheaper than the one
     }
   }
   // Tee front + back: no cliff at 100 any more.
-  assert.deepEqual(P.sheet(on, 'g5000', ['front-full', 'back'], [48, 50, 100, 250, 500, 1000]).map((r) => r.price), [23, 19, 15.5, 13, 12.5, 12]);
+  assert.deepEqual(P.sheet(on, 'g5000', ['front-full', 'back'], [48, 50, 100, 250, 500, 1000]).map((r) => r.price), [18, 17.5, 14, 11.5, 11, 11]);
   // A single quote agrees with the price sheet, and says when it was raised.
   const q = P.quote(on, 'g5000', 100, ['front-full', 'back']);
-  assert.equal(q.price, 15.5); assert.equal(q.smoothed, true); assert.equal(q.bulk.formulaPrice, 13.5); assert.equal(q.bulk.youEach, 7.5);
-  assert.equal(P.quote(on, 'g5000', 73, ['front-full', 'back']).price, 19);
+  assert.equal(q.price, 14); assert.equal(q.smoothed, true); assert.equal(q.bulk.formulaPrice, 12); assert.equal(q.bulk.youEach, 6);
+  assert.equal(P.quote(on, 'g5000', 73, ['front-full', 'back']).price, 17.5);
+});
+
+test('Dec 11 market prices: old starting profit numbers are upgraded, numbers the owner changed are kept', () => {
+  const OLD = [[1, 55], [6, 50], [12, 50], [24, 50], [48, 50], [50, 40], [100, 35], [250, 32], [500, 30]].map(([min, margin]) => ({ min, margin }));
+  const s = P.normalize({ tiers: OLD, smallOrderQty: 50, smallOrderMargin: 50, minProfit: 6, india: { minQty: 24 } });
+  assert.deepEqual(s.tiers, P.DEFAULTS.tiers); assert.equal(s.smallOrderQty, 1); assert.equal(s.smallOrderMargin, 0);
+  assert.equal(s.minProfit, 4); assert.equal(s.fleeceExtra, 15); assert.equal(s.pricingVersion, 3);
+  const kept = P.normalize({ tiers: [{ min: 1, margin: 60 }], smallOrderQty: 30, smallOrderMargin: 45, minProfit: 5 });
+  assert.equal(kept.tiers[0].margin, 60); assert.equal(kept.smallOrderQty, 30); assert.equal(kept.minProfit, 5);
+  const again = P.normalize({ ...s, minProfit: 6, smallOrderQty: 50, smallOrderMargin: 50 });
+  assert.equal(again.minProfit, 6, 'after the upgrade, a 6 typed in stays 6'); assert.equal(again.smallOrderQty, 50);
+});
+
+test('market check: everyday prices sit inside what local shops charge', () => {
+  const at = (id, ids, q) => P.quote(S, id, q, ids).price;
+  // Gildan tee, full front: 1 ≈ $15–25, 12 ≈ $12–15.50, 24 ≈ $10–13, 48 ≈ $9.50–12.
+  assert.deepEqual([1, 12, 24, 48].map((q) => at('g5000', ['front-full'], q)), [19, 15.5, 12.5, 12]);
+  // Gildan 18500 hoodie, full front: 12 ≈ $35–44, 24 ≈ $32–40, 48 ≈ $27–36.
+  assert.deepEqual([12, 24, 48].map((q) => at('g18500', ['front-full'], q)), [36.5, 32, 30.5]);
+  // Hoodies get the 15% raise, tees don't.
+  const flat = P.normalize({ fleeceExtra: 0 });
+  assert.ok(P.quote(flat, 'g18500', 24, ['front-full']).price < 32); assert.equal(P.quote(flat, 'g5000', 24, ['front-full']).price, 12.5);
 });

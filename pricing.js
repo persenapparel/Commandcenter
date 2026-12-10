@@ -86,18 +86,22 @@
   // Bulk supplier (Harsh). shippingEach = estimate per piece when the order's shipping isn't typed in.
   // handlingEach = the owner's handling fee per piece. markups = profit added on top of
   // (Harsh + shipping + handling), by order size. The owner checks and can change the price on every quote.
-  india:{minQty:100,extraPlacement:0,shippingEach:1,dutyPct:0,orderFee:0,leadDays:0,handlingEach:1.5,markups:[{min:100,pct:40},{min:250,pct:35},{min:500,pct:30},{min:1000,pct:25}]},
+  india:{minQty:100,extraPlacement:0,shippingEach:1,dutyPct:0,orderFee:0,leadDays:0,handlingEach:1.5,markups:[{min:100,pct:25},{min:250,pct:20},{min:500,pct:15},{min:1000,pct:12}]},
   bulkVersion:2,
+  // Market-checked prices (Dec 11): profit by order size, set to the top of what local shops charge.
+  pricingVersion:3,
+  // Hoodies, crewnecks, zips and quarter-zips sell for more everywhere: their price is raised by this %.
+  fleeceExtra:15,
   // One smooth price scale (owner, Dec 11): from one quantity step to the next (1, 6, 12, 24, 48, 50, 100,
   // 250, 500, 1000) the price per piece drops at most this %. Prices are only ever raised by it. 0 = off.
   maxStepDrop:20,
-  tiers:[{min:1,margin:55},{min:6,margin:50},{min:12,margin:50},{min:24,margin:50},{min:48,margin:50},{min:50,margin:40},{min:100,margin:35},{min:250,margin:32},{min:500,margin:30}],
-  // Owner rule (Dec 10): every order under 50 pieces keeps at least 50% of the price as profit,
-  // whatever the tiers say.
-  smallOrderQty:50,smallOrderMargin:50,
+  tiers:[{min:1,margin:52},{min:6,margin:47},{min:12,margin:43},{min:24,margin:38},{min:48,margin:36},{min:50,margin:34},{min:100,margin:30},{min:250,margin:28},{min:500,margin:26}],
+  // Optional floor: orders under smallOrderQty pieces keep at least smallOrderMargin % profit.
+  // Off since Dec 11 (owner: competitive prices); the tiers above already keep small orders profitable.
+  smallOrderQty:1,smallOrderMargin:0,
   // In-person discount shown on quotes: the standard price is shown higher, then this % comes off.
   inPersonPct:10,
-  minProfit:6,roundTo:0.5,up2x:2.5,up3x:4,
+  minProfit:4,roundTo:0.5,up2x:2.5,up3x:4,
   // Added to the customer's price per piece for bigger sizes.
   ups:{XXL:2.5,XXXL:4,XXXXL:5.5,XXXXXL:7},
   // At this many pieces or more the owner types the price (usually made by the bulk supplier).
@@ -108,7 +112,7 @@
  const size=(v,d)=>Math.min(30,Math.max(0.5,num(v,d)));
  // Fill in anything missing so older saved settings keep working.
  function normalize(s){
-  const d=clone(DEFAULTS),o=s&&typeof s==='object'?s:{};
+  const d=clone(DEFAULTS);let o=s&&typeof s==='object'?s:{};
   const out={...d,...o,ninja:{...d.ninja,...(o.ninja||{})},inhouse:{...d.inhouse,...(o.inhouse||{})},india:{...d.india,...(o.india||{})}};
   // Saved garments are kept as the owner left them; catalog items they don't have (and didn't remove) are added.
   const removed=new Set((Array.isArray(o.removed)?o.removed:[]).map(String));out.removed=[...removed];
@@ -139,6 +143,20 @@
    if(!(num(o.india?.shippingEach)>0))out.india.shippingEach=d.india.shippingEach;
   }
   out.bulkVersion=2;
+  // Dec 11 upgrade: settings still on the old starting profit numbers (50% on every order under 50,
+  // $6 minimum profit) move to the market-checked ones. Numbers the owner changed are kept.
+  if(num(o.pricingVersion)<3){
+   const OLD=[[1,55],[6,50],[12,50],[24,50],[48,50],[50,40],[100,35],[250,32],[500,30]];
+   const same=Array.isArray(o.tiers)&&o.tiers.length===OLD.length&&o.tiers.every((t,i)=>num(t.min)===OLD[i][0]&&num(t.margin)===OLD[i][1]);
+   if(!Array.isArray(o.tiers)||same)out.tiers=clone(d.tiers);
+   if(o.smallOrderQty==null||(num(o.smallOrderQty)===50&&num(o.smallOrderMargin)===50)){o={...o,smallOrderQty:d.smallOrderQty,smallOrderMargin:d.smallOrderMargin}}
+   if(o.minProfit==null||num(o.minProfit)===6)out.minProfit=d.minProfit;
+   const oldMk=[[100,40],[250,35],[500,30],[1000,25]],mk=o.india?.markups;
+   if(Array.isArray(mk)&&mk.length===4&&mk.every((t,i)=>num(t.min)===oldMk[i][0]&&num(t.pct)===oldMk[i][1]))out.india.markups=clone(d.india.markups);
+  }
+  out.pricingVersion=3;
+  out.fleeceExtra=Math.min(100,Math.max(0,num(o.fleeceExtra,d.fleeceExtra)));
+  out.minProfit=Math.max(0,num(out.minProfit,d.minProfit));
   out.maxStepDrop=Math.min(90,Math.max(0,num(o.maxStepDrop,d.maxStepDrop)));
   out.inPersonPct=Math.min(50,Math.max(0,num(o.inPersonPct,d.inPersonPct)));
   out.smallOrderQty=Math.max(1,num(o.smallOrderQty,d.smallOrderQty)|0);out.smallOrderMargin=Math.min(85,Math.max(0,num(o.smallOrderMargin,d.smallOrderMargin)));
@@ -208,20 +226,24 @@
   const ship=shipTotal>0?r2(shipTotal/q):num(s.india.shippingEach),fee=r2(num(s.india.orderFee)/q);
   const cost=r2(base+extra+duty+ship+fee),handling=num(s.india.handlingEach);
   const m=s.india.markups.filter(t=>q>=t.min).pop()||s.india.markups[0]||{min:1,pct:0};
-  const price=roundUp((cost+handling)*(1+m.pct/100),s.roundTo);
-  return {source:'india',deco:emb?'emb':'dtf',each:cost,base,extra,duty,ship,shipEstimated:!(shipTotal>0),fee,handling,markupPct:m.pct,price,formulaPrice:price,profitEach:r2(price-cost-handling),youEach:r2(price-cost),leadDays:num(s.india.leadDays)};
+  const price=roundUp((cost+handling)*(1+m.pct/100)*fleeceLift(s,g),s.roundTo);
+  return {source:'india',deco:emb?'emb':'dtf',each:cost,base,extra,duty,ship,shipEstimated:!(shipTotal>0),fee,handling,markupPct:m.pct,fleecePct:isFleece(g)?num(s.fleeceExtra):0,price,formulaPrice:price,profitEach:r2(price-cost-handling),youEach:r2(price-cost),leadDays:num(s.india.leadDays)};
  }
  function tierFor(s,qty){return s.tiers.filter(t=>qty>=t.min).pop()||s.tiers[0]}
  function roundUp(n,step){const st=num(step,0.5)>0?num(step,0.5):0.5;return r2(Math.ceil(n/st-1e-9)*st)}
  // Fair price for one quantity. source: 'best' | 'inhouse' | 'india'.
  // Profit target for a quantity: the tier, but at least smallOrderMargin under smallOrderQty pieces.
  function marginTier(s,q){const t0=tierFor(s,q);return q<s.smallOrderQty&&t0.margin<s.smallOrderMargin?{...t0,margin:s.smallOrderMargin}:t0}
- function rawPrice(s,costEach,q){const t=marginTier(s,q);return roundUp(Math.max(costEach/(1-t.margin/100),costEach+num(s.minProfit)),s.roundTo)}
+ // Hoodies, crewnecks, zips and quarter-zips: their price is raised by fleeceExtra %.
+ const FLEECE_TYPES=['hoodie','zip','crew'],FLEECE_CATS=['Hoodies','Zip hoodies','Crewnecks','Quarter-zips'];
+ function isFleece(g){return !!g&&(FLEECE_TYPES.includes(g.type)||FLEECE_CATS.includes(g.cat))}
+ function fleeceLift(s,g){return isFleece(g)?1+num(s.fleeceExtra)/100:1}
+ function rawPrice(s,costEach,q,g){const t=marginTier(s,q);return roundUp(Math.max(costEach/(1-t.margin/100),costEach+num(s.minProfit))*fleeceLift(s,g),s.roundTo)}
  // lift (internal): a precomputed "bigger orders" floor, so the price sheet doesn't redo the work per row.
  // The quantity steps of the price scale: every profit tier and bulk profit step.
  function steps(s){return [...new Set([1,...s.tiers.map(t=>t.min),s.smallOrderQty,s.ownerPriceMin,...s.india.markups.map(t=>t.min)])].filter(n=>n>=1).sort((a,b)=>a-b)}
  // best[m] = highest raw price for any quantity from m up to ownerPriceMin-1 (keeps small orders from going up).
- function liftTable(s,g,ids){const top=s.ownerPriceMin-1,best=new Array(top+2).fill(0);if(g)for(let m=top;m>=1;m--){const h=inhouseCost(s,g,m,ids)||indiaCost(s,g,m,ids);best[m]=Math.max(best[m+1],h?rawPrice(s,h.each,m):0)}return best}
+ function liftTable(s,g,ids){const top=s.ownerPriceMin-1,best=new Array(top+2).fill(0);if(g)for(let m=top;m>=1;m--){const h=inhouseCost(s,g,m,ids)||indiaCost(s,g,m,ids);best[m]=Math.max(best[m+1],h?rawPrice(s,h.each,m,g):0)}return best}
  function setPrice(r,price,why){
   const was=r.price;r.price=price;r.profitEach=r2(price-r.costEach);r.marginPct=Math.round(100*r.profitEach/price);r.total=r2(price*r.qty);r.profit=r2(r.profitEach*r.qty);
   if(why){r.smoothed=true;r.smoothedFrom=was}
@@ -260,9 +282,9 @@
   const t=marginTier(s,q);
   // A bigger order never pays more per piece than a smaller one: when making more costs more
   // (for example a whole gang sheet instead of a shared one), the smaller order is raised to match.
-  let price=rawPrice(s,base.each,q);
+  let price=rawPrice(s,base.each,q,g);
   if(lift!==undefined)price=Math.max(price,lift);
-  else if(q<s.ownerPriceMin)for(let m=q+1;m<s.ownerPriceMin;m++){const h=inhouseCost(s,g,m,ids)||(away&&indiaCost(s,g,m,ids));if(h)price=Math.max(price,rawPrice(s,h.each,m))}
+  else if(q<s.ownerPriceMin)for(let m=q+1;m<s.ownerPriceMin;m++){const h=inhouseCost(s,g,m,ids)||(away&&indiaCost(s,g,m,ids));if(h)price=Math.max(price,rawPrice(s,h.each,m,g))}
   return {ownerPrice:q>=s.ownerPriceMin,needsPrice:q>=s.ownerPriceMin,suggested:false,bulk:null,bulkHint:num(g.india)>0?num(g.india):null,ups:s.ups,garment:g,qty:q,tier:t,cost:pick,costEach:pick.each,price,profitEach:r2(price-pick.each),marginPct:Math.round(100*(price-pick.each)/price),total:r2(price*q),profit:r2((price-pick.each)*q),inhouse:here,india:away,up2x:num(s.up2x),up3x:num(s.up3x)};
  }
  // Price sheet row for one garment: never more per shirt as the quantity goes up.

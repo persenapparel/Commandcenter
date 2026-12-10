@@ -1377,21 +1377,22 @@ test('Pricing: 100+ hoodies get a suggested price from Harsh (embroidery, real s
     await t.page.fill('#pr-quote [name=size_XXL]', '2');
     await t.page.waitForSelector('#pr-quote-out .pr-bulk');
     let out = await t.page.textContent('#pr-quote-out');
-    // Left chest + full back: Harsh formula (12 + 1 est. + 1.50) × 1.40 = 20.30 → 20.50, but the smooth
+    // Left chest + full back: Harsh formula (12 + 1 est. + 1.50) × 1.25 × 1.15 = 20.84 → 21.00, but the smooth
     // scale keeps 100 within 20% of the 50–99 price, so it is raised.
     const fiftyTo99 = await t.page.evaluate(() => window.PersenPricing.quote(window.PersenPricingUI._state().settings, 'g18500', 99, ['front', 'back']).price);
     const floor = Math.ceil(fiftyTo99 * 0.8 / 0.5 - 1e-9) * 0.5;
     assert.match(out, new RegExp('Suggested price \\$' + floor.toFixed(2).replace('.', '\\.') + ' each'));
-    assert.match(out, /= \$20\.50, raised to/);
+    assert.match(out, /25% profit \+ 15% hoodie raise/);
+    assert.match(out, /= \$21\.00, raised to/);
     assert.match(out, /Shipping is an estimate/);
     await t.page.selectOption('#pr-quote [name=deco]', 'emb');
     await t.page.fill('#pr-quote [name=shipping]', '200');      // $2 a piece
-    await t.page.waitForFunction(() => /Suggested price \$29\.00/.test(document.getElementById('pr-quote-out').textContent)); // (17+2+1.5)×1.4 = 28.70 → 29.00
+    await t.page.waitForFunction(() => /Suggested price \$29\.50/.test(document.getElementById('pr-quote-out').textContent)); // (17+2+1.5)×1.25×1.15 = 29.47 → 29.50
     out = await t.page.textContent('#pr-quote-out');
     assert.doesNotMatch(out, /Shipping is an estimate/);
-    assert.match(out, /You make \$10\.00 a piece/);           // 29.00 − 19 (Harsh + shipping)
+    assert.match(out, /You make \$10\.50 a piece/);           // 29.50 − 19 (Harsh + shipping)
     await t.page.fill('#pr-quote [name=owner_price]', '32');
-    await t.page.waitForFunction(() => /Suggested was \$29\.00/.test(document.getElementById('pr-quote-out').textContent));
+    await t.page.waitForFunction(() => /Suggested was \$29\.50/.test(document.getElementById('pr-quote-out').textContent));
     await t.page.fill('#pr-make [name=name]', 'Lakeside Soccer');
     await t.page.click('[data-pr="make"][data-doc="Estimate"]');
     await waitForToast(t, /created as a draft/);
