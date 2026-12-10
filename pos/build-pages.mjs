@@ -48,7 +48,13 @@ function secureGuestEntry(value){
   throw Error('POS guest entry must be the approved isolated customer origin for this environment');
  return entry.href;
 }
-const guestEntry=secureGuestEntry(process.env.POS_GUEST_ENTRY_URL||guestFallback);
+// Live customer checkout page, pinned in code (owner approved Dec 10; the Cloudflare
+// dashboard setting could not be changed). Production uses this address; the
+// POS_GUEST_ENTRY_URL setting must still be a valid guest address. To roll back: set it to the previous 'https://7d86da09.commandcenter-4yg.pages.dev/pos-guest/'.
+const PRODUCTION_GUEST_ENTRY='https://9eac52b3.commandcenter-4yg.pages.dev/pos-guest/';
+// The dashboard value is still checked, so a wrong setting still stops the build.
+const configuredGuestEntry=secureGuestEntry(process.env.POS_GUEST_ENTRY_URL||guestFallback);
+const guestEntry=production?secureGuestEntry(PRODUCTION_GUEST_ENTRY):configuredGuestEntry;
 // Guest origin and required pairing must be validated before creating publishable files.
 const dest='pos-dist';
 await mkdir(dest,{recursive:true});
