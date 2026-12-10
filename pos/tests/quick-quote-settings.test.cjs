@@ -44,11 +44,11 @@ test('Quick Quote: tee, full front + full back, 12 shirts',()=>{
  const r=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full',back:'back'},qty:12});
  assert.equal(r.error,undefined);
  // Market-checked profit (Dec 11): 43% at 12 pieces. Every price comes from the Ninja cost, 100 too.
- assert.equal(r.each,24);assert.equal(r.total,288);
- assert.equal(r.costEach,13.49);assert.equal(r.marginPct,44);
- assert.deepEqual(r.ladder.map(x=>[x.qty,x.price]),[[1,34.5],[6,29.5],[12,24],[24,21],[48,20],[100,18.5]]);
+ assert.equal(r.each,23);assert.equal(r.total,276);
+ assert.equal(r.costEach,12.99);assert.equal(r.marginPct,44);
+ assert.deepEqual(r.ladder.map(x=>[x.qty,x.price]),[[1,30],[6,27.5],[12,23],[24,20.5],[48,19.5],[100,17.5]]);
  const lines=Q.cartLines(r);
- assert.equal(lines.length,1);assert.equal(lines[0].qty,12);assert.equal(lines[0].unit_cents,2400);
+ assert.equal(lines.length,1);assert.equal(lines[0].qty,12);assert.equal(lines[0].unit_cents,2300);
 });
 
 test('Quick Quote: price per shirt never goes up with more shirts',()=>{
@@ -80,7 +80,7 @@ test('Quick Quote: custom sizes, too-big prints, and safe printouts',()=>{
  assert.match(html,/This is a quote, not a bill/);
  // 100+ pieces (default): priced from the Ninja cost like everything else; the owner can type their own price.
  const sug=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full'},qty:2500});
- assert.equal(sug.needsPrice,undefined);assert.equal(sug.each,13);assert.equal(sug.bulk,null);assert.equal(sug.suggested,13);
+ assert.equal(sug.needsPrice,undefined);assert.equal(sug.each,12.5);assert.equal(sug.bulk,null);assert.equal(sug.suggested,12.5);
  const crew=Q.compute({pricing:null,garmentId:'crew',spots:{front:'front-full'},qty:2500});
  assert.equal(crew.needsPrice,undefined);assert.equal(crew.each,24);
  // With Harsh suggestions turned on: suggested from Harsh's price; with no Harsh price, the owner types one.
