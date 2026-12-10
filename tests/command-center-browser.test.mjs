@@ -1377,3 +1377,35 @@ test('Pricing: if the pricing table cannot load, it still works on this device a
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+test('Pricing: the quote says which blanks to order after what inventory has, and the price does not change with who makes it', async () => {
+  const t = await harness.open();
+  try {
+    await openPricing(t);
+    await t.page.click('[data-pr-tab="garments"]');
+    await t.page.selectOption('#pr-garments tr[data-row="0"] [name=blank]', 'Classic Tee | Black');
+    await t.page.click('[data-pr="save-garments"]');
+    await waitForToast(t, /Garments saved/);
+    const up = (await t.writes('upsert', 'cc_pricing')).map((c) => c.payload).filter((x) => x.key === 'settings').pop();
+    assert.equal(up.value.garments[0].blank, 'Classic Tee | Black');
+    await t.page.click('[data-pr-tab="quote"]');
+    await t.page.selectOption('#pr-quote [name=garment]', 'tee');
+    assert.equal(await t.page.inputValue('#pr-quote [name=blank]'), 'Classic Tee | Black');
+    await t.page.fill('#pr-quote [name=size_M]', '5');
+    await t.page.fill('#pr-quote [name=size_L]', '1');
+    await t.page.waitForSelector('#pr-quote-out .pr-blanks.pr-order');
+    const b = await t.page.textContent('#pr-quote-out .pr-blanks');
+    assert.match(b, /Order 4 Classic Tee \| Black blanks\. You already have 2 in inventory/);
+    const price = await t.page.textContent('#pr-quote-out .pr-sum div:first-child strong');
+    await t.page.fill('#pr-quote [name=size_M]', '2');
+    await t.page.fill('#pr-quote [name=size_L]', '');
+    await t.page.waitForSelector('#pr-quote-out .pr-blanks.pr-enough');
+    assert.match(await t.page.textContent('#pr-quote-out .pr-blanks'), /Don't order blanks/);
+    await t.page.fill('#pr-quote [name=size_M]', '5'); await t.page.fill('#pr-quote [name=size_L]', '1');
+    await t.page.selectOption('#pr-quote [name=source]', 'inhouse');
+    await t.page.waitForSelector('#pr-quote-out .pr-blanks.pr-order');
+    assert.equal(await t.page.textContent('#pr-quote-out .pr-sum div:first-child strong'), price);
+    const html = await t.page.content();
+    assert.ok(!/India|🇮🇳|S&S/.test(html), 'supplier details shown');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});

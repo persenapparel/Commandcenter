@@ -37,7 +37,7 @@ test('one shirt shares a sheet instead of paying for a whole one', () => {
 });
 
 test('India supplier is used only from its minimum quantity and only when cheaper', () => {
-  const s = P.normalize({ garments: [{ id: 'tee', name: 'T-shirt', cost: 4.5, cost2x: 6, cost3x: 7.5, india: 3 }] });
+  const s = P.normalize({ garments: [{ id: 'tee', name: 'T-shirt', cost: 4.5, cost2x: 6, cost3x: 7.5, india: 3 }], india: { extraPlacement: 0.75, shippingEach: 2.5, dutyPct: 20, orderFee: 50 } });
   assert.equal(P.quote(s, 'tee', 99, ['front']).india, null);
   const q = P.quote(s, 'tee', 200, ['front', 'back']);
   assert.equal(q.cost.source, 'india');
@@ -73,4 +73,28 @@ test('profit report: known costs, losses and thin jobs; drafts, voids and estima
 test('normalize keeps old or partial settings working', () => {
   const s = P.normalize({ tiers: [{ min: 12, margin: 40 }], garments: [{ name: 'X', cost: '5' }], ninja: { sheets: [] } });
   assert.equal(s.tiers[0].min, 1); assert.equal(s.garments[0].cost, 5); assert.ok(s.ninja.sheets.length > 0);
+});
+
+test('customer price is the same whoever makes it; only my cost and profit change', () => {
+  const s = P.normalize({ garments: [{ id: 'tee', name: 'T-shirt', cost: 4.5, india: 3 }] });
+  const here = P.quote(s, 'tee', 200, ['front', 'back'], 'inhouse'), away = P.quote(s, 'tee', 200, ['front', 'back'], 'india'), best = P.quote(s, 'tee', 200, ['front', 'back']);
+  assert.equal(here.price, away.price); assert.equal(best.price, here.price);
+  assert.ok(away.costEach < here.costEach && away.profitEach > here.profitEach);
+  const a = P.lineItems(s, 'tee', { M: 150, L: 50 }, ['front'], { source: 'india' }), b = P.lineItems(s, 'tee', { M: 150, L: 50 }, ['front'], { source: 'inhouse' });
+  assert.deepEqual(a.items, b.items); assert.ok(a.cost < b.cost);
+  assert.equal(P.DEFAULTS.india.dutyPct, 0, 'no supplier numbers are prefilled');
+});
+
+test('every price keeps at least the minimum profit per shirt', () => {
+  const s = P.normalize({});
+  for (const g of s.garments) for (const r of P.sheet(s, g.id, ['front', 'back'])) assert.ok(r.profitEach >= s.minProfit - 0.001, g.id + ' ' + r.qty);
+  assert.equal(s.minProfit, 6);
+});
+
+test('blanks to order subtract what inventory already has, any size spelling', () => {
+  const b = P.blankOrder({ S: 2, M: 10, XL: 1, XXL: 3 }, [{ size: 'Medium', quantity: 2 }, { size: 's', quantity: 5 }, { size: '2XL', quantity: 1 }, { size: 'XXL', quantity: 1 }, { size: 'L', quantity: 9 }]);
+  assert.deepEqual(b.rows.map((r) => [r.size, r.need, r.have, r.order]), [['S', 2, 5, 0], ['M', 10, 2, 8], ['XL', 1, 0, 1], ['XXL', 3, 2, 1]]);
+  assert.equal(b.order, 10); assert.equal(b.have, 6); assert.equal(b.need, 16);
+  assert.equal(P.blankOrder({ M: 3 }, []).order, 3);
+  assert.equal(P.sizeKey('X-Large'), 'XL'); assert.equal(P.sizeKey('3x'), 'XXXL'); assert.equal(P.sizeKey('OSFA'), null);
 });

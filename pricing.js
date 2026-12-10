@@ -5,8 +5,7 @@
 (function(root){
  const r2=n=>Math.round(n*100)/100;
  const QTYS=[1,6,12,24,48,100,250,500];
- // Starting numbers. The owner edits all of them on the Pricing page.
- // Ninja rates per square inch: SS Activewear's Ninja Transfers gang-sheet list (cash prices, Dec 2026). Check and update.
+ // Starting numbers only. The owner types in their own costs on the Pricing page.
  const DEFAULTS=Object.freeze({
   version:1,
   garments:[
@@ -22,9 +21,9 @@
   ],
   ninja:{width:22,gap:0.5,shipping:8,usualFt:5,sheets:[{ft:2,rate:0.034},{ft:5,rate:0.033},{ft:7,rate:0.029},{ft:10,rate:0.026},{ft:15,rate:0.023},{ft:20,rate:0.022}]},
   inhouse:{labor:1.5,supplies:0.25},
-  india:{minQty:100,extraPlacement:0.75,shippingEach:2.5,dutyPct:20,orderFee:50,leadDays:35},
+  india:{minQty:100,extraPlacement:0,shippingEach:0,dutyPct:0,orderFee:0,leadDays:0},
   tiers:[{min:1,margin:55},{min:6,margin:50},{min:12,margin:46},{min:24,margin:42},{min:48,margin:38},{min:100,margin:35},{min:250,margin:32},{min:500,margin:30}],
-  minProfit:5,roundTo:0.5,up2x:2,up3x:4,
+  minProfit:6,roundTo:0.5,up2x:2,up3x:4,
  });
  const clone=x=>JSON.parse(JSON.stringify(x));
  const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d};
@@ -32,7 +31,7 @@
  function normalize(s){
   const d=clone(DEFAULTS),o=s&&typeof s==='object'?s:{};
   const out={...d,...o,ninja:{...d.ninja,...(o.ninja||{})},inhouse:{...d.inhouse,...(o.inhouse||{})},india:{...d.india,...(o.india||{})}};
-  out.garments=(Array.isArray(o.garments)&&o.garments.length?o.garments:d.garments).map(g=>({id:String(g.id||'g'+Math.random().toString(36).slice(2,8)),name:String(g.name||'Garment').slice(0,80),type:String(g.type||'other'),cost:num(g.cost),cost2x:num(g.cost2x,num(g.cost)),cost3x:num(g.cost3x,num(g.cost2x,num(g.cost))),india:num(g.india),my:g.my&&typeof g.my==='object'?g.my:{}}));
+  out.garments=(Array.isArray(o.garments)&&o.garments.length?o.garments:d.garments).map(g=>({id:String(g.id||'g'+Math.random().toString(36).slice(2,8)),name:String(g.name||'Garment').slice(0,80),type:String(g.type||'other'),cost:num(g.cost),cost2x:num(g.cost2x,num(g.cost)),cost3x:num(g.cost3x,num(g.cost2x,num(g.cost))),india:num(g.india),blank:String(g.blank||'').slice(0,200),my:g.my&&typeof g.my==='object'?g.my:{}}));
   out.placements=(Array.isArray(o.placements)&&o.placements.length?o.placements:d.placements).map(p=>({id:String(p.id),name:String(p.name||p.id).slice(0,60),w:Math.max(0.5,num(p.w,4)),h:Math.max(0.5,num(p.h,4))}));
   out.ninja.sheets=(Array.isArray(out.ninja.sheets)?out.ninja.sheets:d.ninja.sheets).map(x=>({ft:Math.max(1,num(x.ft,1)),rate:Math.max(0,num(x.rate))})).filter(x=>x.rate>0).sort((a,b)=>a.ft-b.ft);
   if(!out.ninja.sheets.length)out.ninja.sheets=d.ninja.sheets;
@@ -94,7 +93,10 @@
   const q=Math.max(1,qty|0),here=inhouseCost(s,g,q,ids),away=indiaCost(s,g,q,ids);
   const pick=source==='inhouse'?here:source==='india'?away:[here,away].filter(Boolean).sort((a,b)=>a.each-b.each)[0];
   if(!pick)return null;
-  const t=tierFor(s,q),byMargin=pick.each/(1-t.margin/100),floor=pick.each+num(s.minProfit);
+  // The customer's price is the same whoever makes it: it comes from the cost of making it here.
+  // Who makes it only changes your cost and profit.
+  const base=here||pick;
+  const t=tierFor(s,q),byMargin=base.each/(1-t.margin/100),floor=base.each+num(s.minProfit);
   const price=roundUp(Math.max(byMargin,floor),s.roundTo);
   return {garment:g,qty:q,tier:t,cost:pick,costEach:pick.each,price,profitEach:r2(price-pick.each),marginPct:Math.round(100*(price-pick.each)/price),total:r2(price*q),profit:r2((price-pick.each)*q),inhouse:here,india:away,up2x:num(s.up2x),up3x:num(s.up3x)};
  }
@@ -108,6 +110,17 @@
  }
  // Line items for an estimate/invoice. sizes: {S:2,M:5,XL:1,XXL:2,XXXL:1}. Prices: base, +2XL, +3XL and up.
  const SIZES=['S','M','L','XL','XXL','XXXL','XXXXL'];
+ // Inventory sizes come in many spellings ("Medium", "2XL", "xxl"). Map them to SIZES.
+ const SIZE_ALIAS={S:'S',SM:'S',SMALL:'S',M:'M',MD:'M',MED:'M',MEDIUM:'M',L:'L',LG:'L',LARGE:'L',XL:'XL',XLARGE:'XL','X-LARGE':'XL',XXL:'XXL','2XL':'XXL','2X':'XXL',XXXL:'XXXL','3XL':'XXXL','3X':'XXXL',XXXXL:'XXXXL','4XL':'XXXXL','4X':'XXXXL'};
+ function sizeKey(v){return SIZE_ALIAS[String(v||'').trim().toUpperCase().replace(/\s+/g,'')]||null}
+ // Blanks to order for a job: what the sizes need minus what inventory already has.
+ // stock: rows like {size, quantity} for the blank being used.
+ function blankOrder(sizes,stock){
+  const have={};for(const r of stock||[]){const k=sizeKey(r.size);if(k)have[k]=(have[k]||0)+Math.max(0,num(r.quantity)|0)}
+  const rows=SIZES.map(z=>{const need=Math.max(0,sizes?.[z]|0),h=have[z]||0;return {size:z,need,have:h,order:Math.max(0,need-h),use:Math.min(need,h)}}).filter(r=>r.need>0);
+  const sum=k=>rows.reduce((n,r)=>n+r[k],0);
+  return {rows,need:sum('need'),have:sum('use'),order:sum('order')};
+ }
  function lineItems(settings,garmentId,sizes,ids,{design='',source='best'}={}){
   const s=normalize(settings),q=SIZES.reduce((n,z)=>n+Math.max(0,sizes?.[z]|0),0);if(!q)return null;
   const r=quote(s,garmentId,q,ids,source);if(!r)return null;
@@ -132,6 +145,6 @@
   const known=rows.filter(r=>r.cost!=null),rev=r2(known.reduce((n,r)=>n+r.revenue,0)),prof=r2(known.reduce((n,r)=>n+r.profit,0));
   return {rows,known:known.length,unknown:rows.length-known.length,revenue:rev,profit:prof,margin:rev?Math.round(100*prof/rev):null,losses:rows.filter(r=>r.flag==='loss').length,thin:rows.filter(r=>r.flag==='thin').length};
  }
- const api=Object.freeze({DEFAULTS,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,quote,sheet,lineItems,profitReport,roundUp});
+ const api=Object.freeze({DEFAULTS,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,quote,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PersenPricing=api;
 })(typeof window!=='undefined'?window:globalThis);

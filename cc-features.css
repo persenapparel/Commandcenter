@@ -201,3 +201,7 @@
 tr.pr-loss td{background:#fff4f2}tr.pr-thin td{background:#fffaf0}
 .pr-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 @media(max-width:640px){.pr-sizes{grid-template-columns:repeat(4,minmax(0,1fr))}.pr-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.pr-actions{justify-content:stretch}.pr-actions .btn{flex:1}}
+.pr-blanks{margin:12px 0;padding:12px 14px;border-radius:10px;border:1px solid #d6dfeb;background:#f7f9fc}
+.pr-blanks.pr-order{border-color:#f0c36d;background:#fff8e8}
+.pr-blanks.pr-enough{border-color:#8fd1a8;background:#eefaf2}
+.pr-blanks .pr-table{margin-top:8px}
