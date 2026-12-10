@@ -59,6 +59,7 @@ jobs:
           node --check pos/epson-center.js
           node --check pos/checkout-flow.js
           node --check pos/display.js
+          for f in pricing.js pos-settings-model.js pos-settings.js quick-quote.js preorder-picker.js settings.js show-tools.js vendor-qrcode.js; do node --check pos/$f; done
           node --check pos/epson-station/agent.cjs
       - name: Run POS unit tests
         run: node pos/tests.cjs
@@ -78,7 +79,7 @@ jobs:
         run: node --test pos/tests/*.test.cjs
       - name: Run native showroom estimate and recovery tests (mock services only)
         run: |
-          node --experimental-strip-types --test pos/tests/showroom-estimate-*.test.mjs
+          node --experimental-strip-types --test pos/tests/showroom-estimate-*.test.mjs pos/tests/pos-settings-edge.test.mjs
           node pos/preorder-durable-recovery.test.cjs
           node pos/preorder-view-recovery.test.cjs
       - name: Fail if a browser PIN is embedded in the staging home
@@ -163,6 +164,10 @@ jobs:
           test ! -e pos-dist/print-station.html
           test ! -e pos-dist/test-fake-supabase.js
           test ! -e pos-dist/browser-full-flow-test.cjs
+          test ! -e pos-dist/browser-quick-quote-settings-test.cjs
+          test ! -e pos-dist/browser-show-tools-test.cjs
+          test -f pos-dist/settings.html
+          test -f pos-dist/quick-quote.js
           test -f pos-dist/register.html
           test -f pos-dist/swivel-mode.js
           test -f pos-dist/swivel-mode.css
@@ -186,6 +191,12 @@ jobs:
           node --check pos/browser-full-flow-test.cjs
           node --check pos/test-fake-supabase.js
           node pos/browser-full-flow-test.cjs
+      - name: Quick Quote and owner Settings page (isolated mock browser)
+        run: |
+          node --check pos/browser-quick-quote-settings-test.cjs
+          node pos/browser-quick-quote-settings-test.cjs
+          node --check pos/browser-show-tools-test.cjs
+          node pos/browser-show-tools-test.cjs
       - name: Verify no payment backend is executed by tests
         run: |
           echo "Static build and offline unit tests only; do not run live payments or production DB changes"

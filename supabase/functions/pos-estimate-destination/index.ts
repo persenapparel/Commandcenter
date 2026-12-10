@@ -2,7 +2,7 @@ import { destinationKey, verifyDestinationRequest } from '../_shared/pos-estimat
 import { commandCenterEstimate } from '../_shared/showroom-estimate-model.mjs';
 
 const project = 'https://icxeuhkqxxhdkfdappio.supabase.co';
-const number = /^EST-POS-[A-F0-9]{48}$/;
+const number = /^(EST|INV)-POS-[A-F0-9]{48}$/;
 const columns = 'id,invoice_number,document_type,status,customer_name,customer_email,customer_organization,line_items,subtotal,shipping,tax_amount,discount_type,discount_value,discount_amount,total,public_notes,created_at';
 
 Deno.serve(async req => {
@@ -27,8 +27,11 @@ Deno.serve(async req => {
    return schema.ok ? reply(200, {ready: true}) : reply(503, {error: 'Estimate destination unavailable'});
   }
   if (body?.action !== 'save' || !number.test(body.invoice_number)) return reply(400, {error: 'Invalid estimate request'});
+  // INV-POS numbers are register invoices: saved as Draft; the owner approves them with the PIN in Command Center.
+  const kind = body.invoice_number.startsWith('INV-') ? 'Invoice' : 'Estimate';
+  if ((body.document_kind ?? 'Estimate') !== kind) return reply(400, {error: 'Invalid estimate request'});
 
-  const record = commandCenterEstimate(body.estimate);
+  const record = {...commandCenterEstimate(body.estimate), document_type: kind};
   const write = await dbRequest(base + '?on_conflict=invoice_number', {
    method: 'POST',
    headers: {...headers, Prefer: 'resolution=ignore-duplicates,return=minimal'},

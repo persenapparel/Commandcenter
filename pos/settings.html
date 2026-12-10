@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-pos-look="clean"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0c2547">
+<title>Persen POS | Settings</title>
+<link rel="stylesheet" href="settings.css">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="../config.js"></script><script defer src="../backend.js"></script>
+<script defer src="pricing.js"></script><script defer src="pos-settings-model.js"></script><script defer src="pos-settings.js"></script><script defer src="settings.js"></script>
+<link rel="stylesheet" href="square-look.css"></head><body class="sq-page">
+<header class="st-top"><div class="st-brand"><img src="assets/persen-logo.png" alt="" onerror="this.hidden=true"><strong>PERSEN <span>POS</span></strong><small>SETTINGS</small></div>
+<nav><a href="register.html">Register</a><a href="admin.html">Back Office</a><a href="index.html">Dashboard</a></nav></header>
+<main>
+<h1>Settings</h1>
+<p class="st-lead">Change how the register works and what Quick Quote charges. Saving asks for your owner PIN (the same PIN that approves estimates and invoices in Command Center).</p>
+<p id="notice" class="st-notice" role="status">Connecting…</p>
+<section id="auth" class="st-card" hidden><h2>Owner sign-in</h2><p>Use your POS owner account.</p><form id="login"><input type="email" name="email" placeholder="Owner email" required autocomplete="email"><input type="password" name="password" placeholder="Password" required autocomplete="current-password"><button type="submit" class="st-primary">Sign in</button></form></section>
+<div id="workspace" hidden>
+<nav class="st-tabs" aria-label="Settings sections"><a href="#register">Register</a><a href="#quick-quote">Quick Quote</a><a href="#features">Features</a><a href="#prices">Prices</a></nav>
+
+<section id="register" class="st-card"><h2>Register buttons</h2>
+ <label class="st-field">Quick amount buttons ($)<small>Owner one-tap custom sales. Separate with commas. Leave empty for none.</small><input id="set-amounts" inputmode="decimal" autocomplete="off"></label>
+ <div class="st-chips" id="amounts-preview" aria-hidden="true"></div>
+ <label class="st-field">Discount buttons (%)<small>"None" is always there. Employees can't give discounts; the owner can.</small><input id="set-discounts" inputmode="decimal" autocomplete="off"></label>
+ <div class="st-chips" id="discounts-preview" aria-hidden="true"></div>
+ <label class="st-field">Lock the register after<small>Time without a tap before the register asks for the badge again.</small><select id="set-lock"></select></label>
+</section>
+
+<section id="quick-quote" class="st-card"><h2>Quick Quote</h2>
+ <label class="st-toggle"><input type="checkbox" id="set-qq-on"><span><strong>Show Quick Quote on the register</strong><small>On the sales screen and on Employee Home.</small></span></label>
+ <label class="st-field">Quantities on the price ladder<small>Separate with commas, for example 1, 6, 12, 24, 48, 100.</small><input id="set-qq-qtys" inputmode="numeric" autocomplete="off"></label>
+</section>
+
+<section id="features" class="st-card"><h2>Features</h2>
+ <p class="st-help">Turn these off if you don't want employees to use them. Each still checks its own server rules.</p>
+ <label class="st-toggle"><input type="checkbox" id="set-f-estimates"><span><strong>Custom estimates</strong><small>Saved to Command Center as a draft. You approve with your PIN before the customer gets it.</small></span></label>
+ <label class="st-toggle"><input type="checkbox" id="set-f-invoices"><span><strong>Invoices from the register</strong><small>Draft invoices go to Command Center for your approval.</small></span></label>
+ <label class="st-toggle"><input type="checkbox" id="set-f-preorders"><span><strong>Christmas pre-orders</strong><small>Take an order for a size that's sold out. It goes to Command Center for your approval.</small></span></label>
+</section>
+
+<section id="prices" class="st-card"><h2>Prices (Quick Quote)</h2>
+ <p class="st-help" id="price-source">Loading your price list…</p>
+ <h3>Garments</h3><p class="st-help">Your cost for one blank shirt. The price is worked out from these.</p><div id="ed-garments"></div>
+ <h3>Print sizes</h3><p class="st-help">Sizes to pick on the quote. Any other size can be typed in on the quote.</p><div id="ed-places"></div>
+ <h3>Profit</h3><p class="st-help">Profit % by quantity (the price per shirt never goes up when they order more).</p><div id="ed-tiers"></div>
+ <div class="st-grid" id="ed-profit"></div>
+ <h3>Transfers and pressing</h3><p class="st-help">DTF gang sheet prices (per square inch) and your time and supplies.</p><div id="ed-sheets"></div>
+ <div class="st-grid" id="ed-press"></div>
+ <details class="st-more"><summary>Bulk supplier (optional)</summary><div class="st-grid" id="ed-bulk"></div></details>
+ <h3>Preview</h3>
+ <div class="st-preview"><label>Garment <select id="pv-garment"></select></label><label>Front <select id="pv-front"></select></label><label>Back <select id="pv-back"></select></label></div>
+ <div id="pv-sheet" class="st-sheet" aria-live="polite"></div>
+</section>
+</div>
+</main>
+<div class="st-savebar" id="savebar" hidden><span id="dirty-text">You have changes that aren't saved.</span><button type="button" id="discard">Undo changes</button><button type="button" class="st-primary" id="save">Save changes</button></div>
+<dialog id="pin-dialog" class="st-dialog" aria-labelledby="pin-title"><form method="dialog" id="pin-form"><h2 id="pin-title">Enter your owner PIN</h2><p>Your PIN is your OK for these changes.</p><input id="pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="8" pattern="[0-9]{4,8}" required aria-label="Owner PIN"><p id="pin-error" class="st-error" role="alert"></p><div class="st-dialog-actions"><button type="button" id="pin-cancel">Cancel</button><button type="submit" class="st-primary" id="pin-ok">Save</button></div></form></dialog>
+</body></html>

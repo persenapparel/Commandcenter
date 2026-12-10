@@ -62,19 +62,21 @@ function automaticHoliday(now=new Date()){
  return month===11?{published:true,theme:'christmas'}:null;
 }
 const MODE_KEY='persen-pos-appearance-v1';
-function mode(){try{return localStorage.getItem(MODE_KEY)||'auto'}catch(_){return 'auto'}}
-function setMode(value){if(!['auto','simple','christmas','winter','thanksgiving','halloween','valentines','newyear','stpatricks','easter','mothersday','fathersday','memorialday','july4','laborday','spring','summer','fall'].includes(value))return;try{localStorage.setItem(MODE_KEY,value)}catch(_){};if(typeof document!=='undefined')apply(document,window.__persenPosCampaign||null)}
+// Default is the clean Square-style look; holiday decorations are an option (owner request, Dec 10).
+function mode(){try{return localStorage.getItem(MODE_KEY)||'clean'}catch(_){return 'clean'}}
+function setMode(value){if(!['clean','auto','simple','christmas','winter','thanksgiving','halloween','valentines','newyear','stpatricks','easter','mothersday','fathersday','memorialday','july4','laborday','spring','summer','fall'].includes(value))return;try{localStorage.setItem(MODE_KEY,value)}catch(_){};if(typeof document!=='undefined')apply(document,window.__persenPosCampaign||null)}
 function apply(doc,campaign){
  if(typeof window!=='undefined')window.__persenPosCampaign=campaign;
  const choice=mode();
- const simple=choice==='simple';
- const selected=choice==='auto'?(campaign?.published===true?campaign:automaticHoliday()):choice==='simple'?null:{published:true,theme:choice};
+ const clean=choice==='clean';
+ const simple=choice==='simple'||clean;
+ const selected=choice==='auto'?(campaign?.published===true?campaign:automaticHoliday()):simple?null:{published:true,theme:choice};
  const p=palette(selected);
  const root=doc.documentElement;
  root.style.setProperty('--pos-season',simple?'#111111':p.accent);
  root.style.setProperty('--pos-season-soft',simple?'#ffffff':p.background);
  root.dataset.season=simple?'simple':p.key;
- root.dataset.posAppearance=simple?'simple':'festive';
+ root.dataset.posAppearance=clean?'clean':simple?'simple':'festive';
  if(!simple&&p.key==='christmas')root.dataset.posSeason='christmas';
  else delete root.dataset.posSeason;
  const badges=doc.querySelectorAll('[data-season-icon]');
@@ -83,7 +85,7 @@ function apply(doc,campaign){
  titles.forEach(node=>{node.textContent=p.name});
  const extras=doc.querySelectorAll('[data-season-easter-egg]');
  extras.forEach(node=>{node.textContent=p.active?p.secondary:'';node.hidden=!p.active});
- if(doc.body){doc.body.classList.toggle('pos-simple-mode',simple);}
+ if(doc.body){doc.body.classList.toggle('pos-simple-mode',simple&&!clean);doc.body.classList.toggle('pos-square',clean);}
  if(!simple && p.key==='christmas' && doc.body){const existing=doc.getElementById('pos-holiday-lights');if(!existing){const trim=doc.createElement('div');trim.id='pos-holiday-lights';trim.className='pos-holiday-lights';trim.setAttribute('aria-hidden','true');trim.innerHTML='<span>●</span><span>●</span><span>●</span><span>●</span><span>●</span><span>●</span><span>●</span><span>●</span><span>●</span><span>●</span><span>●</span><span>●</span>';doc.body.prepend(trim)}}else{doc.getElementById('pos-holiday-lights')?.remove()}
  /* Optional, unobtrusive Christmas countdown; never shown in Simple Black Mode. */
  const countdownId='pos-christmas-countdown';
@@ -99,7 +101,7 @@ function apply(doc,campaign){
  }else{priorCountdown?.remove()}
  return p;
 }
-function mountControls(doc){if(doc.getElementById('pos-appearance-control'))return;const control=doc.createElement('label');control.id='pos-appearance-control';control.className='pos-appearance-control';const title=doc.createElement('span');title.textContent='Appearance';const select=doc.createElement('select');select.setAttribute('aria-label','POS appearance');for(const [value,label] of [['auto','Automatic holiday'],['simple','Simple black'],...Object.entries(presets).filter(([k])=>k!=='default').map(([k,v])=>[k,v.name])]){const option=doc.createElement('option');option.value=value;option.textContent=label;select.append(option)}select.value=mode();select.addEventListener('change',()=>setMode(select.value));control.append(title,select);doc.body.append(control);apply(doc,window.__persenPosCampaign||null)}
+function mountControls(doc){if(doc.getElementById('pos-appearance-control'))return;const control=doc.createElement('label');control.id='pos-appearance-control';control.className='pos-appearance-control';const title=doc.createElement('span');title.textContent='Appearance';const select=doc.createElement('select');select.setAttribute('aria-label','POS appearance');for(const [value,label] of [['clean','Clean'],['auto','Holiday decorations'],['simple','Simple black'],...Object.entries(presets).filter(([k])=>k!=='default').map(([k,v])=>[k,v.name])]){const option=doc.createElement('option');option.value=value;option.textContent=label;select.append(option)}select.value=mode();select.addEventListener('change',()=>setMode(select.value));control.append(title,select);doc.body.append(control);apply(doc,window.__persenPosCampaign||null)}
 if(typeof document!=='undefined'){const init=()=>{if(!document.body)return;const customer=!!document.body.classList.contains('kiosk-body');if(customer)apply(document,window.__persenPosCampaign||null);else mountControls(document)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init()}
 return {presets,presetFor,palette,apply,mode,setMode,mountControls,daysUntilChristmas,christmasCountdownText};
 });

@@ -21,7 +21,7 @@ export function formatConfirmedEstimateCopy(estimate,answer){
  'No payment has been collected.','Track with email verification:','https://persenapparel.com/track-estimate'].join('\n');
 }
 
-export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecovery,acknowledgeEstimate,onClose=()=>{},allowDraftInvoice=false,documentKind='Estimate'}){
+export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecovery,acknowledgeEstimate,onClose=()=>{},allowDraftInvoice=false,documentKind='Estimate',prefill=null}){
  if(!(host instanceof HTMLElement)||typeof canUseRegister!=='function'||typeof saveEstimate!=='function'||typeof loadRecovery!=='function'||typeof acknowledgeEstimate!=='function'||!canUseRegister())throw Error('Unlocked employee register required');
  const invoiceOnly=documentKind==='Invoice';
  if(!['Estimate','Invoice'].includes(documentKind)||(invoiceOnly&&!allowDraftInvoice))throw Error('Document view unavailable');
@@ -137,6 +137,7 @@ export function mountEstimateEditor(host,{canUseRegister,saveEstimate,loadRecove
   finally{busy=false;acknowledgeButton.disabled=false;}
  }
  function destroy(){if(closed)return;closed=true;closePrintWindow();clearInterval(timer);badge.value='';pin.value='';for(const control of form.querySelectorAll('input'))control.value='';root.replaceChildren();root.remove();items=[];pending=null;saved=null;}
- form.addEventListener('input',preview);const timer=setInterval(()=>{if(!canUseRegister())destroy()},100);add();void checkRecovery();
+ form.addEventListener('input',preview);const timer=setInterval(()=>{if(!canUseRegister())destroy()},100);// Optional pre-fill (for example from Quick Quote). Everything stays editable and still needs owner approval.
+ const start=Array.isArray(prefill?.items)?prefill.items.slice(0,40):[];if(!start.length)add();for(const x of start){add();const i=items[items.length-1];if(!i)break;i.name.value=String(x?.name??'').slice(0,160);i.description.value=String(x?.description??'').slice(0,300);i.size.value=String(x?.size??'').slice(0,80);i.design.value=String(x?.design??'').slice(0,300);const q=Number(x?.qty);i.qty.value=Number.isSafeInteger(q)&&q>=1&&q<=999?String(q):'1';const c=Number(x?.unit_cents);i.unit.value=Number.isSafeInteger(c)&&c>=0&&c<=10000000?(c/100).toFixed(2):'0.00'}if(prefill?.customer_name)name.value=String(prefill.customer_name).slice(0,150);preview();void checkRecovery();
  return Object.freeze({destroy});
 }

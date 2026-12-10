@@ -16,7 +16,7 @@ function syncCashierStage(){
  const headings={
   customer:['Customer is checking out','Their iPad shows each question. You can see their progress here without viewing their answers.'],
   payment:['Collect the payment','The customer finished their details. Enter the amount received or tap the bills they handed you.'],
-  external:['Payment needs owner approval','The customer chose Venmo or Apple Cash. Check the recipient account, then have the owner scan their badge and enter their PIN.'],
+  external:['Payment needs owner approval','The customer chose Venmo or Apple Pay. Check the recipient account, then have the owner scan their badge and enter their PIN.'],
   handoff:['Payment verified · finish order','Payment saved. Give change only for a cash sale, then tap Finish Order.']
  };
  const copy=headings[stage];
@@ -207,7 +207,8 @@ function draw(){
 // Lightweight status refresh: never rebuild the cart while the cashier types.
 function syncCheckoutUI(){
  const inventoryOnly=employeeMode==='inventory';
- by('start').disabled=!!checkout||!!pendingCash||!cart.length||inventoryOnly;
+ // No internet (show-tools.js): don't start a customer checkout that can't be saved.
+ by('start').disabled=!!checkout||!!pendingCash||!cart.length||inventoryOnly||window.PersenPOSShowTools?.isOffline?.()===true;
  by('cancel').disabled=!checkout||checkout.status==='completed';
  const cashier=activeStaffRole()==='cashier';
  by('discount').disabled=!!checkout||cashier||inventoryOnly;
@@ -349,10 +350,10 @@ async function restoreSecureHandoffCheckout({checkoutId}){
  syncCashierStage();syncCheckoutUI();draw();updateExternalApprovalPanel();
 }
 
-// Where customers send Venmo and Apple Cash payments (owner-provided, Dec 8).
+// Where customers send Venmo and Apple Pay payments (owner-provided, Dec 8).
 const EXTERNAL_PAY_TO=Object.freeze({
  venmo_info:Object.freeze({name:'Venmo',handle:'@persenapparel',copy:'@persenapparel'}),
- apple_cash_info:Object.freeze({name:'Apple Cash',handle:'(631) 644-0633',copy:'6316440633'})
+ apple_cash_info:Object.freeze({name:'Apple Pay',handle:'(631) 644-0633',copy:'6316440633'})
 });
 function updateExternalApprovalPanel(){
  const panel=by('external-approval-panel'),method=checkout?.payment_preference;
@@ -361,11 +362,12 @@ function updateExternalApprovalPanel(){
   window.PersenPOSSwivel?.ownsCheckout?.(checkout.id)===true;
  panel.hidden=!ready;
  if(!ready)return;
- by('external-approval-title').textContent=method==='venmo_info'?'Venmo transfer':'Apple Cash transfer';
+ by('external-approval-title').textContent=method==='venmo_info'?'Venmo transfer':'Apple Pay transfer';
  by('external-approval-amount').textContent=C.money(checkout.total_cents);
  const payTo=EXTERNAL_PAY_TO[method];
  by('external-pay-to-label').textContent='Show the customer · send '+C.money(checkout.total_cents)+' by '+payTo.name+' to';
  by('external-pay-to-handle').textContent=payTo.handle;
+ try{window.PersenPOSShowTools?.renderPayQr?.(method,checkout.total_cents)}catch{/* QR is a convenience; the handle above still shows */}
 }
 async function ownerApproveExternalPayment(){
  if(busy||!checkout||checkout.status!=='contact_received')return;
@@ -520,7 +522,45 @@ const secureHandoffClient=Object.freeze({
 });
 window.PersenPOSRegister=Object.freeze({
  ready:()=>!!db&&!!user&&!!register,
+ openQuickQuote:extra=>openQuickQuote(extra||{}),
+ // Christmas pre-orders: every priced Sales Product size, sold out or not (read-only copy).
+ getPreorderCatalog:()=>stock.filter(x=>isSalesStock(x)&&hasPrice(x)).map(x=>({id:x.id,name:x.product_name||x.sku,color:x.color||'',size:x.size||'',quantity:Number(x.quantity)||0,price_cents:catalogEntry(x).price_cents,category:variantMeta.get(x.id)?.category||'Apparel'})),
  getRegisterId:()=>register?.id||null,
+ // Show tools (show-tools.js): hold/resume a cart, today's tally, end-of-show cash count, connection check.
+ holdCart:()=>{
+  if(busy||checkout||pendingCash)throw Error('Finish the current order first.');
+  if(employeeMode==='inventory')throw Error('Inventory Check is read-only.');
+  if(!cart.length)throw Error('The cart is empty.');
+  const items=cart.map(x=>({...x}));cart=[];draw();return items;
+ },
+ restoreCart:items=>{
+  if(!window.PersenPOSSwivel?.canUseRegister?.())throw Error('Scan your employee badge and PIN first.');
+  if(busy||checkout||pendingCash||employeeMode==='inventory')throw Error('Finish the current order first.');
+  if(cart.length)throw Error('Hold or clear the current cart before resuming another one.');
+  let restored=0,skipped=0;
+  for(const raw of Array.isArray(items)?items:[]){
+   const qty=Number(raw?.qty),unit=Number(raw?.unit_cents);
+   if(!Number.isSafeInteger(qty)||qty<1||!Number.isSafeInteger(unit)||unit<0||unit>10000000||typeof raw.name!=='string'){skipped++;continue}
+   let take=Math.min(qty,999);
+   if(raw.stock_id){
+    const item=stock.find(x=>x.id===raw.stock_id);
+    if(!item||!readyToSell(item)){skipped++;continue}
+    take=Math.min(take,Number(item.quantity)||0);
+    if(take<qty)skipped++;
+    if(take<1)continue;
+   }
+   cart.push({stock_id:raw.stock_id||null,name:raw.name.slice(0,200),color:raw.color||'',size:raw.size||'',qty:take,unit_cents:unit,service:typeof raw.service==='string'?raw.service:'Apparel',taxable:raw.taxable!==false});
+   restored++;
+  }
+  draw();return {restored,skipped};
+ },
+ cartSize:()=>cart.length,
+ canStartSale:()=>!busy&&!checkout&&!pendingCash&&employeeMode!=='inventory',
+ recentSales:()=>sales.map(s=>({total_cents:Number(s.total_cents)||0,created_at:s.created_at,items:Array.isArray(s.snapshot?.items)?s.snapshot.items.map(i=>({name:String(i?.name||'Item'),size:i?.size||'',qty:Number(i?.qty)||0})):[]})),
+ drawerExpected:()=>({configured:drawerConfigured===true,cents:CASH.drawerValue(drawer)}),
+ ping:async()=>{if(!db||!register)return null;const {error}=await db.from('pos_registers').select('id').eq('id',register.id).limit(1);return !error},
+ refreshCheckoutUI:()=>syncCheckoutUI(),
+ showNotice:text=>notice(String(text||'')),
  isShowroomCartClear:()=>!!db&&!!user&&!!register&&!busy&&!checkout&&!pendingCash&&cart.length===0,
  secureHandoffClient,
  getStaffCheckoutRequest:secureHandoffRequest,
@@ -580,7 +620,7 @@ async function status(){
   const needHelp=progressing&&checkout?.status==='awaiting_customer'&&checkout.help_requested===true;
   by('customer-help-alert').hidden=!needHelp;
   const method=checkout?.payment_preference||'cash';
-  by('payment-preference-badge').textContent=method==='venmo_info'?'Venmo instructions':method==='apple_cash_info'?'Apple Cash instructions':'Cash checkout';
+  by('payment-preference-badge').textContent=method==='venmo_info'?'Venmo instructions':method==='apple_cash_info'?'Apple Pay instructions':'Cash checkout';
   by('external-payment-notice').hidden=!checkout||method==='cash';
   if(checkout&&method!=='cash')document.querySelector('.cashier-payment-help').open=true;
   const receiptChannels=checkout?[checkout.receipt_print?'Print':null,checkout.receipt_email?'Email (delivery pending)':null].filter(Boolean):[];
@@ -626,7 +666,7 @@ async function cash(){
 }
 function receipt(){if(!lastSale)return;by('receipt').hidden=false;by('receipt-id').textContent=(lastSale.totals.payment_method==='venmo'?'VENMO':lastSale.totals.payment_method==='apple_cash'?'APPLE CASH':'CASH')+' SALE '+lastSale.id.slice(0,8).toUpperCase()+' · '+lastSale.time.toLocaleString();by('receipt-items').replaceChildren();for(const x of lastSale.cart){const line=document.createElement('div');line.className='receipt-line';const a=document.createElement('span');a.textContent=x.qty+' × '+x.name+' '+x.size;const b=document.createElement('span');b.textContent=C.money(x.qty*x.unit_cents);line.append(a,b);by('receipt-items').append(line)}by('receipt-subtotal').textContent=C.money(lastSale.totals.subtotal_cents);by('receipt-discount').textContent='−'+C.money(lastSale.totals.discount_cents);by('receipt-total').textContent=C.money(lastSale.totals.total_cents);by('receipt-tender-label').textContent=lastSale.totals.payment_method==='cash'?'Cash received':'Owner-verified transfer';by('receipt-change-label').textContent=lastSale.totals.payment_method==='cash'?'Change returned':'Change';by('receipt-cash-tendered').textContent=C.money(lastSale.totals.tendered_cents);by('receipt-cash-change').textContent=C.money(lastSale.totals.change_cents);const cfg=R.presentation({headline:by('headline').value,promotion:by('promotion').value,footer:by('footer').value,review:by('review-message').value,reviewLink:reviewLink,showReview:by('receipt-review').checked,showSeason:by('receipt-seasonal').checked,season});by('receipt-headline').textContent=cfg.headline;by('receipt-season-heading').textContent=cfg.season_style.icon+'  '+cfg.season_style.label+'  '+cfg.season_style.icon;by('receipt-season-heading').hidden=!cfg.season_style.label;by('receipt-season-message').textContent=cfg.seasonal;by('receipt-season-message').hidden=!cfg.seasonal;by('receipt-promo').textContent=cfg.promotion;by('receipt-footer').textContent=cfg.footer;by('receipt-review-message').textContent=cfg.review_url?cfg.review:'';by('receipt-review-message').hidden=!cfg.review_url;const a=by('receipt-review-url');a.hidden=!cfg.review_url;if(cfg.review_url){a.href=cfg.review_url;a.textContent=cfg.review_url.split('://').slice(1).join('://')}else{a.removeAttribute('href');a.textContent=''};}
 async function saveTemplate(){try{const id=by('templates').value;const payload={owner_id:user.id,name:by('template-name').value.trim(),headline:by('headline').value,promotion:by('promotion').value,footer:by('footer').value,review_message:by('review-message').value,show_seasonal:by('receipt-seasonal').checked,show_review:by('receipt-review').checked,active:false,updated_at:new Date().toISOString()};if(!payload.name)throw Error('Template name required');if(id)await check(db.from('pos_receipt_templates').update(payload).eq('id',id));else await check(db.from('pos_receipt_templates').insert(payload));await loadTemplates();notice('Receipt template saved. Historical sale amounts are unchanged.')}catch(e){notice(e.message)}}
-async function boot(){try{if(!window.PA?.ready)throw Error('Supabase connection unavailable');db=PA.db;user=await PA.me();if(!user){notice('Sign in with your POS owner account');return}if(!await PA.isAdmin(user))throw Error('This account is not authorized for Persen POS');by('auth').hidden=true;by('workspace').hidden=false;await ensureRegister();await Promise.all([loadStock(),loadTemplates(),loadEvents(),loadSales(),reloadDrawer()]);if(sessionStorage.getItem('pos-register-open')==='1'&&stock.some(x=>x.quantity>0&&variantMeta.has(x.id)))setRegisterOpen(true);try{const contents=await check(db.from('site_content').select('key,value').in('key',['seasonal_campaigns_v1','v54_google_reviews']));const dict=Object.fromEntries((contents||[]).map(x=>[x.key,x.value]));season=C.season(dict.seasonal_campaigns_v1);reviewLink=R.reviewUrl(dict.v54_google_reviews);if(season){Experience.apply(document,season);by('seasonal-status').textContent='Active: '+season.title+' — receipt and display promotions';notice('Seasonal Studio connected: '+season.title)}else{by('seasonal-status').textContent='No published active campaign — classic receipt and customer display'}if(!reviewLink)notice('Google review link not configured in Command Center Site Studio; review invitation hidden until configured.')}catch(err){by('seasonal-status').textContent='Seasonal Studio temporarily unavailable';}await status();poll=setInterval(status,1800);db.channel('pos-owner-'+register.id).on('postgres_changes',{event:'*',schema:'public',table:'pos_checkouts',filter:'register_id=eq.'+register.id},status).subscribe();}catch(e){notice(e.message)}}
+async function boot(){try{if(!window.PA?.ready)throw Error('Supabase connection unavailable');db=PA.db;user=await PA.me();if(!user){notice('Sign in with your POS owner account');return}if(!await PA.isAdmin(user))throw Error('This account is not authorized for Persen POS');by('auth').hidden=true;by('workspace').hidden=false;await ensureRegister();try{const st=window.PersenPOSSettings;if(st){void Promise.resolve(st.load(db)).catch(()=>{});void Promise.resolve(st.loadPricing(db)).catch(()=>{})}}catch{/* settings are optional; defaults stay in place */}await Promise.all([loadStock(),loadTemplates(),loadEvents(),loadSales(),reloadDrawer()]);if(sessionStorage.getItem('pos-register-open')==='1'&&stock.some(x=>x.quantity>0&&variantMeta.has(x.id)))setRegisterOpen(true);try{const contents=await check(db.from('site_content').select('key,value').in('key',['seasonal_campaigns_v1','v54_google_reviews']));const dict=Object.fromEntries((contents||[]).map(x=>[x.key,x.value]));season=C.season(dict.seasonal_campaigns_v1);reviewLink=R.reviewUrl(dict.v54_google_reviews);if(season){Experience.apply(document,season);by('seasonal-status').textContent='Active: '+season.title+' — receipt and display promotions';notice('Seasonal Studio connected: '+season.title)}else{by('seasonal-status').textContent='No published active campaign — classic receipt and customer display'}if(!reviewLink)notice('Google review link not configured in Command Center Site Studio; review invitation hidden until configured.')}catch(err){by('seasonal-status').textContent='Seasonal Studio temporarily unavailable';}await status();poll=setInterval(status,1800);db.channel('pos-owner-'+register.id).on('postgres_changes',{event:'*',schema:'public',table:'pos_checkouts',filter:'register_id=eq.'+register.id},status).subscribe();}catch(e){notice(e.message)}}
 
 /* Event manager: owner/admin-only RLS queries and historical immutable sale snapshots. */
 const eventOption=(id,label)=>{const o=document.createElement('option');o.value=id;o.textContent=label;return o};
@@ -1494,13 +1534,25 @@ by('scan-search').addEventListener('click',()=>{
 by('search').oninput=draw;function addCustomItem(name,cents){if(!window.PersenPOSSwivel?.canUseRegister?.())return notice('Employee shift required.');if(employeeMode==='inventory')return notice('Inventory Check is read-only.');if(activeStaffRole()!=='owner')return notice('Custom items require owner approval.');if(checkout)return notice('Close current checkout first');if(!Number.isSafeInteger(cents)||cents<=0||cents>10000000)return notice('Enter an amount above $0.');cart.push({stock_id:null,name:String(name||'').trim()||'Custom sale',size:'',color:'',qty:1,unit_cents:cents,service:'Other',taxable:false});draw();return true}
 by('custom').onsubmit=e=>{e.preventDefault();try{const f=new FormData(e.target);if(addCustomItem(f.get('name'),C.cents(f.get('price'))))e.target.reset()}catch(err){notice(err.message)}};
 // Quick amounts: one tap adds a "Custom sale" line for the owner (same rules as the custom item form).
-(()=>{const form=by('custom'),row=by('quick-amounts');if(!form||!row||row.children.length)return;for(const d of [5,10,15,20,25,45]){const b=document.createElement('button');b.type='button';b.textContent='+$'+d;b.setAttribute('aria-label','Add a $'+d+' custom sale');b.onclick=()=>{const name=form.querySelector('[name=name]').value;if(addCustomItem(name,d*100))form.querySelector('[name=name]').value='';};row.append(b)}const other=document.createElement('button');other.type='button';other.textContent='Other amount';other.onclick=()=>{const v=window.prompt('Custom sale amount in dollars (for example 12.50):','');if(v===null||!String(v).trim())return;try{addCustomItem(form.querySelector('[name=name]').value,C.cents(String(v).replace(/[$,\s]/g,'')))}catch(e){notice(e.message)}};row.append(other);})();
+// The amounts come from POS Settings (owner); the defaults are +$5, +$10, +$15, +$20, +$25 and +$45.
+function renderQuickAmounts(list){const form=by('custom'),row=by('quick-amounts');if(!form||!row)return;row.replaceChildren();for(const d of list){const cents=Math.round(Number(d)*100);if(!Number.isSafeInteger(cents)||cents<=0)continue;const label='$'+(cents%100?(cents/100).toFixed(2):String(cents/100));const b=document.createElement('button');b.type='button';b.textContent='+'+label;b.setAttribute('aria-label','Add a '+label+' custom sale');b.onclick=()=>{const name=form.querySelector('[name=name]').value;if(addCustomItem(name,cents))form.querySelector('[name=name]').value='';};row.append(b)}const other=document.createElement('button');other.type='button';other.textContent='Other amount';other.onclick=()=>{const v=window.prompt('Custom sale amount in dollars (for example 12.50):','');if(v===null||!String(v).trim())return;try{addCustomItem(form.querySelector('[name=name]').value,C.cents(String(v).replace(/[$,\s]/g,'')))}catch(e){notice(e.message)}};row.append(other);}
 by('discount').oninput=draw;
-document.querySelectorAll('[data-discount]').forEach(b=>b.onclick=()=>{if(checkout||employeeMode==='inventory'||activeStaffRole()==='cashier')return notice('Discount changes require owner Sales access.');by('discount').value=b.dataset.discount;draw()});
+function bindDiscountButtons(){document.querySelectorAll('[data-discount]').forEach(b=>b.onclick=()=>{if(checkout||employeeMode==='inventory'||activeStaffRole()==='cashier')return notice('Discount changes require owner Sales access.');by('discount').value=b.dataset.discount;draw()})}
+// Discount buttons come from POS Settings (owner); "None" is always first.
+function renderDiscountButtons(list){const host=document.querySelector('.discount');if(!host)return;host.replaceChildren();for(const v of [0,...list]){const b=document.createElement('button');b.type='button';b.dataset.discount=String(v);b.textContent=v?v+'%':'None';host.append(b)}bindDiscountButtons();syncCheckoutUI()}
+function applyPosSettings(settings){const s=settings||window.PersenPOSSettings?.current?.();if(!s)return;renderQuickAmounts(s.quickAmounts);renderDiscountButtons(s.discounts);const q=by('open-quick-quote');if(q)q.hidden=s.quickQuote?.enabled===false}
+bindDiscountButtons();
+applyPosSettings(window.PersenPOSSettings?.current?.()||{quickAmounts:[5,10,15,20,25,45],discounts:[5,10,15],quickQuote:{enabled:true}});
+window.PersenPOSSettings?.onChange?.(applyPosSettings);
+// Quick Quote: same price list as Command Center -> Pricing. Only an owner shift may put the price on the sale
+// (the server refuses custom lines from employee shifts); anyone can print it or make an estimate.
+function addQuoteLines(lines){if(!window.PersenPOSSwivel?.canUseRegister?.())return 'Employee shift required.';if(employeeMode==='inventory')return 'Inventory Check is read-only.';if(activeStaffRole()!=='owner')return 'Only an owner shift can put a custom price on a sale.';if(checkout||pendingCash)return 'Close the current checkout first.';if(!Array.isArray(lines)||!lines.length)return 'Nothing to add.';if(cart.length+lines.length>80)return 'The cart is full.';for(const l of lines){if(!Number.isSafeInteger(l.unit_cents)||l.unit_cents<0||l.unit_cents>10000000||!Number.isSafeInteger(l.qty)||l.qty<1||l.qty>999)return 'Check the quote amount.';}for(const l of lines)cart.push({stock_id:null,name:String(l.name||'Custom printing').trim().slice(0,120)||'Custom printing',size:'',color:'',qty:l.qty,unit_cents:l.unit_cents,service:'Custom Printing',taxable:false});draw();notice('Quick quote added to the sale.');return true}
+function openQuickQuote(extra={}){const qq=window.PersenPOSQuickQuote;if(!qq)return notice('Quick Quote is not available. Reload the register.');if(window.PersenPOSSettings?.current?.()?.quickQuote?.enabled===false)return notice('Quick Quote is turned off in Settings.');qq.open({db,ownerView:()=>activeStaffRole()==='owner',canAddToSale:()=>!!window.PersenPOSSwivel?.canUseRegister?.()&&activeStaffRole()==='owner'&&(employeeMode!=='inventory'||typeof extra.beforeAdd==='function')&&!checkout&&!pendingCash,addToSale:lines=>{try{extra.beforeAdd?.()}catch(e){return e.message||'Open the sales register first.'}return addQuoteLines(lines)},canMakeEstimate:()=>window.PersenPOSSwivel?.estimateAvailable?.()===true,makeEstimate:prefill=>window.PersenPOSSwivel?.openEstimate?.(prefill)})}
+if(by('open-quick-quote'))by('open-quick-quote').onclick=()=>openQuickQuote();
 by('clear-cart').onclick=()=>{if(employeeMode==='inventory')return notice('Inventory Check is read-only.');if(checkout||pendingCash)return notice('Finish the current order first.');if(!cart.length)return;if(!window.confirm('Clear all items from this cart?'))return;cart=[];draw();notice('Cart cleared. Customer display will reset.')};
 by('start').onclick=begin;by('cancel').onclick=cancel;by('checkout-cancel-quick').onclick=cancel;by('cash').onclick=cash;by('finish-order').onclick=finishOrder;
 by('copy-external-handle').onclick=async()=>{const payTo=EXTERNAL_PAY_TO[checkout?.payment_preference];if(!payTo)return;try{await navigator.clipboard.writeText(payTo.copy);notice(payTo.name+' details copied.');}catch{notice('Unable to copy. Read the details from the screen.');}};
-for(const [buttonId,value,label] of [['copy-venmo',EXTERNAL_PAY_TO.venmo_info.copy,'Venmo username'],['copy-apple-cash',EXTERNAL_PAY_TO.apple_cash_info.copy,'Apple Cash number']]){
+for(const [buttonId,value,label] of [['copy-venmo',EXTERNAL_PAY_TO.venmo_info.copy,'Venmo username'],['copy-apple-cash',EXTERNAL_PAY_TO.apple_cash_info.copy,'Apple Pay number']]){
  by(buttonId).onclick=async()=>{try{
   await navigator.clipboard.writeText(value);
   notice(label+' copied. Verify the customer is sending to an approved account.');

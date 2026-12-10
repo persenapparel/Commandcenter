@@ -7,9 +7,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 
 test('register loads photos before register.js; build ships and versions the file', () => {
   const html = read('pos/register.html'), build = read('pos/build-pages.mjs');
-  assert.match(html, /<script defer src="product-photos\.js"><\/script><script defer src="register\.js"><\/script>/);
+  assert.match(html, /<script defer src="product-photos\.js"><\/script>(<script defer src="[a-z-]+\.js"><\/script>)*<script defer src="register\.js"><\/script>/);
   assert.match(build, /for\(const f of \['product-photos\.js',/);
-  assert.match(build, /'fix-it\.js','product-photos\.js'\]/);
+  assert.match(build, /'fix-it\.js','product-photos\.js'[,\]]/);
 });
 
 test('quick amounts follow the same owner-only rules as the custom item form', () => {
@@ -19,7 +19,9 @@ test('quick amounts follow the same owner-only rules as the custom item form', (
   const fn = js.slice(js.indexOf('function addCustomItem('), js.indexOf("by('custom').onsubmit"));
   for (const rule of ["canUseRegister", "employeeMode==='inventory'", "activeStaffRole()!=='owner'", 'if(checkout)', 'cents<=0']) assert.ok(fn.includes(rule), 'missing rule ' + rule);
   assert.match(fn, /\|\|'Custom sale'/);
-  assert.match(js, /for\(const d of \[5,10,15,20,25,45\]\)/);
+  assert.match(js, /quickAmounts:\[5,10,15,20,25,45\]/);
+  assert.match(js, /function renderQuickAmounts\(list\)\{[^\n]*for\(const d of list\)/);
+  assert.match(js, /if\(addCustomItem\(name,cents\)\)/);
   assert.match(js, /other\.textContent='Other amount'/);
   assert.match(read('pos/fix-it.css'), /body:not\(\[data-staff-role="owner"\]\) \.quick-amounts,body\[data-employee-mode="inventory"\] \.quick-amounts\{display:none!important\}/);
   assert.match(js, /tile\.append\(icon,badge,\.\.\.\(photoBox\?\[photoBox\]:\[\]\),title,detail,/);

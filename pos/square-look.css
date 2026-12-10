@@ -1,0 +1,195 @@
+/* Persen POS "Clean" look (default since Dec 10): simple Square-style point of sale.
+   White surfaces, one dark main action, big product tiles, cart on the right.
+   Visual only: no ids, buttons, checkout, payment or security behaviour change here.
+   Register/customer pages use it when body.pos-square is set (Appearance: Clean);
+   back-office pages (body.sq-page) always use it. */
+body.pos-square,body.sq-page{
+ --sq-bg:#f3f4f6;--sq-surface:#fff;--sq-ink:#121417;--sq-muted:#5f6670;--sq-line:#e3e5e9;
+ --sq-soft:#f7f8fa;--sq-accent:#1460f2;--sq-good:#11845b;--sq-warn:#a35c00;--sq-radius:14px;
+ background:var(--sq-bg)!important;color:var(--sq-ink);
+ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,Arial,sans-serif;
+ -webkit-font-smoothing:antialiased;
+}
+body.pos-square [hidden],body.sq-page [hidden]{display:none!important}
+
+/* ---------- shared controls ---------- */
+body.pos-square button,body.sq-page button,body.pos-square .button,body.sq-page a.primary{
+ border-radius:10px;font-weight:650;letter-spacing:0;box-shadow:none;transition:background .12s,border-color .12s,transform .05s;
+}
+body.pos-square button:not(.primary):not(.qq-primary):not(:disabled),
+body.sq-page button:not(.primary):not(.st-primary):not(:disabled){background:#fff;color:var(--sq-ink);border:1px solid var(--sq-line)}
+body.pos-square button:not(:disabled):hover,body.sq-page button:not(:disabled):hover{border-color:#c8ccd3}
+body.pos-square button:not(:disabled):active,body.sq-page button:not(:disabled):active{transform:scale(.985)}
+body.pos-square button.primary:not(:disabled),body.pos-square .primary:not(:disabled),
+body.sq-page button.primary:not(:disabled),body.sq-page a.primary{background:var(--sq-ink)!important;color:#fff!important;border:1px solid var(--sq-ink)!important}
+body.pos-square button:disabled,body.sq-page button:disabled{opacity:.45}
+body.pos-square input,body.pos-square select,body.sq-page input,body.sq-page select,body.sq-page textarea{
+ border:1px solid var(--sq-line);border-radius:10px;background:#fff;color:var(--sq-ink);font-size:16px;
+}
+body.pos-square input:focus,body.pos-square select:focus,body.sq-page input:focus,body.sq-page select:focus{outline:2px solid var(--sq-accent);outline-offset:1px;border-color:var(--sq-accent)}
+body.pos-square .panel,body.sq-page .surface{background:var(--sq-surface)!important;border:1px solid var(--sq-line)!important;border-radius:var(--sq-radius)!important;box-shadow:none!important}
+body.pos-square .hint,body.sq-page .muted{color:var(--sq-muted)}
+body.pos-square .eyebrow,body.sq-page .eyebrow{color:var(--sq-muted)!important;letter-spacing:.08em}
+body.pos-square dialog,body.sq-page dialog{border:0;border-radius:18px;box-shadow:0 24px 60px rgba(10,14,20,.22)}
+body.pos-square dialog::backdrop{background:rgba(15,18,24,.45);backdrop-filter:blur(2px)}
+
+/* ---------- register: top bar ---------- */
+body.pos-square>header{background:#fff!important;color:var(--sq-ink)!important;border-bottom:1px solid var(--sq-line);box-shadow:none}
+body.pos-square>header a{color:var(--sq-ink)}
+body.pos-square .quick-toolbar{
+ position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+ background:#fff!important;border:0!important;border-bottom:1px solid var(--sq-line)!important;border-radius:0!important;
+ margin:0 0 14px!important;padding:10px 16px!important;box-shadow:none!important;
+}
+body.pos-square .quick-toolbar>span{display:none}
+body.pos-square .quick-toolbar button,body.pos-square .quick-toolbar select{min-height:44px;padding:0 14px;font-size:15px}
+body.pos-square .quick-toolbar .manual-register-lock:not(:disabled){background:var(--sq-ink)!important;color:#fff!important;border-color:var(--sq-ink)!important;margin-left:auto}
+body.pos-square .quick-event-label{display:flex;align-items:center;gap:8px;font-weight:650;color:var(--sq-muted)}
+
+/* ---------- register: products (left) and current sale (right) ---------- */
+body.pos-square .layout{gap:16px;align-items:start}
+@media(min-width:900px){body.pos-square .layout{grid-template-columns:minmax(0,1fr) minmax(340px,400px)!important}}
+body.pos-square .layout>.panel:last-of-type,body.pos-square .layout>section.panel+section.panel{position:sticky;top:76px}
+body.pos-square .pos-scan-form{background:var(--sq-soft)!important;border:1px solid var(--sq-line)!important;border-radius:12px!important;padding:12px!important}
+body.pos-square .pos-scan-form input{min-height:50px;font-size:17px}
+body.pos-square .category-filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+body.pos-square .category-filters button{min-height:40px;padding:0 16px;border-radius:999px!important;font-size:14px}
+body.pos-square .category-filters button[aria-pressed="true"],body.pos-square .category-filters button.active,body.pos-square .category-filters button.on{background:var(--sq-ink)!important;color:#fff!important;border-color:var(--sq-ink)!important}
+body.pos-square .quick-catalog{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(158px,1fr))!important;gap:12px!important}
+body.pos-square .quick-product{
+ position:relative;display:flex!important;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:2px;
+ min-height:168px;padding:12px!important;text-align:left;
+ background:#fff!important;border:1px solid var(--sq-line)!important;border-radius:var(--sq-radius)!important;box-shadow:none!important;
+}
+body.pos-square .quick-product:not(:disabled):hover{border-color:#b9bec7!important}
+body.pos-square .quick-product:focus-visible{outline:3px solid var(--sq-accent);outline-offset:2px}
+body.pos-square .quick-product .quick-symbol,body.pos-square .quick-product .quick-photo-box{
+ position:absolute;inset:0 0 auto 0;height:86px;width:auto!important;display:flex;align-items:center;justify-content:center;
+ border-radius:var(--sq-radius) var(--sq-radius) 0 0;background:var(--sq-soft)!important;font-size:38px;border:0!important;margin:0!important;
+}
+body.pos-square .quick-product .quick-photo-box img,body.pos-square .quick-product .quick-photo{width:100%;height:100%;object-fit:cover;border-radius:var(--sq-radius) var(--sq-radius) 0 0}
+body.pos-square .quick-product .quick-count{position:absolute;top:8px;right:8px;z-index:1;background:#fff!important;color:var(--sq-good)!important;border:1px solid var(--sq-line)!important;border-radius:999px;font-size:11px;padding:2px 8px}
+body.pos-square .quick-product .quick-name{font-size:16px;font-weight:750;line-height:1.2;margin-top:92px;color:var(--sq-ink)}
+body.pos-square .quick-product .quick-detail{font-size:12px;color:var(--sq-muted)}
+body.pos-square .quick-product .quick-price{font-size:16px;font-weight:700;color:var(--sq-ink);margin-top:2px}
+body.pos-square .quick-product:disabled{opacity:.5}
+body.pos-square .quick-amounts{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:14px}
+body.pos-square .quick-amounts button{min-height:54px;font-size:17px}
+body.pos-square .qq-open-button{width:100%;min-height:54px;margin-top:10px;font-size:16px;background:var(--sq-soft)!important}
+
+/* current sale */
+body.pos-square .cart-heading{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--sq-line)}
+body.pos-square .cart-heading h2{font-size:20px;margin:0;display:flex;align-items:center;gap:8px}
+body.pos-square .cart-indicator{background:var(--sq-soft)!important;color:var(--sq-muted)!important;border:1px solid var(--sq-line);border-radius:999px;font-size:11px;padding:2px 8px}
+body.pos-square .cart{min-height:160px}
+body.pos-square .cart-row{padding:12px 0!important;border:0!important;border-bottom:1px solid var(--sq-line)!important;background:transparent!important;border-radius:0!important}
+body.pos-square .discount{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:0;margin:12px 0;border:1px solid var(--sq-line);border-radius:10px;overflow:hidden}
+body.pos-square .discount button{border:0!important;border-right:1px solid var(--sq-line)!important;border-radius:0!important;min-height:44px;background:#fff!important}
+body.pos-square .discount button:last-child{border-right:0!important}
+body.pos-square .discount button[aria-pressed="true"],body.pos-square .discount button.active,body.pos-square .discount button.selected{background:var(--sq-ink)!important;color:#fff!important}
+body.pos-square .total{display:flex;justify-content:space-between;align-items:baseline;border-top:0!important;padding:12px 0 6px!important}
+body.pos-square .total span{font-size:16px;color:var(--sq-muted);font-weight:650}
+body.pos-square .total strong{font-size:32px;font-weight:800;letter-spacing:-.02em}
+body.pos-square #checkout{min-height:64px!important;font-size:19px!important;border-radius:12px!important}
+body.pos-square #checkout:not(:disabled){background:var(--sq-ink)!important;color:#fff!important}
+body.pos-square #checkout:disabled{background:#d7dbe1!important;color:#fff!important;opacity:1}
+
+/* cashier payment / cash screens */
+body.pos-square .cash-terminal,body.pos-square .external-approval-panel{border-radius:var(--sq-radius)!important;border:1px solid var(--sq-line)!important;background:#fff!important}
+body.pos-square .amount-due strong,body.pos-square .change-total strong{font-size:40px;font-weight:800;letter-spacing:-.02em}
+body.pos-square .cash-bill-grid{gap:10px}
+body.pos-square .cash-bill-grid button{min-height:64px;font-size:20px}
+body.pos-square .cashier-progress-track{background:var(--sq-line)!important;border-radius:999px}
+body.pos-square .cashier-progress-track>*{background:var(--sq-ink)!important}
+
+/* variant (size) picker */
+body.pos-square .variant-options{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;gap:10px!important}
+body.pos-square .variant-options button{min-height:84px;text-align:left;padding:12px 14px!important;border-radius:12px!important}
+body.pos-square .variant-options .variant-price,body.pos-square .variant-options .variant-quick-price{color:var(--sq-ink)!important;font-weight:750}
+
+/* ---------- open-register screen ---------- */
+body.pos-square .hero{padding:18px 20px 6px!important}
+body.pos-square .hero h1{font-size:28px;letter-spacing:-.02em}
+body.pos-square .register-launch{background:#fff!important;border:1px solid var(--sq-line)!important;border-radius:20px!important;box-shadow:none!important;max-width:620px;margin:10px auto!important}
+body.pos-square .register-launch::after,body.pos-square .register-launch::before{display:none!important}
+body.pos-square .launch-icon{background:var(--sq-soft)!important;border:1px solid var(--sq-line)!important;color:var(--sq-ink)!important}
+body.pos-square #open-register{min-height:60px;font-size:19px;width:100%}
+
+/* ---------- Employee Home (Square "home" grid) ---------- */
+body.pos-square .employee-home{background:#fff!important;border:1px solid var(--sq-line)!important;border-radius:22px!important;box-shadow:none!important;padding:26px!important}
+body.pos-square .employee-home::before,body.pos-square .employee-home::after{display:none!important}
+body.pos-square .employee-home-idle{font-size:20px;color:var(--sq-muted)}
+body.pos-square .employee-home-idle span{display:none}
+body.pos-square .employee-home-intro{color:var(--sq-muted)}
+body.pos-square .employee-home-actions{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))!important;gap:12px!important}
+body.pos-square .employee-home-actions button{
+ display:flex!important;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;min-height:132px;padding:16px!important;text-align:left;
+ background:var(--sq-soft)!important;border:1px solid var(--sq-line)!important;border-radius:16px!important;color:var(--sq-ink)!important;
+}
+body.pos-square .employee-home-actions button>span{font-size:26px;margin-bottom:auto}
+body.pos-square .employee-home-actions button strong{font-size:17px}
+body.pos-square .employee-home-actions button small{color:var(--sq-muted)!important;font-size:13px;line-height:1.3}
+body.pos-square #employee-home-sales{background:var(--sq-ink)!important;color:#fff!important;border-color:var(--sq-ink)!important}
+body.pos-square #employee-home-sales small{color:#c9ccd2!important}
+body.pos-square .employee-home-actions button:disabled{opacity:.5}
+body.pos-square #employee-home-lock{background:#fff!important}
+
+/* ---------- swivel: badge sign-in and customer side ---------- */
+body.pos-square .swivel-shift-dialog form{gap:12px}
+body.pos-square .swivel-shift-dialog input{min-height:54px;font-size:18px}
+body.pos-square .swivel-overlay{background:#fff!important}
+body.pos-square .swivel-topbar{background:#fff!important;color:var(--sq-ink)!important;border-bottom:1px solid var(--sq-line)}
+
+/* ---------- small floating controls ---------- */
+body.pos-square .pos-appearance-control,body.pos-square .fix-it-button,body.pos-square #fix-it-button{background:#fff!important;border:1px solid var(--sq-line)!important;box-shadow:0 2px 10px rgba(0,0,0,.06)!important}
+
+/* ---------- customer display (kiosk) ---------- */
+body.kiosk-body.pos-square{background:#fff!important}
+body.kiosk-body.pos-square .panel{border:0!important}
+
+/* ---------- back office pages ---------- */
+body.sq-page header.top,body.sq-page>header{background:#fff!important;color:var(--sq-ink)!important;border-bottom:1px solid var(--sq-line)!important;box-shadow:none!important}
+body.sq-page header.top .brand,body.sq-page header.top .brand span,body.sq-page>header strong{color:var(--sq-ink)!important}
+body.sq-page header.top nav a,body.sq-page>header nav a{color:var(--sq-ink)!important;background:transparent!important;border:1px solid transparent!important;border-radius:10px!important;font-weight:600}
+body.sq-page header.top nav a:hover,body.sq-page>header nav a:hover{background:var(--sq-soft)!important;border-color:var(--sq-line)!important}
+body.sq-page main{max-width:1180px;margin-inline:auto}
+body.sq-page h1{letter-spacing:-.02em;color:var(--sq-ink)!important}
+body.sq-page h2{color:var(--sq-ink)!important}
+body.sq-page .stat,body.sq-page .metric,body.sq-page .epson-metric,body.sq-page .event-stat{background:#fff!important;border:1px solid var(--sq-line)!important;border-radius:12px!important;box-shadow:none!important}
+body.sq-page .surface.launch{background:var(--sq-ink)!important;color:#fff!important}
+body.sq-page .surface.launch h2,body.sq-page .surface.launch p,body.sq-page .surface.launch .eyebrow{color:#fff!important}
+body.sq-page .surface.launch a.primary{background:#fff!important;color:var(--sq-ink)!important;border-color:#fff!important}
+body.sq-page .notice{background:#fff!important;border:1px solid var(--sq-line)!important;color:var(--sq-ink)!important;border-radius:12px!important}
+body.sq-page footer{color:var(--sq-muted)}
+/* device dashboard */
+body.sq-page .christmas-dashboard-scene{display:none!important}
+body.sq-page .device-card,body.sq-page .dashboard-card,body.sq-page .card{background:#fff!important;border:1px solid var(--sq-line)!important;border-radius:16px!important;box-shadow:none!important}
+body.sq-page .device-card::before,body.sq-page .dashboard-card::before,body.sq-page .card::before{display:none!important}
+body.sq-page .device-card a,body.sq-page .dashboard-card a.button,body.sq-page .card a.primary{background:var(--sq-ink)!important;color:#fff!important;border-radius:10px!important}
+
+/* ---------- fixes after the first screenshot pass ---------- */
+/* one dark colour for main actions everywhere (older clean-look used navy) */
+:root[data-pos-appearance="clean"]{--clean-navy:#121417;--clean-navy-hover:#2a2d33}
+:root[data-pos-appearance="clean"] body.pos-square .register-launch button.primary:not(:disabled){background:var(--sq-ink)!important;border-color:var(--sq-ink)!important}
+/* phones and small tablets: products on top, cart underneath */
+@media(max-width:699px){
+ body.pos-square .layout,body.pos-square.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) .layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}
+ body.pos-square .layout>.panel{position:static!important;grid-column:auto!important}
+ body.pos-square .quick-toolbar{position:static}
+ body.pos-square.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) .layout>.panel:first-child{overflow-y:auto!important}
+ body.pos-square.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) #catalog{flex:none!important;overflow:visible!important}
+ body.pos-square .quick-catalog{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))!important}
+}
+/* keep the floating Appearance / Fix it controls from covering the last buttons */
+body.pos-square .employee-home{margin-bottom:90px}
+/* device dashboard: no garland, no red buttons, no tree in the clean back office */
+:root body.sq-page>header:after,:root body.sq-page>header:before{display:none!important}
+:root body.sq-page>header{background:#fff!important;border-bottom:1px solid var(--sq-line)!important}
+:root body.sq-page header strong em{color:var(--sq-muted)!important;font-style:normal}
+:root body.sq-page #device-dashboard .card{background:#fff!important;border:1px solid var(--sq-line)!important;box-shadow:none!important}
+:root body.sq-page #device-dashboard .card:before,:root body.sq-page #device-dashboard .card:after{display:none!important}
+:root body.sq-page #device-dashboard .card .icon{background:var(--sq-soft)!important;border:1px solid var(--sq-line)!important;color:var(--sq-ink)!important}
+:root body.sq-page #device-dashboard .card h2{color:var(--sq-ink)!important}
+:root body.sq-page #device-dashboard .card p,:root body.sq-page #device-dashboard .card .small,:root body.sq-page .subtitle{color:var(--sq-muted)!important}
+:root body.sq-page #device-dashboard .card a{background:var(--sq-ink)!important;color:#fff!important;border:0!important;border-radius:10px!important;box-shadow:none!important}
+:root body.sq-page #device-dashboard .card a:hover{background:#2a2d33!important;transform:none!important}

@@ -44,7 +44,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
 
   let steps = ['review', 'phone', 'email', 'payment', 'confirm'];
   let preorder = null;
-  const paymentNames = Object.freeze({cash:'Cash', venmo:'Venmo', applecash:'Apple Cash'});
+  const paymentNames = Object.freeze({cash:'Cash', venmo:'Venmo', applecash:'Apple Pay'});
   const answers = {phone:'', email:'', payment:'', marketing:false};
   let phase = 'loading', snapshot = null, stepIndex = 0, busy = false;
   // Shared across rerenders: a synthetic click from an iPad tap must never
@@ -278,7 +278,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
       const choices = [
         ['cash', '💵', 'Cash', 'Pay your cashier directly'],
         ['venmo', 'V', 'Venmo', 'Your cashier will confirm the transfer'],
-        ['applecash', '●', 'Apple Cash', 'Your cashier will confirm the transfer']
+        ['applecash', '📱', 'Apple Pay', 'Sent with Apple Cash · your cashier confirms it']
       ];
       choices.filter(choice => preorder ? preorder.methods.includes(choice[0]) : (!cashOnly || choice[0]==='cash')).forEach(choice => {
         const label = line(options, 'label', undefined, 'guest-payment-option');
@@ -302,7 +302,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
       });
       line(panel, 'p', 'Selecting a method does not send money or charge your account.', 'guest-notice');
       navigation(panel, 'Next →', () => {
-        if (!answers.payment || (preorder && !preorder.methods.includes(answers.payment))) return preorder || cashOnly ? 'Choose an available payment method.' : 'Please select Cash, Venmo, or Apple Cash.';
+        if (!answers.payment || (preorder && !preorder.methods.includes(answers.payment))) return preorder || cashOnly ? 'Choose an available payment method.' : 'Please select Cash, Venmo, or Apple Pay.';
         setStep(steps.length - 1);
         return '';
       }, false);

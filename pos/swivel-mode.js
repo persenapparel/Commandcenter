@@ -44,6 +44,8 @@
  let cashier=null,entry=null,bridge=null,guestFrame=null,transition=false;
  // Owner-approved idle window before the register relocks (was 30 seconds).
  const IDLE_LOCK_MS=120000;
+ // The owner can change it in POS Settings (1 to 15 minutes); the default stays 2 minutes.
+ function idleLockMs(){const m=Number(window.PersenPOSSettings?.current?.()?.autoLockMinutes);return Number.isInteger(m)&&m>=1&&m<=15?m*60000:IDLE_LOCK_MS}
  let lastActivity=Date.now(),idleDeadlineTimer=null;
  function armIdleDeadline(){
   // The interval remains a fallback for Safari suspension and asynchronous
@@ -53,10 +55,10 @@
   if(idleDeadlineTimer!==null)window.clearTimeout(idleDeadlineTimer);
   idleDeadlineTimer=null;
   if(!bridge?.state?.().employee)return;
-  const remaining=Math.max(0,IDLE_LOCK_MS-(Date.now()-lastActivity));
+  const remaining=Math.max(0,idleLockMs()-(Date.now()-lastActivity));
   idleDeadlineTimer=window.setTimeout(()=>{
    idleDeadlineTimer=null;
-   if(Date.now()-lastActivity<IDLE_LOCK_MS){armIdleDeadline();return;}
+   if(Date.now()-lastActivity<idleLockMs()){armIdleDeadline();return;}
    checkIdle();
   },remaining);
  }
@@ -68,6 +70,8 @@
  const closeShowroom=()=>{invalidateDocuments();showroom?.close({silent:true});};
  const documentFeatures={estimate:false,invoice:false,preorder:false,paidPreorder:false};
  let documentCheck=0;
+ // Owner switches in POS Settings (features.estimates / invoices / preorders). The server keeps its own checks.
+ function featureOn(kind){return window.PersenPOSSettings?.current?.()?.features?.[kind+'s']!==false}
  function invalidateDocuments(){
   documentCheck++;
   documentFeatures.estimate=documentFeatures.invoice=false;
@@ -81,15 +85,20 @@
   try{flags=await bridge?.documentAvailability?.()}catch{flags=null}
   if(check!==documentCheck||!employeeHome||employeeHome.hidden||!canUseRegister())return;
   for(const kind of ['estimate','invoice']){
-   documentFeatures[kind]=flags?.[kind]===true;
+   const switchedOn=featureOn(kind);
+   documentFeatures[kind]=flags?.[kind]===true&&switchedOn;
    const label=employeeHome.querySelector('#employee-home-'+kind)?.querySelector?.('small');
-   if(label)label.textContent=documentFeatures[kind]?(kind==='estimate'?'Create a custom estimate':'Create an unsigned invoice draft'):'Document service unavailable or recovery required';
+   if(label)label.textContent=!switchedOn?'Turned off in Settings':documentFeatures[kind]?(kind==='estimate'?'Create a custom estimate':'Draft invoice · you approve it in Command Center'):'Document service unavailable or recovery required';
   }
+  const pre=employeeHome.querySelector('#employee-home-preorder')?.querySelector?.('small');
+  if(pre)pre.textContent=!featureOn('preorder')?'Turned off in Settings':documentFeatures.invoice?'Order sold-out sizes · you approve, they pay by link':'Needs the invoice service (check the connection)';
   refreshShowroomTiles();
  }
  function refreshShowroomTiles(){
   if(!employeeHome)return;
-  for(const kind of ['estimate','invoice','preorder'])employeeHome.querySelector('#employee-home-'+kind).disabled=showroom?.available(kind)!==true;
+  for(const kind of ['estimate','invoice'])employeeHome.querySelector('#employee-home-'+kind).disabled=showroom?.available(kind)!==true;
+  // Pre-orders become a filled-in draft invoice, so they follow the invoice switch plus their own setting.
+  employeeHome.querySelector('#employee-home-preorder').disabled=!(featureOn('preorder')&&showroom?.available?.('invoice')===true&&!!globalThis.PersenPOSPreorderPicker);
  }
  const cashierSurfaces=Array.from(document.querySelectorAll('body > main, body > header'));
  function coverCashier(covered){
@@ -114,9 +123,10 @@
    <div id="employee-home-menu">
     <div class="employee-home-actions" aria-label="Register actions">
      <button id="employee-home-sales" type="button"><span aria-hidden="true">🛍️</span><strong>Normal Retail Sale</strong><small>Sell available, in-stock products</small></button>
-     <button id="employee-home-preorder" type="button" disabled><span aria-hidden="true">🎁</span><strong>Christmas Preorders</strong><small>Not available · awaiting verified checkout</small></button>
-     <button id="employee-home-estimate" type="button" disabled><span aria-hidden="true">▤</span><strong>Custom Estimates</strong><small>Not available · awaiting estimate integration</small></button>
-     <button id="employee-home-invoice" type="button" disabled><span aria-hidden="true">▧</span><strong>Invoice Management</strong><small>Not available · awaiting verified draft invoice integration</small></button>
+     <button id="employee-home-quote" type="button"><span aria-hidden="true">🧮</span><strong>Quick Quote</strong><small>Price custom printing in seconds</small></button>
+     <button id="employee-home-preorder" type="button" disabled><span aria-hidden="true">🎁</span><strong>Christmas Preorders</strong><small>Checking…</small></button>
+     <button id="employee-home-estimate" type="button" disabled><span aria-hidden="true">▤</span><strong>Custom Estimates</strong><small>Checking…</small></button>
+     <button id="employee-home-invoice" type="button" disabled><span aria-hidden="true">▧</span><strong>Invoice Management</strong><small>Checking…</small></button>
      <button id="employee-home-inventory" type="button"><span aria-hidden="true">⌁</span><strong>Inventory Check</strong><small>Scan without adding to a sale</small></button>
      <button id="employee-home-settings" type="button"><span aria-hidden="true">⚙</span><strong>Register Settings</strong><small>Shift details and register controls</small></button>
      <button id="employee-home-returns" type="button" disabled><span aria-hidden="true">↩</span><strong>Returns / Refunds</strong><small>Owner shift required</small></button>
@@ -127,11 +137,12 @@
    <div id="employee-home-showroom-toolbar" class="employee-home-showroom-toolbar" hidden><button id="employee-home-showroom-lock" type="button">🔒 Lock Register</button></div>
    <section id="employee-home-showroom-host" hidden aria-label="Employee showroom"></section>
    <section id="employee-home-settings-panel" class="employee-home-settings-panel" hidden aria-label="Register settings">
-    <h3>Register Settings</h3><p id="employee-home-shift-details"></p><p>Automatic lock: 2 minutes. The original staff badge is required to unlock during a verified shift.</p>
+    <h3>Register Settings</h3><p id="employee-home-shift-details"></p><p id="employee-home-lock-text">Automatic lock: 2 minutes. The original staff badge is required to unlock during a verified shift.</p>
     <div class="employee-home-settings-actions"><button id="employee-home-settings-back" type="button">← Employee Home</button>
      <button id="employee-home-settings-lock" type="button">🔒 Lock Register</button>
      <button id="employee-home-badge-setup" class="employee-home-badge-setup" type="button" hidden>Manage employee badges (owner only)</button>
      <button id="employee-home-recover" class="employee-home-recover" type="button" hidden>Recover unfinished checkout (owner only)</button>
+     <a id="employee-home-pos-settings" class="employee-home-pos-settings" href="settings.html" hidden>⚙ POS Settings: prices, buttons, lock time (owner)</a>
     </div>
    </section>
    <p id="employee-home-status" class="employee-home-status" role="status" aria-live="polite"></p>`;
@@ -292,6 +303,9 @@
    if(open){
     const employee=bridge.state().employee;
     home.querySelector('#employee-home-shift-details').textContent=employee.role==='owner'?'Verified owner shift':'Verified cashier shift';
+    const minutes=Math.round(idleLockMs()/60000);
+    home.querySelector('#employee-home-lock-text').textContent='Automatic lock: '+minutes+(minutes===1?' minute':' minutes')+'. The original staff badge is required to unlock during a verified shift.';
+    home.querySelector('#employee-home-pos-settings').hidden=employee.role!=='owner';
    }
   }
   function lockHome(){
@@ -307,9 +321,20 @@
   });
   bind('employee-home-returns',()=>void openAdjustment('return'),{ownerOnly:true});
   bind('employee-home-exchange',()=>void openExchange(),{ownerOnly:true});
+  bind('employee-home-quote',()=>{
+   if(window.PersenPOSSettings?.current?.()?.quickQuote?.enabled===false)throw Error('Quick Quote is turned off in Settings.');
+   api.openQuickQuote({beforeAdd:()=>{if(!home.hidden){api.openEmployeeMode('sales');hideEmployeeHome();}}});
+  });
   bind('employee-home-estimate',()=>{void showroom?.open('estimate')});
   bind('employee-home-invoice',()=>{void showroom?.open('invoice')});
-  bind('employee-home-preorder',()=>{void showroom?.open('preorder')});
+  bind('employee-home-preorder',()=>{
+   const picker=globalThis.PersenPOSPreorderPicker;
+   if(!picker||!featureOn('preorder')||showroom?.available?.('invoice')!==true){status.textContent='Pre-orders need the invoice service. Check the connection and try again.';return}
+   picker.open({catalog:()=>api.getPreorderCatalog?.()||[],openInvoice:async prefill=>{
+    if(home.hidden||!canUseRegister()||showroom?.available?.('invoice')!==true)return false;
+    return (await showroom.open('invoice',{prefill}))!==false;
+   }});
+  });
   bind('employee-home-settings',()=>settings(true),{allowRecovery:true});
   bind('employee-home-settings-back',()=>settings(false),{allowRecovery:true});
   bind('employee-home-lock',lockHome,{allowRecovery:true,allowActive:true});
@@ -452,7 +477,7 @@
  });
  function checkIdle(force=false){
   if(showroom?.active()&&!canUseRegister())closeShowroom();
-  if(transition||(!force&&Date.now()-lastActivity<IDLE_LOCK_MS))return false;
+  if(transition||(!force&&Date.now()-lastActivity<idleLockMs()))return false;
   if(!bridge?.lockForIdle())return false;
   renderIdleLock();
   return true;
@@ -709,6 +734,14 @@
   showroomBlocksRetail:()=>showroom?.active()===true||showroomBlocked(),
   employee:()=>bridge?.state?.().employee||null,
   showEmployeeHome:()=>showEmployeeHome(),
+  // Quick Quote -> estimate: opens the estimate screen on Employee Home with the quote's items filled in.
+  estimateAvailable:()=>canUseRegister()&&documentFeatures.estimate===true&&featureOn('estimate')&&api.isShowroomCartClear?.()===true&&!showroomBlocked()&&showroom?.active()!==true,
+  openEstimate:async prefill=>{
+   if(!canUseRegister()||documentFeatures.estimate!==true||!featureOn('estimate')||api.isShowroomCartClear?.()!==true||showroomBlocked()||showroom?.active())return false;
+   if(employeeHome?.hidden)showEmployeeHome();
+   if(employeeHome)employeeHome.querySelector('#employee-home-settings-panel').hidden=true,employeeHome.querySelector('#employee-home-menu').hidden=false;
+   return await showroom?.open('estimate',{prefill})===true;
+  },
   requestRegisterOpen:openShiftDialog,
   active:()=>!!state(),
   ownsCheckout:checkoutId=>state()?.checkoutId===checkoutId&&state()?.phase==='payment',

@@ -11,11 +11,11 @@ const root=path.join(__dirname,'..');
 test('cashier shows only the owner-approved Venmo and Apple Cash details',()=>{
  const html=fs.readFileSync(path.join(root,'register.html'),'utf8');
  const js=fs.readFileSync(path.join(root,'register.js'),'utf8');
- assert.match(html,/Venmo and Apple Cash details/);
+ assert.match(html,/Venmo and Apple Pay details/);
  assert.match(html,/<strong>@persenapparel<\/strong>/);
  assert.match(html,/<strong>\(631\) 644-0633<\/strong>/);
  assert.match(js,/venmo_info:Object\.freeze\(\{name:'Venmo',handle:'@persenapparel',copy:'@persenapparel'\}\)/);
- assert.match(js,/apple_cash_info:Object\.freeze\(\{name:'Apple Cash',handle:'\(631\) 644-0633',copy:'6316440633'\}\)/);
+ assert.match(js,/apple_cash_info:Object\.freeze\(\{name:'Apple Pay',handle:'\(631\) 644-0633',copy:'6316440633'\}\)/);
  assert.doesNotMatch(html,/Apple Cash via Messages/i);
 });
 test('a Venmo or Apple Cash sale is recorded only after owner badge and PIN approval',()=>{

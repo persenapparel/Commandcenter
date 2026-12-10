@@ -109,7 +109,7 @@ test('customer wizard shows total, phone, email, payment and confirmation on sep
   assert.equal(calls[0].paymentPreference,'apple_cash_info',
     'guest records the preference, never any payment authorization');
   assert.equal(Object.hasOwn(calls[0],'paymentVerified'),false);
-  assert.ok(root.querySelector('.guest-selected-payment').textContent.includes('Apple Cash'));
+  assert.ok(root.querySelector('.guest-selected-payment').textContent.includes('Apple Pay'));
   assert.ok(root.querySelector('.guest-notice').textContent.includes('does not mean you have paid'));
 });
 

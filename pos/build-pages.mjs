@@ -56,9 +56,11 @@ await mkdir(join(dest,'assets'),{recursive:true});
 await copyFile(join('assets','persen-logo.png'),join(dest,'assets','persen-logo.png'));
 await copyFile(join('pos','christmas-tree.svg'),join(dest,'christmas-tree.svg'));
 await copyFile(join('pos','christmas-garland.svg'),join(dest,'christmas-garland.svg'));
-for(const f of ['product-photos.js','fix-it.js','fix-it.css','pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','staff-badge-print.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js','showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','clean-look.css','showroom-navigation.js','preorder-checkout-model.js','preorder-receipt.js','preorder-checkout-view.js','preorder-inquiry-contract.js','preorder-recovery-panel.js','showroom-inquiry-recovery.js','showroom-inquiry-recovery-panel.js','showroom-inquiry-adapter.js','pin-pad.js','daily-summary.js']){
+for(const f of ['product-photos.js','fix-it.js','fix-it.css','pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','staff-badge-print.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js','showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','clean-look.css','showroom-navigation.js','preorder-checkout-model.js','preorder-receipt.js','preorder-checkout-view.js','preorder-inquiry-contract.js','preorder-recovery-panel.js','showroom-inquiry-recovery.js','showroom-inquiry-recovery-panel.js','showroom-inquiry-adapter.js','pin-pad.js','daily-summary.js','pricing.js','pos-settings-model.js','pos-settings.js','quick-quote.js','preorder-picker.js','quick-quote.css','settings.js','settings.css','square-look.css','show-tools.js','show-tools.css','vendor-qrcode.js']){
  await copyFile(join('pos',f),join(dest,f));
 }
+// POS settings rules are shared between the browser and the pos-settings Edge Function; fail build on drift.
+if(await readFile(join('pos','pos-settings-model.js'),'utf8')!==await readFile(join('supabase','functions','_shared','pos-settings-model.js'),'utf8'))throw Error('POS settings model copies differ');
 // Estimate validation is shared between browser and Edge Function; fail build on drift.
 if(await readFile(join('pos','showroom-estimate-model.mjs'),'utf8')!==await readFile(join('supabase','functions','_shared','showroom-estimate-model.mjs'),'utf8'))throw Error('Estimate model copies differ');
 // Read-only low-stock alerts (register, back office) and end-of-day event report (back office).
@@ -96,14 +98,14 @@ const secureHandoffBundle=[
 await writeFile(join(dest,'secure-handoff-browser.js'),secureHandoffBundle);
 // A unique URL per deployment ensures iPad Safari does not use an old auth bundle.
 const assetVersion=/^[a-f0-9]{40}$/i.test(commit||'')?commit.slice(0,12):'local';
-for(const f of ['register.html','display.html','index.html','admin.html','inventory.html','staff-test.html']){
+for(const f of ['register.html','display.html','index.html','admin.html','inventory.html','staff-test.html','settings.html']){
  let s=await readFile(join('pos',f),'utf8');
  s=s.replaceAll('../config.js','config.js').replaceAll('../backend.js','backend.js').replaceAll('../seasonal.js','seasonal.js').replaceAll('../assets/persen-logo.png','assets/persen-logo.png');
  // Staging-only warnings ("not approved for live selling" etc.) stay visible in staging builds and are hidden in production.
  if(production)s=s.replaceAll(' data-staging-only>',' data-staging-only hidden>');
  if(f==='register.html'){
   s=s.replace('src="stock-alerts.js"','src="stock-alerts.js?v='+assetVersion+'"');
-  for(const script of ['register.js','staff-badge-print.js','secure-handoff-browser.js','swivel-mode.js','pin-pad.js','fix-it.js','product-photos.js']){
+  for(const script of ['register.js','staff-badge-print.js','secure-handoff-browser.js','swivel-mode.js','pin-pad.js','fix-it.js','product-photos.js','pricing.js','pos-settings-model.js','pos-settings.js','quick-quote.js','preorder-picker.js','show-tools.js']){
    s=s.replace('src="'+script+'"','src="'+script+'?v='+assetVersion+'"');
   }
  }
@@ -128,6 +130,8 @@ await writeFile(join(dest,'_headers'),[
  '/admin.html',
  '  Cache-Control: no-store',
  '/staff-test.html',
+ '  Cache-Control: no-store',
+ '/settings.html',
  '  Cache-Control: no-store',
  '/deployment.json',
  '  Cache-Control: no-store',
