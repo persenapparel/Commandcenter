@@ -1,0 +1,76 @@
+// Unit tests for pricing.js (no browser, no network).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const P = createRequire(import.meta.url)('../pricing.js');
+const S = P.normalize({});
+
+test('gang sheet layout: 4 fronts or 2 backs across a 22" sheet', () => {
+  const f = P.sheetLength([{ w: 4.5, h: 4.5, count: 8 }], { width: 22, gap: 0.5 });
+  assert.equal(f.fits[0].across, 4); assert.equal(f.inches, 10);
+  const b = P.sheetLength([{ w: 10, h: 10, count: 3 }], { width: 22, gap: 0.5 });
+  assert.equal(b.fits[0].across, 2); assert.equal(b.inches, 21);
+  assert.equal(P.sheetLength([{ w: 30, h: 30, count: 1 }], { width: 22, gap: 0.5 }).inches, Infinity);
+});
+
+test('cheapest sheets cover the length and prefer cheaper long sheets', () => {
+  const r = P.cheapestSheets(200, S.ninja); // 16.7 ft
+  assert.ok(r.feet * 12 >= 200);
+  const sum = r.sheets.reduce((n, ft) => n + ft * 12 * 22 * S.ninja.sheets.find((s) => s.ft === ft).rate, 0);
+  assert.ok(Math.abs(sum - r.cost) < 0.05);
+  assert.equal(P.cheapestSheets(0, S.ninja).cost, 0);
+});
+
+test('price per shirt never goes up with quantity, always covers cost plus minimum profit', () => {
+  for (const g of S.garments) for (const ids of [['front'], ['back'], ['front', 'back']]) {
+    const rows = P.sheet(S, g.id, ids);
+    for (let i = 1; i < rows.length; i++) assert.ok(rows[i].price <= rows[i - 1].price, `${g.id} ${ids} q${rows[i].qty}`);
+    for (const r of rows) assert.ok(r.price - r.costEach >= S.minProfit - 0.01, `${g.id} ${ids} q${r.qty} profit ${r.price - r.costEach}`);
+  }
+});
+
+test('one shirt shares a sheet instead of paying for a whole one', () => {
+  const one = P.quote(S, 'tee', 1, ['front', 'back']);
+  assert.equal(one.cost.sheets.shared, true);
+  assert.ok(one.cost.transfers < 8, 'transfers for one shirt ' + one.cost.transfers);
+  assert.ok(one.price < 40 && one.price > 20, 'one tee front+back ' + one.price);
+});
+
+test('India supplier is used only from its minimum quantity and only when cheaper', () => {
+  const s = P.normalize({ garments: [{ id: 'tee', name: 'T-shirt', cost: 4.5, cost2x: 6, cost3x: 7.5, india: 3 }] });
+  assert.equal(P.quote(s, 'tee', 99, ['front']).india, null);
+  const q = P.quote(s, 'tee', 200, ['front', 'back']);
+  assert.equal(q.cost.source, 'india');
+  // landed = (3 + 0.75 extra) * 1.2 duty + 2.5 ship + 50/200
+  assert.equal(q.costEach, Math.round(((3 + 0.75) * 1.2 + 2.5 + 0.25) * 100) / 100);
+  assert.equal(P.quote(s, 'tee', 200, ['front', 'back'], 'inhouse').cost.source, 'inhouse');
+});
+
+test('line items: one line per size with 2XL/3XL extra, and the private cost', () => {
+  const li = P.lineItems(S, 'tee', { S: 2, M: 3, XXL: 1, XXXL: 1 }, ['front'], { design: 'Logo' });
+  assert.equal(li.qty, 7); assert.deepEqual(li.items.map((x) => x.size), ['S', 'M', 'XXL', 'XXXL']);
+  const base = li.items[0].unit_price;
+  assert.equal(li.items[2].unit_price, base + S.up2x); assert.equal(li.items[3].unit_price, base + S.up3x);
+  assert.ok(li.items.every((x) => !('cost' in x) && !('cost_each' in x)), 'cost must not go on the invoice');
+  assert.ok(li.cost > 0 && li.cost < li.subtotal);
+  assert.equal(P.lineItems(S, 'tee', {}, ['front']), null);
+});
+
+test('profit report: known costs, losses and thin jobs; drafts, voids and estimates skipped', () => {
+  const inv = [
+    { id: 'a', invoice_number: 'A', document_type: 'Invoice', status: 'Sent', subtotal: 200, discount_amount: 0, created_at: '2026-12-01' },
+    { id: 'b', invoice_number: 'B', document_type: 'Invoice', status: 'Paid', subtotal: 100, discount_amount: 10, created_at: '2026-12-02' },
+    { id: 'c', invoice_number: 'C', document_type: 'Invoice', status: 'Sent', subtotal: 50, discount_amount: 0, created_at: '2026-12-03' },
+    { id: 'd', document_type: 'Invoice', status: 'Draft', subtotal: 9 }, { id: 'e', document_type: 'Estimate', status: 'Sent', subtotal: 9 }, { id: 'f', document_type: 'Invoice', status: 'Void', subtotal: 9 },
+  ];
+  const r = P.profitReport(inv, [{ invoice_id: 'a', amount: 50 }], { a: 120, b: 95 });
+  assert.equal(r.rows.length, 3); assert.equal(r.known, 2); assert.equal(r.unknown, 1);
+  assert.equal(r.rows.find((x) => x.id === 'b').flag, 'loss');
+  assert.equal(r.rows.find((x) => x.id === 'a').flag, 'ok'); assert.equal(r.rows.find((x) => x.id === 'a').paid, 50);
+  assert.equal(r.profit, 80 - 5);
+});
+
+test('normalize keeps old or partial settings working', () => {
+  const s = P.normalize({ tiers: [{ min: 12, margin: 40 }], garments: [{ name: 'X', cost: '5' }], ninja: { sheets: [] } });
+  assert.equal(s.tiers[0].min, 1); assert.equal(s.garments[0].cost, 5); assert.ok(s.ninja.sheets.length > 0);
+});

@@ -41,6 +41,8 @@
     "/fix-it.js",
     "/thermal.js",
     "/tools.js",
-    "/tools-ui.js"
+    "/tools-ui.js",
+    "/pricing.js",
+    "/pricing-ui.js"
   ]
 }

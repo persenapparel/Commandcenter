@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'all-orders', 'quotes', 'estimates', 'invoices', 'receipts', 'orders', 'seasonal-tracker', 'contacts', 'messages', 'tasks', 'accounts', 'products', 'stock', 'content', 'studio', 'seasonal', 'marketing', 'analytics', 'intelligence', 'tools'];
+const VIEWS = ['overview', 'all-orders', 'quotes', 'estimates', 'invoices', 'receipts', 'orders', 'seasonal-tracker', 'pricing', 'contacts', 'messages', 'tasks', 'accounts', 'products', 'stock', 'content', 'studio', 'seasonal', 'marketing', 'analytics', 'intelligence', 'tools'];
 
 let harness;
 before(async () => { harness = await startHarness(); });
@@ -1309,6 +1309,71 @@ test('Without the print-station table, nothing breaks and prints happen here', a
     await t.go('tools');
     await t.page.click('[data-tl="tab"][data-id="printing"]');
     assert.match(await t.page.textContent('.tl-card'), /not switched on yet/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+// ---- Pricing (owner request, Dec 10) ----
+async function openPricing(t) { await t.go('pricing'); await t.page.waitForSelector('#pr-root .pr-tabs'); }
+test('Pricing: quote a job shows price, cost and profit, and makes a draft invoice with the cost kept private', async () => {
+  const t = await harness.open();
+  try {
+    await openPricing(t);
+    await t.page.selectOption('#pr-quote [name=garment]', 'tee');
+    await t.page.fill('#pr-quote [name=size_M]', '10');
+    await t.page.fill('#pr-quote [name=size_XXL]', '2');
+    await t.page.waitForSelector('#pr-quote-out .pr-sum');
+    const out = await t.page.textContent('#pr-quote-out');
+    assert.match(out, /Charge each/); assert.match(out, /Your profit/); assert.match(out, /2XL/);
+    await t.page.fill('#pr-make [name=name]', 'Rocky Point Club');
+    await t.page.click('[data-pr="make"][data-doc="Invoice"]');
+    await waitForToast(t, /created as a draft/);
+    const ins = (await t.writes('insert', 'business_invoices'))[0]?.payload;
+    assert.equal(ins.document_type, 'Invoice'); assert.equal(ins.status, 'Draft'); assert.equal(ins.customer_name, 'Rocky Point Club');
+    assert.deepEqual(ins.line_items.map((x) => [x.size, x.quantity]), [['M', 10], ['XXL', 2]]);
+    assert.ok(ins.line_items.every((x) => !JSON.stringify(x).includes('cost')), 'cost leaked onto the invoice');
+    const saved = (await t.writes('upsert', 'cc_pricing')).map((c) => c.payload);
+    const jc = saved.find((x) => x.key === 'job_costs');
+    assert.ok(jc && Object.values(jc.value)[0] > 0, 'job cost not saved');
+    await t.page.waitForSelector('.cc-page-head h1:has-text("Invoices")');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+test('Pricing: price sheet, garments and costs save to the account; every tab renders', async () => {
+  const t = await harness.open();
+  try {
+    await openPricing(t);
+    await t.page.click('[data-pr-tab="sheet"]');
+    await t.page.waitForSelector('.pr-sheet tbody tr');
+    assert.ok((await t.page.$$('.pr-sheet tbody tr')).length >= 5);
+    await t.page.click('[data-pr="places"][data-id="back"]');
+    await t.page.click('[data-pr-tab="garments"]');
+    await t.page.fill('#pr-garments tr[data-row="0"] [name=cost]', '3.95');
+    await t.page.fill('#pr-garments tr[data-row="0"] [name=my_12]', '18');
+    await t.page.click('[data-pr="save-garments"]');
+    await waitForToast(t, /Garments saved/);
+    let up = (await t.writes('upsert', 'cc_pricing')).map((c) => c.payload).filter((x) => x.key === 'settings').pop();
+    assert.equal(up.value.garments[0].cost, 3.95); assert.equal(up.value.garments[0].my['12'], 18);
+    await t.page.click('[data-pr-tab="sheet"]');
+    assert.match(await t.page.textContent('.pr-sheet'), /your price \$18\.00/);
+    await t.page.click('[data-pr-tab="costs"]');
+    await t.page.fill('#pr-costs [name=duty]', '25');
+    await t.page.click('[data-pr="save-costs"]');
+    await waitForToast(t, /Costs & profit saved/);
+    up = (await t.writes('upsert', 'cc_pricing')).map((c) => c.payload).filter((x) => x.key === 'settings').pop();
+    assert.equal(up.value.india.dutyPct, 25);
+    await t.page.click('[data-pr-tab="profit"]');
+    await t.page.waitForSelector('#pr-root .pr-sum');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+test('Pricing: if the pricing table cannot load, it still works on this device and says so', async () => {
+  const t = await harness.open({ fail: { cc_pricing: 'relation "public.cc_pricing" does not exist' } });
+  try {
+    await openPricing(t);
+    assert.match(await t.page.textContent('#pr-root'), /saved on this device only/);
+    await t.page.fill('#pr-quote [name=size_L]', '24');
+    await t.page.waitForSelector('#pr-quote-out .pr-sum');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
