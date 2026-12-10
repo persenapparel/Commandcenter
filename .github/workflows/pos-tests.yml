@@ -59,7 +59,7 @@ jobs:
           node --check pos/epson-center.js
           node --check pos/checkout-flow.js
           node --check pos/display.js
-          for f in pricing.js pos-settings-model.js pos-settings.js quick-quote.js settings.js; do node --check pos/$f; done
+          for f in pricing.js pos-settings-model.js pos-settings.js quick-quote.js preorder-picker.js settings.js; do node --check pos/$f; done
           node --check pos/epson-station/agent.cjs
       - name: Run POS unit tests
         run: node pos/tests.cjs

@@ -140,6 +140,28 @@ const FAKE_FUNCTIONS=`(function(){const make=window.supabase.createClient;window
    const disc=await cashier.locator('.discount button').evaluateAll(n=>n.map(b=>b.textContent));
    assert.deepEqual(disc,['None','5%','10%','15%']);
   });
+  await step('Christmas pre-order picker fills an invoice (sold-out sizes allowed)',async()=>{
+   await cashier.evaluate(()=>{const db=__POS_TEST_DB.get();const it=db.tables.stock_items[0];it.quantity=0;__POS_TEST_DB.set(db)});
+   await cashier.reload();
+   await cashier.waitForFunction(()=>window.PersenPOSRegister?.getPreorderCatalog?.().length>0,null,{timeout:11000});
+   await cashier.evaluate(()=>window.PersenPOSPreorderPicker.open({catalog:()=>window.PersenPOSRegister.getPreorderCatalog(),openInvoice:p=>{window.__pp=p;return true}}));
+   await visible(cashier,'dialog.pp-dialog[open]');
+   assert.equal(await cashier.locator('.pp-dialog [data-pp="go"]').isDisabled(),true);
+   await cashier.locator('.pp-dialog .pp-product').first().click();
+   await visible(cashier,'.pp-dialog .pp-size');
+   assert.ok(await cashier.locator('.pp-dialog .pp-size.out').count()>=1,'sold-out size is offered');
+   await cashier.locator('.pp-dialog .pp-size.out button[aria-label^="One more"]').first().click();
+   await cashier.locator('.pp-dialog .pp-size.out button[aria-label^="One more"]').first().click();
+   await cashier.locator('.pp-dialog [data-pp="customer"]').fill('Test Customer');
+   await txt(cashier,'.pp-dialog [data-pp="count"]','2 items');
+   if(shots)await cashier.screenshot({path:shots+'/pp-1-picker.png'});
+   await cashier.locator('.pp-dialog [data-pp="go"]').click();
+   await cashier.waitForFunction(()=>!!window.__pp);
+   const pre=await cashier.evaluate(()=>window.__pp);
+   assert.equal(pre.customer_name,'Test Customer');assert.equal(pre.items.length,1);assert.equal(pre.items[0].qty,2);
+   assert.match(pre.items[0].name,/^Christmas pre-order · /);assert.match(pre.items[0].description,/sold out now/);
+   assert.ok(pre.items[0].unit_cents>0);
+  });
   await step('Phone-size Settings page has no sideways scrolling',async()=>{
    const phone=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:shots?2:1});
    await phone.addInitScript({path:'pos/test-fake-supabase.js'});await phone.addInitScript({content:FAKE_FUNCTIONS});

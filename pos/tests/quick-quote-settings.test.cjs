@@ -102,3 +102,29 @@ test('Settings page saves only with a PIN and never stores it',()=>{
  assert.doesNotMatch(js+client,/63712/);
  assert.match(fs.readFileSync('pos/build-pages.mjs','utf8'),/'\/settings\.html'/);
 });
+
+test('Christmas pre-orders: catalog keeps sold-out sizes, items match the invoice editor rules',()=>{
+ const PP=require('../preorder-picker.js');
+ const rows=[
+  {id:'a1',name:'Christmas Hoodie',color:'Red',size:'M',quantity:0,price_cents:4500},
+  {id:'a2',name:'Christmas Hoodie',color:'Red',size:'S',quantity:3,price_cents:4500},
+  {id:'a3',name:'Christmas Hoodie',color:'Red',size:'2XL',quantity:0,price_cents:4800},
+  {id:'b1',name:'Tee',color:'',size:'L',quantity:5,price_cents:2500},
+  {id:'x',name:'No price',size:'M',quantity:1,price_cents:0}];
+ const cat=PP.catalog(rows);
+ assert.deepEqual(cat.map(p=>p.name),['Christmas Hoodie','Tee'],'sold-out products first, unpriced left out');
+ assert.deepEqual(cat[0].variants.map(v=>v.size),['S','M','2XL']);
+ assert.equal(cat[0].soldOut,2);assert.equal(cat[0].from_cents,4500);
+ const list=PP.items(cat[0],{a1:2,a3:1,a2:0},'by Dec 20');
+ assert.equal(list.length,2);
+ assert.deepEqual(list.map(x=>[x.size,x.qty,x.unit_cents]),[['Red / M',2,4500],['Red / 2XL',1,4800]]);
+ assert.match(list[0].name,/^Christmas pre-order · Christmas Hoodie$/);
+ assert.match(list[0].description,/sold out now.*by Dec 20/);
+ assert.equal(PP.total(list),13800);
+ assert.ok(list.every(x=>x.name.length<=160&&x.description.length<=300&&x.size.length<=80&&x.qty>=1&&x.qty<=999));
+ assert.equal(PP.items(cat[0],{a1:5000})[0].qty,999);
+ assert.deepEqual(PP.items(null,{}),[]);
+ const sw=fs.readFileSync('pos/swivel-mode.js','utf8');
+ assert.ok(sw.includes("featureOn('preorder')&&showroom?.available?.('invoice')===true"));
+ assert.match(sw,/showroom\.open\('invoice',\{prefill\}\)/);
+});

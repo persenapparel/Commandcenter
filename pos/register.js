@@ -521,6 +521,8 @@ const secureHandoffClient=Object.freeze({
 window.PersenPOSRegister=Object.freeze({
  ready:()=>!!db&&!!user&&!!register,
  openQuickQuote:extra=>openQuickQuote(extra||{}),
+ // Christmas pre-orders: every priced Sales Product size, sold out or not (read-only copy).
+ getPreorderCatalog:()=>stock.filter(x=>isSalesStock(x)&&hasPrice(x)).map(x=>({id:x.id,name:x.product_name||x.sku,color:x.color||'',size:x.size||'',quantity:Number(x.quantity)||0,price_cents:catalogEntry(x).price_cents,category:variantMeta.get(x.id)?.category||'Apparel'})),
  getRegisterId:()=>register?.id||null,
  isShowroomCartClear:()=>!!db&&!!user&&!!register&&!busy&&!checkout&&!pendingCash&&cart.length===0,
  secureHandoffClient,

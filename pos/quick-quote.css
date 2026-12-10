@@ -51,3 +51,22 @@
 body[data-employee-mode="inventory"] .qq-open-button{display:none!important}
 
 .qq-dialog [hidden],.qq-open-button[hidden]{display:none!important}
+/* Christmas pre-order picker (shares the Quick Quote dialog look) */
+.pp-dialog .pp-body{display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:16px;padding:16px 22px}
+.pp-products{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto}
+.pp-product{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 14px;border:1px solid #d9dee6;border-radius:12px;background:#fff;color:#0c2547;cursor:pointer;min-height:64px}
+.pp-product strong{font-size:16px}.pp-product span{font-size:14px;color:#3b4350}.pp-product small{font-size:12px;color:#8a5a00}
+.pp-product.on{border-color:#0c2547;box-shadow:0 0 0 2px #0c2547 inset;background:#f3f6fb}
+.pp-detail h3{margin:0 0 10px;font-size:18px;color:#0c2547}
+.pp-sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;max-height:52vh;overflow:auto}
+.pp-size{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border:1px solid #e3e6eb;border-radius:12px;background:#fff}
+.pp-size.out{background:#fff8ec;border-color:#f0d6a8}
+.pp-size-label{display:flex;flex-direction:column}.pp-size-label small{color:#5b6472}
+.pp-step button{width:44px;height:44px;font-size:20px}.pp-step output{min-width:34px;text-align:center;font-weight:800;font-size:18px}
+.pp-foot{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;padding:12px 22px 20px;border-top:1px solid #e3e6eb}
+.pp-foot .qq-customer{flex:1 1 200px}
+.pp-total{display:flex;flex-direction:column;align-items:flex-end;margin-left:auto}.pp-total strong{font-size:26px;color:#0c2547}
+.pp-empty{color:#5b6472}
+@media (max-width:760px){.pp-dialog .pp-body{grid-template-columns:1fr}.pp-products{max-height:30vh}}
+.pp-foot .qq-primary{background:#0c2547;border:1px solid #0c2547;color:#fff;min-height:52px;padding:0 22px;border-radius:12px;font-weight:800;font-size:16px;cursor:pointer}
+.pp-foot .qq-primary:disabled{background:#c9d1dc;border-color:#c9d1dc;cursor:not-allowed}
