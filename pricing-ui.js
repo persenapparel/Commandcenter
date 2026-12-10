@@ -74,7 +74,7 @@ window.PersenPricingUI=(()=>{
    <fieldset class="pr-fs"><legend>How many of each size</legend><div class="pr-sizes">${P().SIZES.map(z=>`<label><span>${SIZE_LABEL[z]}</span><input type="number" inputmode="numeric" min="0" max="100000" step="1" name="size_${z}" value="${form.sizes[z]||''}" placeholder="0"></label>`).join('')}</div></fieldset>
    <label><span>Design / notes for the invoice (optional)</span><input name="design" maxlength="250" value="${esc(form.design)}" placeholder="e.g. Team logo, white ink"></label>
   </form><div id="pr-quote-out">${quoteOut(s)}</div></section>
-  <section class="owner-section"><span class="eyebrow">TURN IT INTO AN ESTIMATE OR INVOICE</span><h2>Send it to the customer</h2><p>Creates a draft in Estimates or Invoices with every size and price filled in. From there you send it, collect signatures, or make a pay link like any other invoice. Your cost is saved privately for the profit check; customers never see it.</p>
+  <section class="owner-section"><span class="eyebrow">TURN IT INTO AN ESTIMATE OR INVOICE</span><h2>Send it to the customer</h2><p>Creates a <strong>draft</strong> in Estimates or Invoices with every size and price filled in. Nothing reaches the customer until you check the draft and send it yourself; a pay link won't open for a draft. From there you send it, collect signatures, or make a pay link like any other invoice. Your cost is saved privately for the profit check; customers never see it.</p>
   <form id="pr-make" class="tl-form pr-form" autocomplete="off"><div class="pr-grid"><label><span>Existing customer</span><select name="contact"><option value="">— New / not saved —</option>${contacts.map(c=>`<option value="${esc(c.id)}"${c.id===form.contact?' selected':''}>${esc(c.full_name||c.email||'(no name)')}</option>`).join('')}</select></label>
   <label><span>Customer name</span><input name="name" maxlength="150" value="${esc(form.name)}" placeholder="Required if not picked"></label><label><span>Customer email</span><input name="email" type="email" maxlength="250" value="${esc(form.email)}"></label></div>
   <div class="pr-actions"><button type="button" class="btn ghost" data-pr="make" data-doc="Estimate">Create estimate</button><button type="button" class="btn primary" data-pr="make" data-doc="Invoice">Create invoice</button></div></form></section>`;
@@ -182,7 +182,7 @@ window.PersenPricingUI=(()=>{
   if(error)throw error;
   if(row?.id){state.jobCosts={...state.jobCosts,[row.id]:li.cost};try{await save('job_costs',state.jobCosts)}catch(_){CC().toast('Created, but the job cost could not be saved.')}}
   form.sizes=Object.fromEntries(P().SIZES.map(z=>[z,0]));
-  CC().toast(kind+' '+inv.invoice_number+' created as a draft for '+name+'.');
+  CC().toast(kind+' '+inv.invoice_number+' created as a draft for '+name+'. Check it, then send it when you approve.');
   await CC().refresh();CC().go(kind==='Estimate'?'estimates':'invoices');
  }
  async function act(btn){
