@@ -16,7 +16,7 @@ function syncCashierStage(){
  const headings={
   customer:['Customer is checking out','Their iPad shows each question. You can see their progress here without viewing their answers.'],
   payment:['Collect the payment','The customer finished their details. Enter the amount received or tap the bills they handed you.'],
-  external:['Payment needs owner approval','The customer chose Venmo or Apple Cash. Check the recipient account, then have the owner scan their badge and enter their PIN.'],
+  external:['Payment needs owner approval','The customer chose Venmo or Apple Pay. Check the recipient account, then have the owner scan their badge and enter their PIN.'],
   handoff:['Payment verified · finish order','Payment saved. Give change only for a cash sale, then tap Finish Order.']
  };
  const copy=headings[stage];
@@ -349,10 +349,10 @@ async function restoreSecureHandoffCheckout({checkoutId}){
  syncCashierStage();syncCheckoutUI();draw();updateExternalApprovalPanel();
 }
 
-// Where customers send Venmo and Apple Cash payments (owner-provided, Dec 8).
+// Where customers send Venmo and Apple Pay payments (owner-provided, Dec 8).
 const EXTERNAL_PAY_TO=Object.freeze({
  venmo_info:Object.freeze({name:'Venmo',handle:'@persenapparel',copy:'@persenapparel'}),
- apple_cash_info:Object.freeze({name:'Apple Cash',handle:'(631) 644-0633',copy:'6316440633'})
+ apple_cash_info:Object.freeze({name:'Apple Pay',handle:'(631) 644-0633',copy:'6316440633'})
 });
 function updateExternalApprovalPanel(){
  const panel=by('external-approval-panel'),method=checkout?.payment_preference;
@@ -361,7 +361,7 @@ function updateExternalApprovalPanel(){
   window.PersenPOSSwivel?.ownsCheckout?.(checkout.id)===true;
  panel.hidden=!ready;
  if(!ready)return;
- by('external-approval-title').textContent=method==='venmo_info'?'Venmo transfer':'Apple Cash transfer';
+ by('external-approval-title').textContent=method==='venmo_info'?'Venmo transfer':'Apple Pay transfer';
  by('external-approval-amount').textContent=C.money(checkout.total_cents);
  const payTo=EXTERNAL_PAY_TO[method];
  by('external-pay-to-label').textContent='Show the customer · send '+C.money(checkout.total_cents)+' by '+payTo.name+' to';
@@ -583,7 +583,7 @@ async function status(){
   const needHelp=progressing&&checkout?.status==='awaiting_customer'&&checkout.help_requested===true;
   by('customer-help-alert').hidden=!needHelp;
   const method=checkout?.payment_preference||'cash';
-  by('payment-preference-badge').textContent=method==='venmo_info'?'Venmo instructions':method==='apple_cash_info'?'Apple Cash instructions':'Cash checkout';
+  by('payment-preference-badge').textContent=method==='venmo_info'?'Venmo instructions':method==='apple_cash_info'?'Apple Pay instructions':'Cash checkout';
   by('external-payment-notice').hidden=!checkout||method==='cash';
   if(checkout&&method!=='cash')document.querySelector('.cashier-payment-help').open=true;
   const receiptChannels=checkout?[checkout.receipt_print?'Print':null,checkout.receipt_email?'Email (delivery pending)':null].filter(Boolean):[];
@@ -1515,7 +1515,7 @@ if(by('open-quick-quote'))by('open-quick-quote').onclick=()=>openQuickQuote();
 by('clear-cart').onclick=()=>{if(employeeMode==='inventory')return notice('Inventory Check is read-only.');if(checkout||pendingCash)return notice('Finish the current order first.');if(!cart.length)return;if(!window.confirm('Clear all items from this cart?'))return;cart=[];draw();notice('Cart cleared. Customer display will reset.')};
 by('start').onclick=begin;by('cancel').onclick=cancel;by('checkout-cancel-quick').onclick=cancel;by('cash').onclick=cash;by('finish-order').onclick=finishOrder;
 by('copy-external-handle').onclick=async()=>{const payTo=EXTERNAL_PAY_TO[checkout?.payment_preference];if(!payTo)return;try{await navigator.clipboard.writeText(payTo.copy);notice(payTo.name+' details copied.');}catch{notice('Unable to copy. Read the details from the screen.');}};
-for(const [buttonId,value,label] of [['copy-venmo',EXTERNAL_PAY_TO.venmo_info.copy,'Venmo username'],['copy-apple-cash',EXTERNAL_PAY_TO.apple_cash_info.copy,'Apple Cash number']]){
+for(const [buttonId,value,label] of [['copy-venmo',EXTERNAL_PAY_TO.venmo_info.copy,'Venmo username'],['copy-apple-cash',EXTERNAL_PAY_TO.apple_cash_info.copy,'Apple Pay number']]){
  by(buttonId).onclick=async()=>{try{
   await navigator.clipboard.writeText(value);
   notice(label+' copied. Verify the customer is sending to an approved account.');

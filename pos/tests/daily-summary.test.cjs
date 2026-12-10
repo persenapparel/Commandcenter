@@ -16,7 +16,7 @@ const sales=[
 test('totals one local day by payment method, with cash kept and items sold',()=>{
  const s=S.summarize(sales,checkouts,'2026-12-09');
  assert.equal(s.count,3);assert.equal(s.total,14500);
- assert.deepEqual(s.methods.map(m=>[m.label,m.count,m.cents]),[['Cash',1,8000],['Venmo',1,4000],['Apple Cash',1,2500]]);
+ assert.deepEqual(s.methods.map(m=>[m.label,m.count,m.cents]),[['Cash',1,8000],['Venmo',1,4000],['Apple Pay',1,2500]]);
  assert.equal(s.tendered,10000);assert.equal(s.change,2000);assert.equal(s.cashIn,8000);
  assert.deepEqual(s.items,[{name:'Christmas Hoodie · Red / M',qty:3},{name:'Beanie',qty:1}]);
 });

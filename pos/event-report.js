@@ -3,7 +3,7 @@
 // already reads; it never writes to the database. Item lines come from each
 // sale's snapshot.items (name, color, size, qty, unit_cents).
 (function(root){
- const PAY_LABEL={cash:'Cash',venmo:'Venmo',apple_cash:'Apple Cash'};
+ const PAY_LABEL={cash:'Cash',venmo:'Venmo',apple_cash:'Apple Pay'};
  const money=c=>'$'+(Number(c||0)/100).toFixed(2);
  const int=n=>Number.isFinite(Number(n))?Math.round(Number(n)):0;
  function itemsOf(sale){

@@ -65,7 +65,7 @@ const maskPhone=value=>{const v=String(value||'').replace(/\D/g,'');return v.len
 const responseEvent=row=>events.find(e=>e.id===row.event_id)?.name||(row.event_id?'Event '+String(row.event_id).slice(0,8):'Walk-in');
 const marketingText=row=>row.marketing_response==='yes'?'Yes — explicitly opted in':row.marketing_response==='no'?'No — declined':'Not answered (not subscribed)';
 const interestText=row=>({yes:'Yes — wants custom apparel information',maybe:'Maybe in the future',no:'Not right now',not_answered:'Skipped / no answer'})[row.custom_interest]||'Skipped / no answer';
-const paymentText=row=>({cash:'Cash',venmo_info:'Venmo details shown (not processed)',apple_cash_info:'Apple Cash details shown (not processed)'})[row.payment_preference]||'Not selected';
+const paymentText=row=>({cash:'Cash',venmo_info:'Venmo details shown (not processed)',apple_cash_info:'Apple Pay details shown (not processed)'})[row.payment_preference]||'Not selected';
 const receiptText=row=>[row.receipt_print?'Printed':null,row.receipt_email?'Email requested':null].filter(Boolean).join(' + ')||'No receipt requested';
 const responseStatus=row=>responseSales.has(row.id)?'Paid · '+(row.cash_handoff_complete?'Finished':'Handoff pending'):row.status==='contact_received'?'Customer finished · awaiting payment':row.status==='cancelled'?'Cancelled after answers':row.status==='completed'?'Completed':'In progress';
 const responseItems=row=>Array.isArray(row.items)?row.items.map(i=>String(i.qty||0)+' × '+String(i.name||'Item')+' '+[i.color,i.size].filter(Boolean).join(' / ')).join('; '):'';

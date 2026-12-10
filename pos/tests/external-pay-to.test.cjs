@@ -22,7 +22,7 @@ test('Venmo shows @persenapparel and the amount',()=>{
 test('Apple Cash shows the phone number and the amount',()=>{
  const el=panel('apple_cash_info');
  assert.equal(el['external-pay-to-handle'].textContent,'(631) 644-0633');
- assert.match(el['external-pay-to-label'].textContent,/\$45\.00 by Apple Cash/);
+ assert.match(el['external-pay-to-label'].textContent,/\$45\.00 by Apple Pay/);
 });
 test('cash or an unresumed checkout shows no transfer panel',()=>{
  assert.equal(panel('cash')['external-approval-panel'].hidden,true);

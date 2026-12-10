@@ -69,3 +69,41 @@ header span{font-size:12px;font-weight:600;letter-spacing:.05em;color:#c6d9f5}
 .guest-dialkey-tool{font-size:17px;background:#e5eefb}
 .guest-field-label input[readonly]{background:#fff;font-size:27px;text-align:center;letter-spacing:.1em;font-variant-numeric:tabular-nums}
 @media (max-width:440px){.guest-dialpad-popup{padding:12px}.guest-dialkey{min-height:59px}}
+
+/* Clean Square-style customer screen (Dec 10). Same steps, same fields, only the look.
+   Payment choices stay Cash, Venmo and Apple Pay, shown as big tap tiles. */
+:root{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,system-ui,sans-serif;color:#121417;background:#f3f4f6}
+body{background:#f3f4f6;color:#121417;-webkit-font-smoothing:antialiased}
+header{background:#fff;color:#121417;border-bottom:1px solid #e3e5e9;box-shadow:none}
+header span{color:#5f6670}
+.customer-checkout{border:1px solid #e3e5e9;box-shadow:none;border-radius:20px}
+.customer-checkout h1{color:#121417}
+.guest-muted,.guest-field-help{color:#5f6670}
+.guest-section-tag,.guest-eyebrow{color:#5f6670}
+.guest-progress-track{background:#e3e5e9}
+.guest-progress-fill{background:#121417}
+.guest-grand-total,.guest-total-strip strong{color:#121417}
+.guest-total-strip,.guest-confirm-recap,.guest-selected-payment{background:#f7f8fa;border:1px solid #e3e5e9;color:#121417}
+.guest-items,.guest-item{border-color:#e3e5e9}
+.guest-field-label{color:#121417}
+.guest-field-label input{border:1px solid #d5d8de;color:#121417}
+.guest-field-label input:focus{border-color:#121417;box-shadow:0 0 0 3px #12141722}
+.guest-navigation button{border:1px solid #d5d8de;border-radius:12px;font-weight:700}
+.guest-next{background:#121417;border-color:#121417!important}
+.guest-next:hover:not(:disabled){background:#2a2d33}
+.guest-back,.guest-skip{color:#121417;background:#fff}
+.guest-back:hover,.guest-skip:hover{background:#f7f8fa}
+.guest-notice{background:#f7f8fa;color:#5f6670;border-left-color:#c8ccd3}
+.guest-check-row input,.guest-payment-option input{accent-color:#121417}
+.guest-payment-options{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.guest-payment-option{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:14px;min-height:150px;padding:18px;border:1px solid #e3e5e9;border-radius:16px;position:relative}
+.guest-payment-option input{position:absolute;top:16px;right:16px}
+.guest-payment-option.selected,.guest-payment-option:has(input:checked){border:2px solid #121417;background:#fff;box-shadow:none;padding:17px}
+.guest-choice-icon{width:48px;height:48px;background:#f3f4f6;color:#121417;font-size:24px}
+.guest-choice-copy strong{font-size:20px;color:#121417}
+.guest-choice-copy small{color:#5f6670}
+.guest-dialpad-popup{background:#f7f8fa;border:1px solid #e3e5e9;box-shadow:none}
+.guest-dialkey{border:1px solid #e3e5e9;box-shadow:none;color:#121417}
+.guest-dialkey:active{box-shadow:none;background:#f3f4f6}
+.guest-dialkey-tool{background:#f3f4f6}
+@media(max-width:600px){.guest-payment-options{grid-template-columns:1fr}.guest-payment-option{min-height:96px;flex-direction:row;align-items:center}.guest-payment-option.selected,.guest-payment-option:has(input:checked){padding:13px}}

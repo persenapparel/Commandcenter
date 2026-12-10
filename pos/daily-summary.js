@@ -3,7 +3,7 @@
    Read-only: it changes nothing and sends nothing. Print is an 80 mm Epson receipt. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.PersenDailySummary=api;})(typeof window!=='undefined'?window:globalThis,function(){
 'use strict';
-const METHODS=[['cash','Cash'],['venmo_info','Venmo'],['apple_cash_info','Apple Cash']];
+const METHODS=[['cash','Cash'],['venmo_info','Venmo'],['apple_cash_info','Apple Pay']];
 const money=c=>'$'+(Number(c||0)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 // Local calendar day as YYYY-MM-DD.
@@ -45,7 +45,7 @@ ${row('Sales',String(s.count))}${row('TOTAL',money(s.total),'big')}<hr><h2>By pa
 ${s.methods.map(m=>row(m.label+' ('+m.count+')',money(m.cents))).join('')}<hr><h2>Cash drawer</h2>
 ${row('Cash received',money(s.tendered))}${row('Change given',money(s.change))}${row('Cash kept',money(s.cashIn),'big')}
 ${s.items.length?`<hr><h2>Items sold</h2>${s.items.map(i=>row(i.name,'× '+i.qty)).join('')}`:''}
-<hr><div class="foot">Printed ${esc(printedAt.toLocaleString('en-US'))}<br>Venmo and Apple Cash are confirmed by the owner, not processed by the POS.</div>
+<hr><div class="foot">Printed ${esc(printedAt.toLocaleString('en-US'))}<br>Venmo and Apple Pay are confirmed by the owner, not processed by the POS.</div>
 <div class="no-print"><button type="button" onclick="window.print()">Print</button></div></body></html>`;
 }
 let state={sales:[],checkouts:[]};
