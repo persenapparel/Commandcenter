@@ -39,7 +39,7 @@
    try{Promise.resolve(a.requireRecovery(identity)).catch(()=>{})}catch{}
    onNotice('Preorder result unverified. Owner recovery is required before another transaction.');
   }
-  async function open(kind){
+  async function open(kind,options={}){
    if(current||!available(kind)){onNotice('This action is unavailable. Verify the shift, clear the retail cart, and check integration readiness.');return false}
    const entry={kind,view:null,pending:false,uncertain:false,awaitingAck:false,requestId:null,invoiceNumber:null,recoveryChecked:false,saveAttempted:false};current=entry;host.hidden=false;onView(kind);
    const authorized=()=>current===entry&&canOpen();
@@ -49,7 +49,7 @@
      const module=await loadEstimate();
      if(!authorized()||!available(kind)){if(current===entry)close();return false}
      if(typeof module?.mountEstimateEditor!=='function')throw Error('Estimate module unavailable');
-     entry.view=module.mountEstimateEditor(host,{canUseRegister:authorized,onClose:exit,allowDraftInvoice:kind==='invoice',documentKind:kind==='invoice'?'Invoice':'Estimate',
+     entry.view=module.mountEstimateEditor(host,{canUseRegister:authorized,onClose:exit,allowDraftInvoice:kind==='invoice',documentKind:kind==='invoice'?'Invoice':'Estimate',prefill:options&&typeof options==='object'?options.prefill||null:null,
       loadRecovery:async()=>{
        if(!authorized()||!available(kind)||entry.pending||entry.awaitingAck||entry.saveAttempted)throw Error('Verified estimate recovery session required');
        entry.recoveryChecked=false;entry.pending=true;entry.uncertain=true;

@@ -97,7 +97,7 @@ const state=p=>p.evaluate(()=>__POS_TEST_DB.get());
   assert.equal(await cashier.locator('#swivel-guest-host iframe').count(),0,'Shift login must not start guest checkout');
   await visible(cashier,'#employee-home');
   await txt(cashier,'#employee-home-greeting','Hello, Test!');
-  assert.deepEqual(await cashier.locator('.employee-home-actions button').evaluateAll(nodes=>nodes.map(n=>n.id)),['sales','preorder','estimate','invoice','inventory','settings','returns','exchange'].map(id=>'employee-home-'+id),'Combined Employee Home must expose the exact eight register choices');
+  assert.deepEqual(await cashier.locator('.employee-home-actions button').evaluateAll(nodes=>nodes.map(n=>n.id)),['sales','quote','preorder','estimate','invoice','inventory','settings','returns','exchange'].map(id=>'employee-home-'+id),'Combined Employee Home must expose the exact nine register choices');
   for(const id of ['preorder','estimate','invoice'])
    assert.equal(await cashier.locator('#employee-home-'+id).isDisabled(),true,id+' must stay unavailable until integrated');
   for(const id of ['returns','exchange'])

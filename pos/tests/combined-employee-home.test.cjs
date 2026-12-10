@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const src=fs.readFileSync('pos/swivel-mode.js','utf8');
 const css=fs.readFileSync('pos/pos.css','utf8');
 const section=(a,b)=>{const start=src.indexOf(a),end=src.indexOf(b,start);assert.ok(start>=0&&end>start,a);return src.slice(start,end)};
-const build=new Function('home','document','status','bridge','api','hideEmployeeHome','message','renderIdleLock','transition','showroomBlocked','showroom','openAdjustment','openExchange',
+const build=new Function('home','document','status','bridge','api','hideEmployeeHome','message','renderIdleLock','transition','showroomBlocked','showroom','openAdjustment','openExchange','idleLockMs','featureOn',
  section(' function canUseRegister(){',' // An old checkout')+'\n'+section('  function homeAction(','  employeeHome=home;'));
 function harness({role='cashier',locked=false,expired=false,phase='cashier',pending=false,hidden=false,transition=false,employee=true,homeFlag='true',allowLock=true,recovery=false,active=false}={}){
  const calls=[],handlers={},nodes={};
@@ -13,7 +13,7 @@ function harness({role='cashier',locked=false,expired=false,phase='cashier',pend
  const status={textContent:''},document={body:{dataset:{employeeHome:homeFlag}}};
  const bridge={state:()=>session,lockForIdle(){calls.push('lock');if(allowLock)session.locked=true;return allowLock}};
  const api={openEmployeeMode:x=>calls.push(x),openEmployeeBadgeSetup:()=>calls.push('badge'),openUnpaidRecoveryDialog:()=>calls.push('recover')};
- build(home,document,status,bridge,api,()=>{home.hidden=true;calls.push('hide')},()=>{},x=>calls.push('overlay:'+x),transition,()=>recovery,{active:()=>active,open:kind=>{calls.push('showroom:'+kind);return false}},kind=>calls.push('adjustment:'+kind),()=>calls.push('exchange'));
+ build(home,document,status,bridge,api,()=>{home.hidden=true;calls.push('hide')},()=>{},x=>calls.push('overlay:'+x),transition,()=>recovery,{active:()=>active,open:kind=>{calls.push('showroom:'+kind);return false}},kind=>calls.push('adjustment:'+kind),()=>calls.push('exchange'),()=>120000,()=>true);
  return {calls,handlers,nodes,status,session,click:id=>handlers['#employee-home-'+id]?.()};
 }
 test('retail and inventory retain existing register entry points',()=>{
@@ -30,8 +30,10 @@ test('every active tile refuses unverified, expired, locked, busy, hidden, and c
 test('settings opens and returns home; only verified owner can invoke owner dialogs',()=>{
  let h=harness();assert.equal(h.click('settings'),true);assert.equal(h.nodes['#employee-home-menu'].hidden,true);assert.equal(h.nodes['#employee-home-settings-panel'].hidden,false);
  assert.equal(h.click('settings-back'),true);assert.equal(h.nodes['#employee-home-menu'].hidden,false);assert.equal(h.nodes['#employee-home-settings-panel'].hidden,true);
+ assert.equal(h.nodes['#employee-home-pos-settings'].hidden,true);assert.match(h.nodes['#employee-home-lock-text'].textContent,/2 minutes/);
  assert.equal(h.click('badge-setup'),false);assert.equal(h.click('recover'),false);assert.deepEqual(h.calls,[]);
- h=harness({role:'owner'});assert.equal(h.click('badge-setup'),true);assert.equal(h.click('recover'),true);assert.deepEqual(h.calls,['badge','recover']);
+ h=harness({role:'owner'});assert.equal(h.click('settings'),true);assert.equal(h.nodes['#employee-home-pos-settings'].hidden,false);h.click('settings-back');h.calls.length=0;
+ h;assert.equal(h.click('badge-setup'),true);assert.equal(h.click('recover'),true);assert.deepEqual(h.calls,['badge','recover']);
 });
 test('home lock uses secure bridge; refusal never presents a false locked state',()=>{
  let h=harness();assert.equal(h.click('lock'),true);assert.equal(h.session.locked,true);assert.deepEqual(h.calls,['lock','overlay:manual']);assert.equal(h.click('settings'),false);
@@ -52,7 +54,7 @@ test('local pending recovery or active showroom blocks competing transactions bu
 });
 test('layout scopes hidden and landscape rules to employee home; existing lock path remains',()=>{
  assert.ok(css.includes('repeat(4,minmax(0,1fr))')&&css.includes('#employee-home [hidden]'));
- assert.ok(src.includes('Date.now()-lastActivity<IDLE_LOCK_MS')&&src.includes('const IDLE_LOCK_MS=120000')&&src.includes('await bridge.unlockNextSale(badge)')&&src.includes('coverCashier(true)'));
+ assert.ok(src.includes('Date.now()-lastActivity<idleLockMs()')&&src.includes('const IDLE_LOCK_MS=120000')&&src.includes('await bridge.unlockNextSale(badge)')&&src.includes('coverCashier(true)'));
  assert.match(src,/state\(\)\?\.phase!=='cashier'\|\|!canUseRegister\(\)/);
 });
 

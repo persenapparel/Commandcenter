@@ -30,6 +30,6 @@ test('an empty day shows zero and the printed receipt is 80 mm and escaped',()=>
 test('back office loads the summary and the build ships it',()=>{
  assert.match(fs.readFileSync('pos/admin.html','utf8'),/<script defer src="daily-summary\.js"><\/script>(<script defer src="[a-z-]+\.js"><\/script>)*<script defer src="admin\.js">/);
  assert.ok(fs.readFileSync('pos/admin.js','utf8').includes('window.PersenDailySummary?.update({sales,checkouts});'));
- assert.ok(fs.readFileSync('pos/build-pages.mjs','utf8').includes("'pin-pad.js','daily-summary.js']"));
+ assert.ok(fs.readFileSync('pos/build-pages.mjs','utf8').includes("'pin-pad.js','daily-summary.js'"));
  assert.doesNotMatch(fs.readFileSync('pos/daily-summary.js','utf8'),/\.insert\(|\.update\(|\.delete\(|\.rpc\(|fetch\(/);
 });

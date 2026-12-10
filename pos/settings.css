@@ -1,0 +1,68 @@
+/* POS Settings page: clean look (white cards, Persen navy), works on iPad, phone and laptop. */
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5f7;color:#1b1f24;font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;padding-bottom:96px}
+.st-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border-bottom:1px solid #e3e6eb;padding:12px 20px;position:sticky;top:0;z-index:5}
+.st-brand{display:flex;align-items:center;gap:10px}
+.st-brand img{height:34px;width:auto}
+.st-brand strong{color:#0c2547;letter-spacing:.08em}
+.st-brand small{color:#6b7380;font-weight:700;letter-spacing:.12em;font-size:11px}
+.st-top nav{display:flex;gap:6px;flex-wrap:wrap}
+.st-top nav a{color:#0c2547;text-decoration:none;font-weight:650;padding:10px 12px;border-radius:10px;min-height:44px;display:inline-flex;align-items:center}
+.st-top nav a:hover{background:#eef1f5}
+main{max-width:980px;margin:0 auto;padding:18px 16px}
+h1{margin:6px 0 4px;font-size:30px;color:#0c2547}
+.st-lead{margin:0 0 10px;color:#3b4350}
+.st-notice{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #e3e6eb;color:#3b4350}
+.st-card{background:#fff;border:1px solid #e3e6eb;border-radius:16px;padding:18px;margin:0 0 16px;scroll-margin-top:84px}
+.st-card h2{margin:0 0 10px;font-size:21px;color:#0c2547}
+.st-card h3{margin:20px 0 4px;font-size:16px}
+.st-help{margin:0 0 10px;color:#6b7380;font-size:14px}
+.st-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.st-tabs a{background:#fff;border:1px solid #c9d6e6;color:#0c2547;text-decoration:none;font-weight:650;padding:10px 14px;border-radius:12px;min-height:44px;display:inline-flex;align-items:center}
+.st-field{display:grid;gap:6px;margin:0 0 14px;font-weight:650}
+.st-field small{font-weight:400;color:#6b7380;font-size:13px}
+.st-field input,.st-field select,.st-card form input{min-height:46px;border-radius:12px;border:1px solid #c9d6e6;padding:0 12px;font-size:16px;background:#fff;color:#1b1f24;width:100%}
+.st-card form{display:grid;gap:10px;max-width:420px}
+.st-chips{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 14px}
+.st-chip{padding:6px 10px;border-radius:10px;background:#eef1f5;color:#17304f;font-weight:700;font-size:14px}
+.st-toggle{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid #e3e6eb;border-radius:12px;margin:0 0 10px;cursor:pointer}
+.st-toggle input{width:24px;height:24px;margin-top:2px;flex:none;accent-color:#0c2547}
+.st-toggle span{display:grid;gap:2px}
+.st-toggle small{color:#6b7380}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 14px;margin-top:10px}
+.st-table{width:100%;border-collapse:collapse;margin:6px 0 8px}
+.st-table th{text-align:left;font-size:12px;color:#6b7380;text-transform:uppercase;letter-spacing:.05em;padding:6px 6px;border-bottom:1px solid #e3e6eb}
+.st-table td{padding:6px;border-bottom:1px solid #f0f2f5;vertical-align:middle}
+.st-table input,.st-table select{width:100%;min-height:44px;border-radius:10px;border:1px solid #c9d6e6;padding:0 10px;font-size:16px;background:#fff}
+.st-remove{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #e3c0c6;background:#fff;color:#b3283a;font-weight:650;cursor:pointer}
+.st-add{min-height:44px;padding:0 14px;border-radius:10px;border:1px dashed #0c2547;background:#fff;color:#0c2547;font-weight:700;cursor:pointer}
+.st-more{margin-top:16px}
+.st-more summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.st-preview{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0}
+.st-preview label{display:grid;gap:4px;font-size:13px;font-weight:650;color:#3b4350;flex:1 1 180px}
+.st-preview select{min-height:44px;border-radius:10px;border:1px solid #c9d6e6;padding:0 10px;font-size:16px;background:#fff}
+.st-strong{font-weight:800;color:#0c2547}
+.st-error{color:#b3283a;font-weight:650;min-height:1.2em}
+.st-primary{background:#0c2547!important;border:1px solid #0c2547!important;color:#fff!important}
+button{font:inherit}
+.st-card form button,.st-savebar button,.st-dialog button{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid #c9d6e6;background:#fff;color:#0c2547;font-weight:700;cursor:pointer}
+.st-savebar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e3e6eb;padding:12px 16px;display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;box-shadow:0 -6px 20px rgba(12,37,71,.08);z-index:6}
+.st-savebar span{margin-right:auto;font-weight:650;color:#3b4350}
+.st-dialog{border:0;border-radius:16px;padding:20px;width:min(380px,92vw);box-shadow:0 24px 60px rgba(12,37,71,.3)}
+.st-dialog::backdrop{background:rgba(12,22,38,.45)}
+.st-dialog h2{margin:0 0 6px;color:#0c2547}
+.st-dialog input{width:100%;min-height:52px;border-radius:12px;border:1px solid #c9d6e6;font-size:24px;text-align:center;letter-spacing:.3em}
+.st-dialog-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
+/* Phones: tables become stacked cards */
+@media (max-width:640px){
+ h1{font-size:26px}
+ .st-table thead{display:none}
+ .st-table tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid #e3e6eb}
+ .st-table td{border:0;padding:0}
+ .st-table td::before{content:attr(data-label);display:block;font-size:12px;color:#6b7380;font-weight:650}
+ .st-table td:first-child{grid-column:1/-1}
+ .st-preview-table tr{grid-template-columns:repeat(4,1fr)}
+ .st-preview-table td:first-child{grid-column:auto}
+ .st-savebar span{flex-basis:100%}
+}
