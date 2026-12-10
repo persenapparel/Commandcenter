@@ -87,6 +87,8 @@
   // Owner rule (Dec 10): every order under 50 pieces keeps at least 50% of the price as profit,
   // whatever the tiers say.
   smallOrderQty:50,smallOrderMargin:50,
+  // In-person discount shown on quotes: the standard price is shown higher, then this % comes off.
+  inPersonPct:10,
   minProfit:6,roundTo:0.5,up2x:2.5,up3x:4,
   // Added to the customer's price per piece for bigger sizes.
   ups:{XXL:2.5,XXXL:4,XXXXL:5.5,XXXXXL:7},
@@ -119,6 +121,7 @@
   out.ups={};for(const z of ['XXL','XXXL','XXXXL','XXXXXL'])out.ups[z]=Math.max(0,num(oldUps[z],d.ups[z]));
   out.up2x=out.ups.XXL;out.up3x=out.ups.XXXL;
   out.ownerPriceMin=Math.max(2,num(o.ownerPriceMin,d.ownerPriceMin)|0);
+  out.inPersonPct=Math.min(50,Math.max(0,num(o.inPersonPct,d.inPersonPct)));
   out.smallOrderQty=Math.max(1,num(o.smallOrderQty,d.smallOrderQty)|0);out.smallOrderMargin=Math.min(85,Math.max(0,num(o.smallOrderMargin,d.smallOrderMargin)));
   return out;
  }
@@ -255,12 +258,30 @@
   const known=rows.filter(r=>r.cost!=null),rev=r2(known.reduce((n,r)=>n+r.revenue,0)),prof=r2(known.reduce((n,r)=>n+r.profit,0));
   return {rows,known:known.length,unknown:rows.length-known.length,revenue:rev,profit:prof,margin:rev?Math.round(100*prof/rev):null,losses:rows.filter(r=>r.flag==='loss').length,thin:rows.filter(r=>r.flag==='thin').length};
  }
+ // Discounts on a quote. lines: [{qty, unit}] at your normal prices (unit before any discount).
+ // opts: {inPerson, inPersonPct (default 10), type: 'None'|'Percent'|'Fixed', value}.
+ // In person: each unit is shown at the standard price (unit / (1 - pct)), then pct comes off,
+ // so the customer pays your normal price. An extra discount comes off after that.
+ function discountQuote(lines,opts={}){
+  const pct=Math.min(50,Math.max(0,num(opts.inPersonPct,10))),inP=!!opts.inPerson&&pct>0;
+  const out=(lines||[]).map(x=>({...x,unit:inP?r2(num(x.unit)/(1-pct/100)):r2(num(x.unit))}));
+  const list=r2(out.reduce((n,x)=>n+num(x.qty)*x.unit,0)),normal=r2((lines||[]).reduce((n,x)=>n+num(x.qty)*num(x.unit),0));
+  const inPersonAmount=inP?r2(list-normal):0,after=r2(list-inPersonAmount);
+  const type=['Percent','Fixed'].includes(opts.type)?opts.type:'None',v=Math.max(0,num(opts.value));
+  const extraAmount=type==='Percent'?r2(after*Math.min(100,v)/100):type==='Fixed'?r2(Math.min(v,after)):0;
+  const total=r2(after-extraAmount),discountAmount=r2(inPersonAmount+extraAmount);
+  const parts=[];if(inP)parts.push('In-person discount '+pct+'%');if(extraAmount>0)parts.push(type==='Percent'?'Discount '+Math.min(100,v)+'%':'Discount $'+extraAmount.toFixed(2));
+  // For an invoice (one discount field): an extra % alone stays a percent; anything with the in-person
+  // discount is saved as the exact dollar amount so the invoice total matches the quote to the cent.
+  const invoice=discountAmount<=0?{discount_type:'None',discount_value:0,discount_amount:0}:!inP&&type==='Percent'?{discount_type:'Percent',discount_value:Math.min(100,v),discount_amount:extraAmount}:{discount_type:'Fixed',discount_value:discountAmount,discount_amount:discountAmount};
+  return {lines:out,listSubtotal:list,normalSubtotal:normal,inPerson:inP,inPersonPct:pct,inPersonAmount,extraType:type,extraAmount,discountAmount,total,note:parts.join(' + '),invoice};
+ }
  // Garment search: words can match name, brand, style or category ("gildan hoodie", "18500", "polo").
  function findGarments(settings,text){
   const s=normalize(settings),words=String(text||'').toLowerCase().split(/\s+/).filter(Boolean);
   return s.garments.filter(g=>{const hay=[g.name,g.brand,g.style,g.cat].join(' ').toLowerCase();return words.every(w=>hay.includes(w))});
  }
  const categories=settings=>[...new Set(normalize(settings).garments.map(g=>g.cat))];
- const api=Object.freeze({DEFAULTS,findGarments,categories,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,quote,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder,placementsOf,placeLabel});
+ const api=Object.freeze({DEFAULTS,discountQuote,findGarments,categories,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,quote,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder,placementsOf,placeLabel});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PersenPricing=api;
 })(typeof window!=='undefined'?window:globalThis);

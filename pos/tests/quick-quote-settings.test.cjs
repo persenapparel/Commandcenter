@@ -156,3 +156,13 @@ test('POS no longer offers estimates or invoices (pre-orders stay)',()=>{
  assert.doesNotMatch(reg,/makeEstimate:/);
  assert.doesNotMatch(st,/set-f-estimates|set-f-invoices/);assert.match(st,/set-f-preorders/);
 });
+
+test('Quick Quote discounts: in-person and extra discounts; the sale total always equals the quote',()=>{
+ const a=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full'},qty:12,discount:{inPerson:true}});
+ assert.equal(a.pay,a.total,'in person: customer pays the normal price');assert.ok(a.dq.listSubtotal>a.total);
+ const html=Q.quoteHtml(a,'');assert.match(html,/Standard price/);assert.match(html,/In-person discount \(10%\)/);
+ for(const d of [{type:'Fixed',value:20},{inPerson:true,type:'Percent',value:7},{type:'Percent',value:15}]){
+  const r=Q.compute({pricing:null,garmentId:'hoodie',spots:{front:'front-full'},sizes:{S:3,M:5,XXL:2,XXXXXL:1},discount:d});
+  assert.equal(Q.cartLines(r).reduce((n,x)=>n+x.qty*x.unit_cents,0),Math.round(r.pay*100),JSON.stringify(d));
+ }
+});

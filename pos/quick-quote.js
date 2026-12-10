@@ -25,7 +25,8 @@
   return out;
  }
  // Everything the screen shows, as plain data (tested in node).
- // input: {pricing (saved settings or null), garmentId, spots, custom, qty, sizes, quantities, ownerPrice}
+ // input: {pricing (saved settings or null), garmentId, spots, custom, qty, sizes, quantities, ownerPrice,
+ //   discount:{inPerson, type:'None'|'Percent'|'Fixed', value}}
  // At ownerPriceMin pieces (100) or more there is no automatic price: the owner types it (ownerPrice).
  function compute(input){
   const P=engine(),s=P.normalize(input.pricing||null);
@@ -52,19 +53,27 @@
   }else lines=[{name:g.name,description:'DTF · '+places,size:'',qty,unit:each}];
   const total=r2(lines.reduce((n,x)=>n+x.qty*x.unit,0));
   const costEach=q.costEach;
-  return {...base,each,total,lines,profitEach:r2(each-costEach),marginPct:each>0?Math.round(100*(each-costEach)/each):0};
+  // Discounts: what the quote shows (standard prices, discounts) and what the customer pays.
+  const dq=P.discountQuote(lines,{...(input.discount||{}),inPersonPct:s.inPersonPct});
+  const pay=dq.total,payEach=qty?r2(pay/qty):0;
+  return {...base,each,total,lines,dq,pay,profitEach:r2(each-costEach),marginPct:each>0?Math.round(100*(each-costEach)/each):0,
+   payProfit:r2(pay-costEach*qty),payMarginPct:pay>0?Math.round(100*(pay-costEach*qty)/pay):0,payEach};
  }
  // Lines for the register cart: one per price (sizes with the same price are combined).
  function cartLines(result){
-  if(!result||result.error)return [];
-  const byPrice=new Map();
-  for(const x of result.lines){const k=Math.round(x.unit*100);const cur=byPrice.get(k)||{sizes:[],qty:0};cur.qty+=x.qty;if(x.size)cur.sizes.push(x.size);byPrice.set(k,cur)}
+  if(!result||result.error||result.needsPrice)return [];
+  const byPrice=new Map(),f=result.dq&&result.total>0?result.dq.total/result.total:1;
+  for(const x of result.lines){const k=Math.round(x.unit*f*100);const cur=byPrice.get(k)||{sizes:[],qty:0};cur.qty+=x.qty;if(x.size)cur.sizes.push(x.size);byPrice.set(k,cur)}
   const out=[];
   for(const [unit_cents,v] of byPrice){
    const sizes=v.sizes.length?' ('+v.sizes.join(', ')+')':'';
    const name=(result.garment.name+' · '+result.places+sizes).slice(0,120);
    let left=v.qty;while(left>0){const n=Math.min(999,left);out.push({name,qty:n,unit_cents});left-=n}
   }
+  // After a discount, per-piece rounding can leave a few cents over or under: move them onto one piece
+  // so the sale total is exactly what the quote says.
+  const want=Math.round((result.dq?result.dq.total:result.total)*100),have=out.reduce((n,x)=>n+x.qty*x.unit_cents,0),diff=want-have;
+  if(diff&&out.length){const last=out[out.length-1];if(last.qty>1){last.qty-=1;out.push({name:last.name,qty:1,unit_cents:last.unit_cents+diff})}else last.unit_cents+=diff}
   return out;
  }
  // Items for an estimate (the estimate editor's fields).
@@ -75,23 +84,25 @@
  function quoteHtml(result,customer){
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const date=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
-  const rows=result.lines.map(x=>`<tr><td>${esc(x.name)}${x.size?' · '+esc(x.size):''}<br><small>${esc(x.description)}</small></td><td>${x.qty}</td><td>${money(x.unit)}</td><td>${money(x.qty*x.unit)}</td></tr>`).join('');
+  const dq=result.dq||{lines:result.lines,discountAmount:0,total:result.total};
+  const rows=dq.lines.map(x=>`<tr><td>${esc(x.name)}${x.size?' · '+esc(x.size):''}<br><small>${esc(x.description)}</small></td><td>${x.qty}</td><td>${money(x.unit)}</td><td>${money(x.qty*x.unit)}</td></tr>`).join('');
+  const disc=dq.discountAmount>0?`<p class="sub">Standard price ${money(dq.listSubtotal)}</p>${dq.inPersonAmount?`<p class="sub">In-person discount (${dq.inPersonPct}%) −${money(dq.inPersonAmount)}</p>`:''}${dq.extraAmount?`<p class="sub">Discount${dq.extraType==='Percent'?'':''} −${money(dq.extraAmount)}</p>`:''}`:'';
   return `<!doctype html><html><head><meta charset="utf-8"><title>Persen Apparel quote</title><style>
 body{font:14px/1.45 -apple-system,Segoe UI,Arial,sans-serif;color:#111;max-width:720px;margin:24px auto;padding:0 18px}
 h1{font-size:24px;margin:0;color:#0c2547;letter-spacing:.06em}header{border-bottom:4px solid #174eb5;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end}
 table{width:100%;border-collapse:collapse;margin:14px 0}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #ddd;vertical-align:top}th:nth-child(n+2),td:nth-child(n+2){text-align:right}
-small{color:#555}.total{font-size:20px;text-align:right;font-weight:700}.note{color:#444;font-size:12px;margin-top:18px}
+small{color:#555}.sub{text-align:right;margin:2px 0}.total{font-size:20px;text-align:right;font-weight:700}.note{color:#444;font-size:12px;margin-top:18px}
 @media print{body{margin:0}}</style></head><body><header><div><h1>PERSEN APPAREL</h1><div>Custom apparel · Long Island, NY · persenapparel.com</div></div><div><strong>QUOTE</strong><br>${esc(date)}</div></header>
 ${customer?`<p><strong>For:</strong> ${esc(customer)}</p>`:''}
 <table><thead><tr><th>Item</th><th>Qty</th><th>Each</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table>
-<p class="total">Total ${money(result.total)}</p>
+${disc}<p class="total">Total ${money(dq.total)}</p>
 ${result.sized||result.oneSize||!upsText(result.ups)?'':`<p>Bigger sizes add per piece: ${esc(upsText(result.ups))}.</p>`}
 <p class="note">This is a quote, not a bill. Prices include printing. Final price is confirmed when you approve your order. Quote good for 14 days.</p>
 </body></html>`;
  }
 
  // ---------- Screen (browser only) ----------
- let dialog=null,opts={},state={garmentId:null,spots:{front:'front-full',back:'',sleeveL:'',sleeveR:''},custom:{},qty:12,sizes:{},showSizes:false,customer:'',find:'',cat:'',ownerPrice:''},last=null;
+ let dialog=null,opts={},state={garmentId:null,spots:{front:'front-full',back:'',sleeveL:'',sleeveR:''},custom:{},qty:12,sizes:{},showSizes:false,customer:'',find:'',cat:'',ownerPrice:'',inPerson:false,discType:'None',discValue:''},last=null;
  const settingsApi=()=>root.PersenPOSSettings;
  function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
  function btn(label,cls,fn){const b=el('button',cls,label);b.type='button';b.addEventListener('click',fn);return b}
@@ -105,6 +116,8 @@ ${result.sized||result.oneSize||!upsText(result.ups)?'':`<p>Bigger sizes add per
    <fieldset><legend>Print</legend><div class="qq-spots" data-qq="spots"></div></fieldset>
    <fieldset><legend>How many</legend><div class="qq-qty"><button type="button" data-qq="minus" aria-label="One less">−</button><input data-qq="qty" type="number" inputmode="numeric" min="1" max="9999" aria-label="Quantity"><button type="button" data-qq="plus" aria-label="One more">+</button></div><div class="qq-chips qq-qchips" data-qq="qchips"></div>
     <button type="button" class="qq-link" data-qq="toggle-sizes">Enter sizes instead</button><div class="qq-sizes" data-qq="sizes" hidden></div></fieldset>
+   <fieldset class="qq-disc"><legend>Discounts</legend><label class="qq-check"><input type="checkbox" data-qq="in-person"> <span data-qq="in-person-label">In-person discount</span></label>
+    <div class="qq-disc-row"><select data-qq="disc-type" aria-label="Extra discount"><option value="None">No extra discount</option><option value="Percent">% off</option><option value="Fixed">$ off</option></select><input data-qq="disc-value" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" aria-label="Discount amount"></div></fieldset>
    <label class="qq-customer">Customer name (optional, for the printout)<input data-qq="customer" maxlength="120" autocomplete="off"></label>
   </div>
   <div class="qq-result" aria-live="polite"><div class="qq-price"><span>Price per shirt</span><strong data-qq="each">—</strong></div><div class="qq-total"><span data-qq="total-label">Total</span><strong data-qq="total">—</strong></div><p class="qq-detail" data-qq="detail"></p><div class="qq-mine" data-qq="mine" hidden><label>Your price per piece<input data-qq="mine-price" type="number" inputmode="decimal" min="0" max="1000" step="0.25" placeholder="0.00"></label><p data-qq="mine-hint"></p></div><p class="qq-owner" data-qq="owner" hidden></p><div class="qq-ladder" data-qq="ladder"></div><p class="qq-error" data-qq="error" role="alert" hidden></p>
@@ -116,6 +129,9 @@ ${result.sized||result.oneSize||!upsText(result.ups)?'':`<p>Bigger sizes add per
   $('minus').onclick=()=>{state.qty=Math.max(1,(Number(state.qty)||1)-1);render()};
   $('plus').onclick=()=>{state.qty=Math.min(9999,(Number(state.qty)||0)+1);render()};
   $('customer').addEventListener('input',()=>{state.customer=$('customer').value});
+  $('in-person').addEventListener('change',()=>{state.inPerson=$('in-person').checked;renderResult()});
+  $('disc-type').addEventListener('change',()=>{state.discType=$('disc-type').value;renderResult()});
+  $('disc-value').addEventListener('input',()=>{state.discValue=$('disc-value').value;renderResult()});
   $('find').addEventListener('input',()=>{state.find=$('find').value;render()});
   $('mine-price').addEventListener('input',()=>{state.ownerPrice=$('mine-price').value;renderResult()});
   $('toggle-sizes').onclick=()=>{state.showSizes=!state.showSizes;if(!state.showSizes)state.sizes={};render()};
@@ -174,7 +190,9 @@ ${result.sized||result.oneSize||!upsText(result.ups)?'':`<p>Bigger sizes add per
  function renderResult(){
   const $=k=>dialog.querySelector(`[data-qq="${k}"]`);
   const pricing=pricingNow();
-  const r=last=compute({pricing:pricing.settings,garmentId:state.garmentId,spots:state.spots,custom:state.custom,qty:state.qty,sizes:state.showSizes?state.sizes:null,quantities:settingsApi()?.current?.()?.quickQuote?.quantities});
+  const r=last=compute({pricing:pricing.settings,garmentId:state.garmentId,spots:state.spots,custom:state.custom,qty:state.qty,sizes:state.showSizes?state.sizes:null,quantities:settingsApi()?.current?.()?.quickQuote?.quantities,ownerPrice:state.ownerPrice,discount:{inPerson:state.inPerson,type:state.discType,value:Number(state.discValue)||0}});
+  $('in-person-label').textContent=`In-person discount: show the standard price ${r.settings?.inPersonPct??10}% higher, then take ${r.settings?.inPersonPct??10}% off`;
+  $('in-person').checked=state.inPerson;$('disc-type').value=state.discType;
   const err=$('error');err.hidden=!r.error;err.textContent=r.error||'';
   const isOwner=!!opts.ownerView?.();
   // 100+ pieces: the owner sets the price. The bulk supplier's usual cost is shown to the owner only.
@@ -182,13 +200,15 @@ ${result.sized||result.oneSize||!upsText(result.ups)?'':`<p>Bigger sizes add per
   if(r.ownerPriced){const inp=$('mine-price');if(document.activeElement!==inp)inp.value=state.ownerPrice;
    $('mine-hint').textContent=`${r.ownerMin}+ pieces: you set the price.`+(isOwner?(r.bulkHint?` Your bulk supplier (Harsh) usually charges about ${money(r.bulkHint)} each.`:' Ask your bulk supplier (Harsh) for the cost.'):' Ask the owner for the price per piece.')}
   const ok=!r.error&&!r.needsPrice&&r.qty>0;
-  $('each').textContent=ok?money(r.each):'—';
-  $('total-label').textContent=ok?`Total for ${r.qty}`:'Total';
-  $('total').textContent=ok?money(r.total):'—';
+
+  const disc=ok&&r.dq.discountAmount>0;
+  $('each').textContent=ok?money(disc?r.payEach:r.each):'—';
+  $('total-label').textContent=ok?(disc?`Customer pays for ${r.qty}`:`Total for ${r.qty}`):'Total';
+  $('total').textContent=ok?money(r.pay):'—';
   $('detail').textContent=r.garment&&!r.error?`${r.garment.name} · ${r.places}${r.sized||r.oneSize||!upsText(r.ups)?'':` · ${upsText(r.ups)} each`}`:'';
   const owner=$('owner');
   owner.hidden=!ok||!isOwner;
-  owner.textContent=ok&&isOwner?`Owner only: your cost ${money(r.costEach)} each · profit ${money(r.profitEach)} each (${r.marginPct}%)${r.source==='india'?' · cheapest made by your bulk supplier':''}`:'';
+  owner.textContent=ok&&isOwner?`Owner only: your cost ${money(r.costEach)} each · profit ${disc?money(r.payProfit)+' total after discounts ('+r.payMarginPct+'%)'+(r.payProfit<0?' ⚠ loses money':''):money(r.profitEach)+' each ('+r.marginPct+'%)'}${r.source==='india'?' · cheapest made by your bulk supplier':''}`:'';
   const lad=$('ladder');lad.replaceChildren();
   if(r.garment&&!r.error){lad.append(el('span','qq-ladder-title','Price per shirt by quantity'));for(const row of r.ladder){if(row.missing)continue;const c=el('span','qq-step'+(r.qty>=row.qty&&!r.ladder.some(x=>!x.missing&&x.qty>row.qty&&r.qty>=x.qty)?' on':''));c.append(el('b','',row.qty+(row.qty>1?'+':'')),el('span','',row.qty>=r.ownerMin?'You set':money(row.price)));lad.append(c)}}
   const add=$('add'),est=$('estimate');est.hidden=true;

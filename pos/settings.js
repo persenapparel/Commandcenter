@@ -99,7 +99,8 @@
    {key:'roundTo',label:'Round prices up to ($)',help:'0.50 gives $24.50, 1 gives $25.',min:0.01},
    {key:'ownerPriceMin',label:'You set the price from (pieces)',help:'At this many or more, Quick Quote asks for your price.',step:'1',min:2},
    {key:'smallOrderQty',label:'Orders under (pieces)',step:'1',min:1},
-   {key:'smallOrderMargin',label:'…keep at least this profit (%)',help:'50 means the price is at least double your cost.',step:'1',min:0,max:85}
+   {key:'smallOrderMargin',label:'…keep at least this profit (%)',help:'50 means the price is at least double your cost.',step:'1',min:0,max:85},
+   {key:'inPersonPct',label:'In-person discount (%)',help:'Quotes show the standard price this much higher, then take it off.',step:'1',min:0,max:50}
   ]);
   // Size add-ons (customer price per piece). Older saved lists only had 2XL and 3XL+.
   if(!pricing.ups)pricing.ups=P.normalize(pricing).ups;delete pricing.up2x;delete pricing.up3x;
