@@ -3,6 +3,12 @@
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
 ## 2026-12-10: Pricing page built (waiting for the owner's OK to publish)
+- **Update (`f600a10`, same branch, still not live), from the owner's notes:**
+  - **Blanks to order:** link each garment to an inventory blank (My garments) or pick one on the quote. The quote lists each size's need, what Inventory has and how many to order, e.g. "Order 8 M, you already have 2". If inventory covers it, it says "Don't order blanks". Inventory counts are only read, never changed.
+  - **Same price for the customer** whoever makes it. The price always comes from the in-house cost; choosing the bulk supplier only changes your cost and profit.
+  - **No supplier details:** supplier fields start at 0 for the owner to fill in, the India flag on the price sheet is gone, and the wording is now "bulk supplier". Nothing about suppliers reaches invoices.
+  - **Profit:** minimum profit per shirt raised from $5 to $6 (editable). Example (tee, front + back): 1 = $29, 12 = $24, 24 = $20.50, 100 = $17.50, 500 = $17.
+  - Tests: pricing unit 11/11; browser 69/69; other units 36/36.
 - Branch `claude/cc-pricing-20261210` (`cf762c5`, based on live `main` `16c10f3`). A new menu item, Orders & Money → Pricing, with five tabs:
   - **Quote a job:** garment, print locations and sizes; the cheapest way to make it (Ninja DTF or the supplier in India); price, cost and profit. It creates a draft estimate or invoice. The cost is saved privately and is never on the invoice.
   - **Price sheet:** price per shirt at 1, 6+, 12+, 24+, 48+, 100+, 250+ and 500+. The price per shirt never rises with quantity. Every price covers cost plus a $5 minimum profit. Shows "your price" next to each, plus print and copy.
