@@ -205,3 +205,10 @@ tr.pr-loss td{background:#fff4f2}tr.pr-thin td{background:#fffaf0}
 .pr-blanks.pr-order{border-color:#f0c36d;background:#fff8e8}
 .pr-blanks.pr-enough{border-color:#8fd1a8;background:#eefaf2}
 .pr-blanks .pr-table{margin-top:8px}
+.pr-spot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}
+.pr-spot-name{min-width:96px;font-weight:600}
+.pr-spot select{min-width:220px;max-width:100%}
+.pr-wh{display:inline-flex;align-items:center;gap:6px}
+.pr-wh input{width:76px}
+.pr-sheet-pick{gap:16px}
+.pr-h3{margin:16px 0 4px;font-size:15px}

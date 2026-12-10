@@ -98,3 +98,16 @@ test('blanks to order subtract what inventory already has, any size spelling', (
   assert.equal(P.blankOrder({ M: 3 }, []).order, 3);
   assert.equal(P.sizeKey('X-Large'), 'XL'); assert.equal(P.sizeKey('3x'), 'XXXL'); assert.equal(P.sizeKey('OSFA'), null);
 });
+
+test('design size: typed-in sizes and repeated sizes are priced by their real area', () => {
+  const s = P.normalize({});
+  const small = P.quote(s, 'tee', 24, ['front']), full = P.quote(s, 'tee', 24, ['front-full']), custom = P.quote(s, 'tee', 24, [{ name: 'Front', w: 10, h: 10 }]);
+  assert.ok(full.costEach > small.costEach); assert.equal(custom.costEach, full.costEach);
+  const sleeves = P.quote(s, 'tee', 24, ['sleeve', 'sleeve']);
+  assert.ok(sleeves.cost.transfers > P.quote(s, 'tee', 24, ['sleeve']).cost.transfers);
+  assert.equal(P.placementsOf(s, [{ w: 99, h: 0 }])[0].w, 30);
+  // Old saved settings keep their sizes and get the new ones added.
+  const old = P.normalize({ placements: [{ id: 'front', name: 'Front (4.5" chest)', w: 4, h: 4 }, { id: 'back', name: 'Back', w: 10, h: 10 }] });
+  assert.equal(old.placements.find((p) => p.id === 'front').w, 4); assert.ok(old.placements.some((p) => p.id === 'front-full'));
+  assert.equal(old.placements.find((p) => p.id === 'back').spot, 'back');
+});

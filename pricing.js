@@ -15,9 +15,16 @@
    {id:'hoodie',name:'Hoodie',type:'hoodie',cost:15,cost2x:17.5,cost3x:20,india:0},
    {id:'zip',name:'Zip hoodie',type:'zip',cost:19,cost2x:21.5,cost3x:24,india:0},
   ],
+  // Print sizes to pick from. spot = where on the shirt (front, back or sleeve). Any other size can be typed in on the quote.
   placements:[
-   {id:'front',name:'Front (4.5" chest)',w:4.5,h:4.5},
-   {id:'back',name:'Back (10" × 10")',w:10,h:10},
+   {id:'front',spot:'front',name:'Left chest',w:4.5,h:4.5},
+   {id:'front-full',spot:'front',name:'Full front',w:10,h:10},
+   {id:'front-big',spot:'front',name:'Oversized front',w:12,h:14},
+   {id:'back',spot:'back',name:'Full back',w:10,h:10},
+   {id:'back-big',spot:'back',name:'Oversized back',w:12,h:16},
+   {id:'back-neck',spot:'back',name:'Back neck',w:3,h:3},
+   {id:'sleeve',spot:'sleeve',name:'Sleeve',w:3,h:3},
+   {id:'sleeve-long',spot:'sleeve',name:'Down the sleeve',w:3,h:12},
   ],
   ninja:{width:22,gap:0.5,shipping:8,usualFt:5,sheets:[{ft:2,rate:0.034},{ft:5,rate:0.033},{ft:7,rate:0.029},{ft:10,rate:0.026},{ft:15,rate:0.023},{ft:20,rate:0.022}]},
   inhouse:{labor:1.5,supplies:0.25},
@@ -27,12 +34,16 @@
  });
  const clone=x=>JSON.parse(JSON.stringify(x));
  const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d};
+ const size=(v,d)=>Math.min(30,Math.max(0.5,num(v,d)));
  // Fill in anything missing so older saved settings keep working.
  function normalize(s){
   const d=clone(DEFAULTS),o=s&&typeof s==='object'?s:{};
   const out={...d,...o,ninja:{...d.ninja,...(o.ninja||{})},inhouse:{...d.inhouse,...(o.inhouse||{})},india:{...d.india,...(o.india||{})}};
   out.garments=(Array.isArray(o.garments)&&o.garments.length?o.garments:d.garments).map(g=>({id:String(g.id||'g'+Math.random().toString(36).slice(2,8)),name:String(g.name||'Garment').slice(0,80),type:String(g.type||'other'),cost:num(g.cost),cost2x:num(g.cost2x,num(g.cost)),cost3x:num(g.cost3x,num(g.cost2x,num(g.cost))),india:num(g.india),blank:String(g.blank||'').slice(0,200),my:g.my&&typeof g.my==='object'?g.my:{}}));
-  out.placements=(Array.isArray(o.placements)&&o.placements.length?o.placements:d.placements).map(p=>({id:String(p.id),name:String(p.name||p.id).slice(0,60),w:Math.max(0.5,num(p.w,4)),h:Math.max(0.5,num(p.h,4))}));
+  // Saved sizes are kept as the owner left them; any new starting size they don't have yet is added.
+  const saved=Array.isArray(o.placements)&&o.placements.length?o.placements:[];
+  const list=[...saved,...d.placements.filter(x=>!saved.some(y=>String(y.id)===x.id))];
+  out.placements=list.map(p=>({id:String(p.id),spot:['front','back','sleeve'].includes(p.spot)?p.spot:(d.placements.find(x=>x.id===String(p.id))?.spot||(/back/i.test(p.id)?'back':/sleeve/i.test(p.id)?'sleeve':'front')),name:String(p.name||p.id).slice(0,60),w:size(p.w,4),h:size(p.h,4)}));
   out.ninja.sheets=(Array.isArray(out.ninja.sheets)?out.ninja.sheets:d.ninja.sheets).map(x=>({ft:Math.max(1,num(x.ft,1)),rate:Math.max(0,num(x.rate))})).filter(x=>x.rate>0).sort((a,b)=>a.ft-b.ft);
   if(!out.ninja.sheets.length)out.ninja.sheets=d.ninja.sheets;
   out.tiers=(Array.isArray(out.tiers)&&out.tiers.length?out.tiers:d.tiers).map(t=>({min:Math.max(1,num(t.min,1)|0),margin:Math.min(85,Math.max(0,num(t.margin)))})).sort((a,b)=>a.min-b.min);
@@ -62,7 +73,9 @@
   let win=null;for(let f=need;f<=max;f++)if(best[f]&&(!win||best[f].cost<win.cost))win={...best[f],feet:f};
   return win?{cost:win.cost,sheets:win.pick.sort((a,b)=>b-a),feet:win.feet}:null;
  }
- const placementsOf=(s,ids)=>s.placements.filter(p=>(ids||[]).includes(p.id));
+ // ids: saved size ids ('front-full') or a typed-in size ({name,w,h}). The same size can be used twice (both sleeves).
+ const placementsOf=(s,ids)=>(ids||[]).map(x=>x&&typeof x==='object'?{id:String(x.id||'custom'),spot:String(x.spot||''),name:String(x.name||'Custom').slice(0,60),w:size(x.w,4),h:size(x.h,4)}:s.placements.find(p=>p.id===x)).filter(Boolean);
+ const placeLabel=p=>`${p.name} ${p.w}"×${p.h}"`;
  // Cost of one finished shirt made here (blank + transfers + press time + supplies).
  function inhouseCost(s,g,qty,ids){
   const q=Math.max(1,qty|0),places=placementsOf(s,ids);
@@ -124,7 +137,7 @@
  function lineItems(settings,garmentId,sizes,ids,{design='',source='best'}={}){
   const s=normalize(settings),q=SIZES.reduce((n,z)=>n+Math.max(0,sizes?.[z]|0),0);if(!q)return null;
   const r=quote(s,garmentId,q,ids,source);if(!r)return null;
-  const places=placementsOf(s,ids).map(p=>p.name).join(' + ')||'Blank';
+  const places=placementsOf(s,ids).map(placeLabel).join(' + ')||'Blank';
   const g=r.garment,items=[];let cost=0;
   for(const z of SIZES){const n=Math.max(0,sizes?.[z]|0);if(!n)continue;
    const up=z==='XXL'?num(s.up2x):['XXXL','XXXXL'].includes(z)?num(s.up3x):0;
@@ -145,6 +158,6 @@
   const known=rows.filter(r=>r.cost!=null),rev=r2(known.reduce((n,r)=>n+r.revenue,0)),prof=r2(known.reduce((n,r)=>n+r.profit,0));
   return {rows,known:known.length,unknown:rows.length-known.length,revenue:rev,profit:prof,margin:rev?Math.round(100*prof/rev):null,losses:rows.filter(r=>r.flag==='loss').length,thin:rows.filter(r=>r.flag==='thin').length};
  }
- const api=Object.freeze({DEFAULTS,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,quote,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder});
+ const api=Object.freeze({DEFAULTS,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,quote,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder,placementsOf,placeLabel});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PersenPricing=api;
 })(typeof window!=='undefined'?window:globalThis);

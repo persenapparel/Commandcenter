@@ -1346,7 +1346,8 @@ test('Pricing: price sheet, garments and costs save to the account; every tab re
     await t.page.click('[data-pr-tab="sheet"]');
     await t.page.waitForSelector('.pr-sheet tbody tr');
     assert.ok((await t.page.$$('.pr-sheet tbody tr')).length >= 5);
-    await t.page.click('[data-pr="places"][data-id="back"]');
+    await t.page.selectOption('#pr-root select[name=sheet_front]', '');
+    await t.page.waitForFunction(() => document.querySelector('#pr-root select[name=sheet_front]').value === '');
     await t.page.click('[data-pr-tab="garments"]');
     await t.page.fill('#pr-garments tr[data-row="0"] [name=cost]', '3.95');
     await t.page.fill('#pr-garments tr[data-row="0"] [name=my_12]', '18');
@@ -1406,6 +1407,31 @@ test('Pricing: the quote says which blanks to order after what inventory has, an
     assert.equal(await t.page.textContent('#pr-quote-out .pr-sum div:first-child strong'), price);
     const html = await t.page.content();
     assert.ok(!/India|🇮🇳|S&S/.test(html), 'supplier details shown');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+test('Pricing: any design size, e.g. a 10x10 front only or a custom size, changes the cost and goes on the invoice', async () => {
+  const t = await harness.open();
+  try {
+    await openPricing(t);
+    await t.page.fill('#pr-quote [name=size_M]', '12');
+    await t.page.selectOption('#pr-quote [name=spot_back]', '');
+    await t.page.selectOption('#pr-quote [name=spot_front]', 'front');
+    await t.page.waitForSelector('#pr-quote-out .pr-sum');
+    const small = await t.page.textContent('#pr-quote-out .pr-sum div:nth-child(3) small');
+    await t.page.selectOption('#pr-quote [name=spot_front]', 'front-full');
+    await t.page.waitForFunction((s) => document.querySelector('#pr-quote-out .pr-sum div:nth-child(3) small')?.textContent !== s, small);
+    await t.page.selectOption('#pr-quote [name=spot_front]', 'custom');
+    await t.page.waitForSelector('#pr-quote [name=w_front]');
+    await t.page.fill('#pr-quote [name=w_front]', '11');
+    await t.page.fill('#pr-quote [name=h_front]', '13');
+    await t.page.selectOption('#pr-quote [name=spot_sleeveL]', 'sleeve');
+    await t.page.waitForSelector('#pr-quote-out .pr-sum');
+    await t.page.fill('#pr-make [name=name]', 'Size Test');
+    await t.page.click('[data-pr="make"][data-doc="Estimate"]');
+    await waitForToast(t, /created as a draft/);
+    const ins = (await t.writes('insert', 'business_invoices'))[0]?.payload;
+    assert.match(ins.line_items[0].description, /Front \(custom\) 11"×13" \+ Left sleeve: Sleeve 3"×3"/);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
