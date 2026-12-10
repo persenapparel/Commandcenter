@@ -2,6 +2,16 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-10 (late) — POS live: new customer checkout page
+
+Live as `8c249c8` on `pos-domain-hostname-20261119`. The cashier now opens the clean Cash / Venmo /
+Apple Pay customer page at `https://9eac52b3.commandcenter-4yg.pages.dev/pos-guest/` (built from `8b0b77b`).
+The Cloudflare `POS_GUEST_ENTRY_URL` setting could not be changed, so the address is pinned in
+`pos/build-pages.mjs` (`PRODUCTION_GUEST_ENTRY`); the setting is still checked and a bad value still stops
+the build. Rollback: set `PRODUCTION_GUEST_ENTRY` back to `https://7d86da09.commandcenter-4yg.pages.dev/pos-guest/`
+and merge, or redeploy `b774cf8`. Security rules for the page are unchanged except that they now allow
+pos.persenapparel.com to show it and the page's own images to load. Not yet checked: a real swivel on the iPad.
+
 ## 2026-12-10 (evening) — POS live: clean Square-style look and show tools
 
 Live on pos.persenapparel.com as `b774cf8` on `pos-domain-hostname-20261119` (owner approved Dec 10).
