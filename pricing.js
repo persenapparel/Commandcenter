@@ -13,7 +13,7 @@
   // india = bulk supplier (Harsh) cost per finished piece with DTF, at 100 pieces; indiaEmb = the same with embroidery.
   // From the owner, Dec 11 2026: tees about $7, long sleeves about $10, hoodies $12 DTF / $17 embroidery. 0 = not known yet.
   garments:[
-   {id:'tee',cat:'Basic (any brand)',name:'T-shirt',type:'tee',cost:4.5,cost2x:6,cost3x:7.5,india:7},
+   {id:'tee',cat:'Basic (any brand)',name:'T-shirt',type:'tee',cost:4,cost2x:5.5,cost3x:7,india:7},
    {id:'ls',cat:'Basic (any brand)',name:'Long-sleeve tee',type:'ls',cost:7,cost2x:8.5,cost3x:10,india:10},
    {id:'crew',cat:'Basic (any brand)',name:'Crewneck sweatshirt',type:'crew',cost:11,cost2x:13,cost3x:15,india:0},
    {id:'hoodie',cat:'Basic (any brand)',name:'Hoodie',type:'hoodie',cost:15,cost2x:17.5,cost3x:20,india:12,indiaEmb:17},
@@ -97,7 +97,7 @@
   // One smooth price scale (owner, Dec 11): from one quantity step to the next (1, 6, 12, 24, 48, 50, 100,
   // 250, 500, 1000) the price per piece drops at most this %. Prices are only ever raised by it. 0 = off.
   maxStepDrop:20,
-  tiers:[{min:1,margin:52},{min:6,margin:47},{min:12,margin:43},{min:24,margin:38},{min:48,margin:36},{min:50,margin:34},{min:100,margin:30},{min:250,margin:28},{min:500,margin:26}],
+  tiers:[{min:1,margin:47},{min:6,margin:45},{min:12,margin:43},{min:24,margin:38},{min:48,margin:36},{min:50,margin:34},{min:100,margin:30},{min:250,margin:28},{min:500,margin:26}],
   // Optional floor: orders under smallOrderQty pieces keep at least smallOrderMargin % profit.
   // Off since Dec 11 (owner: competitive prices); the tiers above already keep small orders profitable.
   smallOrderQty:1,smallOrderMargin:0,
@@ -153,6 +153,8 @@
    if(!Array.isArray(o.tiers)||same)out.tiers=clone(d.tiers);
    if(o.smallOrderQty==null||(num(o.smallOrderQty)===50&&num(o.smallOrderMargin)===50)){o={...o,smallOrderQty:d.smallOrderQty,smallOrderMargin:d.smallOrderMargin}}
    if(o.minProfit==null||num(o.minProfit)===6)out.minProfit=d.minProfit;
+   // Owner (Dec 11): a basic tee blank costs $4 (was $4.50 to start).
+   const tee=out.garments.find(g=>g.id==='tee');if(tee&&tee.cost===4.5&&tee.cost2x===6&&tee.cost3x===7.5){tee.cost=4;tee.cost2x=5.5;tee.cost3x=7}
    const oldMk=[[100,40],[250,35],[500,30],[1000,25]],mk=o.india?.markups;
    if(Array.isArray(mk)&&mk.length===4&&mk.every((t,i)=>num(t.min)===oldMk[i][0]&&num(t.pct)===oldMk[i][1]))out.india.markups=clone(d.india.markups);
   }

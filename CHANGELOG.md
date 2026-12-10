@@ -4,7 +4,8 @@ Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
 ## 2026-12-11: Market-checked prices, all from your Ninja cost (not live yet)
 - Prices checked against what local shops charge and set near the top of that range, so you make as much as possible while staying competitive.
-- Profit by order size: 52% for 1 piece, 47% at 6, 43% at 12, 38% at 24, 36% at 48, 34% at 50, 30% at 100, 28% at 250, 26% at 500. Minimum profit $4 a shirt. The "50% on every order under 50" rule is off (you can turn it back on in Costs & profit).
+- Basic tee blank cost lowered to $4 (2XL $5.50, 3XL+ $7). A basic full-front tee is $19 for 1, $18.50 for 6, $17 for 12, $14 for 24.
+- Profit by order size: 47% for 1 piece, 45% at 6, 43% at 12, 38% at 24, 36% at 48, 34% at 50, 30% at 100, 28% at 250, 26% at 500. Minimum profit $4 a shirt. The "50% on every order under 50" rule is off (you can turn it back on in Costs & profit).
 - Hoodies, crewnecks and zips are raised 15% (they sell for more everywhere). Changeable in Costs & profit.
 - Every price comes from your Ninja cost, 100+ pieces too. When Harsh makes an order, type your own price on the quote (Command Center and POS). Harsh-based suggestions can be turned back on in Costs & profit.
 - Saved settings still on the old starting numbers are moved to the new ones; numbers you changed yourself are kept.

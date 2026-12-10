@@ -265,7 +265,9 @@ test('Dec 11 market prices: old starting profit numbers are upgraded, numbers th
 test('market check: everyday prices sit inside what local shops charge', () => {
   const at = (id, ids, q) => P.quote(S, id, q, ids).price;
   // Gildan tee, full front: 1 ≈ $15–25, 12 ≈ $12–15.50, 24 ≈ $10–13, 48 ≈ $9.50–12.
-  assert.deepEqual([1, 12, 24, 48].map((q) => at('g5000', ['front-full'], q)), [19, 15.5, 12.5, 12]);
+  assert.deepEqual([1, 12, 24, 48].map((q) => at('g5000', ['front-full'], q)), [17.5, 15.5, 12.5, 12]);
+  // Basic tee ($4 blank, owner Dec 11): small orders stay near the owner's usual $19.
+  assert.deepEqual([1, 6, 12, 24].map((q) => at('tee', ['front-full'], q)), [19, 18.5, 17, 14]);
   // Gildan 18500 hoodie, full front: 12 ≈ $35–44, 24 ≈ $32–40, 48 ≈ $27–36.
   assert.deepEqual([12, 24, 48].map((q) => at('g18500', ['front-full'], q)), [36.5, 32, 30.5]);
   // Hoodies get the 15% raise, tees don't.
