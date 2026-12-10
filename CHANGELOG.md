@@ -3,6 +3,7 @@
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
 ## 2026-12-10: Pricing page built (waiting for the owner's OK to publish)
+- **Update 2:** you can now price any design size. Each spot (front, back, left sleeve, right sleeve) takes a saved size (left chest 4.5×4.5, full front 10×10, oversized front 12×14, full back 10×10, oversized back 12×16, back neck 3×3, sleeve 3×3, down the sleeve 3×12) or a custom width × height. The cost uses the real area on the gang sheet, and the invoice line names each print and its size. The price sheet lets you pick the front and back sizes. Sizes can be renamed and resized on Costs & profit. Tests: unit 12/12, browser 70/70.
 - **Update (`f600a10`, same branch, still not live), from the owner's notes:**
   - **Blanks to order:** link each garment to an inventory blank (My garments) or pick one on the quote. The quote lists each size's need, what Inventory has and how many to order, e.g. "Order 8 M, you already have 2". If inventory covers it, it says "Don't order blanks". Inventory counts are only read, never changed.
   - **Same price for the customer** whoever makes it. The price always comes from the in-house cost; choosing the bulk supplier only changes your cost and profit.
