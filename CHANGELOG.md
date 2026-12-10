@@ -2,9 +2,25 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-10 (evening) — POS live: clean Square-style look and show tools
+
+Live on pos.persenapparel.com as `b774cf8` on `pos-domain-hostname-20261119` (owner approved Dec 10).
+Includes everything below from `claude/pos-quickquote-20261210`, plus:
+
+- **Clean look** (new default Appearance): white screens, big product tiles, cart on the right,
+  Square-style Employee Home; back office and dashboard match. Holiday and Simple black still selectable.
+- **Apple Cash is shown as "Apple Pay"** on screens and reports. Stored values unchanged.
+- **Show tools:** hold / resume a sale, Venmo and Apple Pay scan-to-pay QR, today's sales + goal,
+  end-of-show cash count (over / short), no-internet banner that pauses Hand to Customer.
+- No database changes. Rollback: redeploy `71b9cdf` in Cloudflare Pages (persen-pos-staging).
+- Checked after deploy: Cloudflare build OK; Access still required on every address; 25/25 local test
+  groups on the live commit; production build loads all six pages with no script errors; signed-out
+  callers can't read sales/checkouts/stock; no server errors in the logs. Not yet checked: a real sale
+  on the iPad and scanning the QR with a phone.
+
 ## 2026-12-10 (night) — POS: Quick Quote, Settings, invoices, pre-orders
 
-POS branch `claude/pos-quickquote-20261210` (not on pos.persenapparel.com yet; needs owner OK).
+POS branch `claude/pos-quickquote-20261210` (now live, see above).
 
 - **Quick Quote** (Employee Home tile + button on the sales screen): prices custom printing from the
   Command Center price list. Tee, full front + back, 12 pcs = $29.00 each / $348.00. Owner-only cost/profit line.
