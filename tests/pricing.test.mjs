@@ -185,7 +185,7 @@ test('discounts: in-person shows +pct then takes it off (pays the normal price);
 });
 
 test('100+ bulk price: supplier cost + shipping + handling, plus profit by order size, rounded up', () => {
-  const s = P.normalize({});
+  const s = P.normalize({ maxStepDrop: 0 }); // the Harsh formula on its own (smooth scale off)
   // Owner's numbers: tee $7, long sleeve $10, hoodie $12 DTF / $17 embroidery; $1.50 handling; $1 shipping estimate.
   const tee = P.quote(s, 'g5000', 100, ['front-full']);
   assert.deepEqual([tee.bulk.base, tee.bulk.ship, tee.bulk.handling, tee.bulk.markupPct], [7, 1, 1.5, 40]);
@@ -223,4 +223,28 @@ test('Dec 11 upgrade: old starting supplier prices are replaced, numbers you cha
   assert.equal(s.india.minQty, 24); assert.equal(s.india.shippingEach, 1); assert.equal(s.bulkVersion, 2);
   const again = P.normalize({ ...s, garments: s.garments.map((x) => (x.id === 'g5000' ? { ...x, india: 8 } : x)) });
   assert.equal(again.garments.find((x) => x.id === 'g5000').india, 8, 'after the upgrade, an 8 typed in stays 8');
+});
+
+test('smooth price scale: each quantity step is at most 20% cheaper than the one before, and prices are only raised', () => {
+  const on = P.normalize({}), off = P.normalize({ maxStepDrop: 0 });
+  assert.equal(on.maxStepDrop, 20);
+  const qtys = [1, 6, 12, 24, 48, 50, 100, 250, 500, 1000];
+  for (const g of on.garments) for (const ids of [['front-full'], ['front-full', 'back'], ['front']]) {
+    const a = P.sheet(on, g.id, ids, qtys), b = P.sheet(off, g.id, ids, qtys);
+    for (let i = 0; i < a.length; i++) {
+      if (a[i].missing) continue;
+      assert.ok(a[i].price >= b[i].price, `${g.id} ${ids} q${a[i].qty}: never lowered`);
+      if (i && !a[i - 1].missing) {
+        assert.ok(a[i].price <= a[i - 1].price, `${g.id} ${ids} q${a[i].qty}: never goes up`);
+        // allowed drop: 20%, then rounded up to the next 50¢
+        assert.ok(a[i].price >= Math.ceil(a[i - 1].price * 0.8 / 0.5 - 1e-9) * 0.5 - 1e-9, `${g.id} ${ids} q${a[i].qty}: ${a[i - 1].price} → ${a[i].price} drops more than 20%`);
+      }
+    }
+  }
+  // Tee front + back: no cliff at 100 any more.
+  assert.deepEqual(P.sheet(on, 'g5000', ['front-full', 'back'], [48, 50, 100, 250, 500, 1000]).map((r) => r.price), [23, 19, 15.5, 13, 12.5, 12]);
+  // A single quote agrees with the price sheet, and says when it was raised.
+  const q = P.quote(on, 'g5000', 100, ['front-full', 'back']);
+  assert.equal(q.price, 15.5); assert.equal(q.smoothed, true); assert.equal(q.bulk.formulaPrice, 13.5); assert.equal(q.bulk.youEach, 7.5);
+  assert.equal(P.quote(on, 'g5000', 73, ['front-full', 'back']).price, 19);
 });

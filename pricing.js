@@ -88,6 +88,9 @@
   // (Harsh + shipping + handling), by order size. The owner checks and can change the price on every quote.
   india:{minQty:100,extraPlacement:0,shippingEach:1,dutyPct:0,orderFee:0,leadDays:0,handlingEach:1.5,markups:[{min:100,pct:40},{min:250,pct:35},{min:500,pct:30},{min:1000,pct:25}]},
   bulkVersion:2,
+  // One smooth price scale (owner, Dec 11): from one quantity step to the next (1, 6, 12, 24, 48, 50, 100,
+  // 250, 500, 1000) the price per piece drops at most this %. Prices are only ever raised by it. 0 = off.
+  maxStepDrop:20,
   tiers:[{min:1,margin:55},{min:6,margin:50},{min:12,margin:50},{min:24,margin:50},{min:48,margin:50},{min:50,margin:40},{min:100,margin:35},{min:250,margin:32},{min:500,margin:30}],
   // Owner rule (Dec 10): every order under 50 pieces keeps at least 50% of the price as profit,
   // whatever the tiers say.
@@ -136,6 +139,7 @@
    if(!(num(o.india?.shippingEach)>0))out.india.shippingEach=d.india.shippingEach;
   }
   out.bulkVersion=2;
+  out.maxStepDrop=Math.min(90,Math.max(0,num(o.maxStepDrop,d.maxStepDrop)));
   out.inPersonPct=Math.min(50,Math.max(0,num(o.inPersonPct,d.inPersonPct)));
   out.smallOrderQty=Math.max(1,num(o.smallOrderQty,d.smallOrderQty)|0);out.smallOrderMargin=Math.min(85,Math.max(0,num(o.smallOrderMargin,d.smallOrderMargin)));
   return out;
@@ -205,7 +209,7 @@
   const cost=r2(base+extra+duty+ship+fee),handling=num(s.india.handlingEach);
   const m=s.india.markups.filter(t=>q>=t.min).pop()||s.india.markups[0]||{min:1,pct:0};
   const price=roundUp((cost+handling)*(1+m.pct/100),s.roundTo);
-  return {source:'india',deco:emb?'emb':'dtf',each:cost,base,extra,duty,ship,shipEstimated:!(shipTotal>0),fee,handling,markupPct:m.pct,price,profitEach:r2(price-cost-handling),youEach:r2(price-cost),leadDays:num(s.india.leadDays)};
+  return {source:'india',deco:emb?'emb':'dtf',each:cost,base,extra,duty,ship,shipEstimated:!(shipTotal>0),fee,handling,markupPct:m.pct,price,formulaPrice:price,profitEach:r2(price-cost-handling),youEach:r2(price-cost),leadDays:num(s.india.leadDays)};
  }
  function tierFor(s,qty){return s.tiers.filter(t=>qty>=t.min).pop()||s.tiers[0]}
  function roundUp(n,step){const st=num(step,0.5)>0?num(step,0.5):0.5;return r2(Math.ceil(n/st-1e-9)*st)}
@@ -214,7 +218,33 @@
  function marginTier(s,q){const t0=tierFor(s,q);return q<s.smallOrderQty&&t0.margin<s.smallOrderMargin?{...t0,margin:s.smallOrderMargin}:t0}
  function rawPrice(s,costEach,q){const t=marginTier(s,q);return roundUp(Math.max(costEach/(1-t.margin/100),costEach+num(s.minProfit)),s.roundTo)}
  // lift (internal): a precomputed "bigger orders" floor, so the price sheet doesn't redo the work per row.
- function quote(settings,garmentId,qty,ids,source='best',lift,opts={}){
+ // The quantity steps of the price scale: every profit tier and bulk profit step.
+ function steps(s){return [...new Set([1,...s.tiers.map(t=>t.min),s.smallOrderQty,s.ownerPriceMin,...s.india.markups.map(t=>t.min)])].filter(n=>n>=1).sort((a,b)=>a-b)}
+ // best[m] = highest raw price for any quantity from m up to ownerPriceMin-1 (keeps small orders from going up).
+ function liftTable(s,g,ids){const top=s.ownerPriceMin-1,best=new Array(top+2).fill(0);if(g)for(let m=top;m>=1;m--){const h=inhouseCost(s,g,m,ids)||indiaCost(s,g,m,ids);best[m]=Math.max(best[m+1],h?rawPrice(s,h.each,m):0)}return best}
+ function setPrice(r,price,why){
+  const was=r.price;r.price=price;r.profitEach=r2(price-r.costEach);r.marginPct=Math.round(100*r.profitEach/price);r.total=r2(price*r.qty);r.profit=r2(r.profitEach*r.qty);
+  if(why){r.smoothed=true;r.smoothedFrom=was}
+  if(r.bulk){r.bulk={...r.bulk,price,profitEach:r2(price-r.bulk.each-r.bulk.handling),youEach:r2(price-r.bulk.each),...(why?{formulaPrice:r.bulk.formulaPrice??was}:{})};r.tier={min:r.qty,margin:r.marginPct}}
+  return r;
+ }
+ // Smooth scale: the price at qty is at least (price at the step below) minus maxStepDrop %, worked up step by step.
+ // base(b) = the unsmoothed price at quantity b. Returns the floor for qty (0 = none).
+ function scaleFloor(s,qty,base){
+  const cut=num(s.maxStepDrop)/100;if(!(cut>0))return 0;
+  let prev=0,floor=0;
+  for(const b of steps(s)){if(b>=qty)break;const p=base(b);if(!(p>0))continue;const at=Math.min(prev||Infinity,Math.max(p,floor));prev=at;floor=roundUp(at*(1-cut),s.roundTo)}
+  return prev?floor:0;
+ }
+ function quote(settings,garmentId,qty,ids,source='best',lift,opts={},baseAt){
+  const s=settings&&settings.__normalized?settings:normalize(settings);
+  const r=quoteBase(s,garmentId,qty,ids,source,lift,opts);if(!r||!(num(s.maxStepDrop)>0))return r;
+  let base=baseAt;
+  if(!base){const best=liftTable(s,r.garment,ids),top=s.ownerPriceMin-1;base=b=>quoteBase(s,garmentId,b,ids,source,b<=top?best[Math.min(b+1,top+1)]:undefined,opts)?.price||0}
+  const f=scaleFloor(s,r.qty,base);
+  return f>r.price?setPrice(r,f,'scale'):r;
+ }
+ function quoteBase(settings,garmentId,qty,ids,source='best',lift,opts={}){
   const s=settings&&settings.__normalized?settings:normalize(settings),g=s.garments.find(x=>x.id===garmentId);if(!g)return null;
   const q=Math.max(1,qty|0),here=inhouseCost(s,g,q,ids),away=indiaCost(s,g,q,ids);
   const pick=source==='inhouse'?here:source==='india'?away:[here,away].filter(Boolean).sort((a,b)=>a.each-b.each)[0];
@@ -241,13 +271,13 @@
   // instead a smaller quantity is raised to match the next bigger one.
   const s=normalize(settings),g=s.garments.find(x=>x.id===garmentId);
   // best[m] = highest raw price for any quantity from m up to ownerPriceMin-1 (computed once).
-  const top=s.ownerPriceMin-1,best=new Array(top+2).fill(0);
-  if(g)for(let m=top;m>=1;m--){const h=inhouseCost(s,g,m,ids)||indiaCost(s,g,m,ids);best[m]=Math.max(best[m+1],h?rawPrice(s,h.each,m):0)}
+  const top=s.ownerPriceMin-1,best=liftTable(s,g,ids);
   Object.defineProperty(s,'__normalized',{value:true});
-  const rows=qtys.map(q=>quote(s,garmentId,q,ids,'best',q<=top?best[Math.min(q+1,top+1)]:undefined)||{qty:q,missing:true});
+  const memo=new Map(),base=b=>{if(!memo.has(b))memo.set(b,quoteBase(s,garmentId,b,ids,'best',b<=top?best[Math.min(b+1,top+1)]:undefined)?.price||0);return memo.get(b)};
+  const rows=qtys.map(q=>quote(s,garmentId,q,ids,'best',q<=top?best[Math.min(q+1,top+1)]:undefined,{},base)||{qty:q,missing:true});
   let next=0;
   for(let i=rows.length-1;i>=0;i--){const r=rows[i];if(r.missing)continue;
-   if(r.price<next){const price=next;r.price=price;r.profitEach=r2(price-r.costEach);r.marginPct=Math.round(100*r.profitEach/price);r.total=r2(price*r.qty);r.profit=r2(r.profitEach*r.qty)}
+   if(r.price<next)setPrice(r,next);
    next=r.price}
   return rows.map(r=>{if(r.missing)return r;const q=r.qty;const mine=num(r.garment.my?.[q],0);if(mine>0){r.mine=mine;r.mineProfitEach=r2(mine-r.costEach);r.mineMarginPct=Math.round(100*(mine-r.costEach)/mine)}
    return r});
@@ -317,6 +347,6 @@
   return s.garments.filter(g=>{const hay=[g.name,g.brand,g.style,g.cat].join(' ').toLowerCase();return words.every(w=>hay.includes(w))});
  }
  const categories=settings=>[...new Set(normalize(settings).garments.map(g=>g.cat))];
- const api=Object.freeze({DEFAULTS,discountQuote,findGarments,categories,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,bulkQuote,quote,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder,placementsOf,placeLabel});
+ const api=Object.freeze({DEFAULTS,discountQuote,findGarments,categories,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,bulkQuote,quote,steps,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder,placementsOf,placeLabel});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PersenPricing=api;
 })(typeof window!=='undefined'?window:globalThis);

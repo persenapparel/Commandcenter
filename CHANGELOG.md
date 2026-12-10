@@ -9,6 +9,7 @@ Significant changes to the Persen Apparel Command Center and POS. Newest first.
 - **Shipping:** type Harsh's shipping for the whole order and it's split across the pieces; until then a $1-a-piece estimate is used and the quote says so.
 - **Decoration:** DTF or embroidery, named on the invoice lines. Bigger sizes add the same size fees Harsh charges (2XL +$2.50 …).
 - Examples at 100 with estimated shipping: tee $13.50, long sleeve $17.50, hoodie $20.50 DTF / $27.50 embroidery (you make $5.50 / $6.50 / $7.50 / $9.50 a piece).
+- **One smooth price scale (owner, Dec 11):** from one quantity step to the next (1, 6, 12, 24, 48, 50, 100, 250, 500, 1000) the price per piece drops at most 20%, whoever makes it, so there's no cliff at 100 (99 shirts never cost more than 100). It only ever raises prices. Example, tee front + back: 48 $23 → 50 $19 → 100 $15.50 → 250 $13 → 500 $12.50 → 1000 $12. Quotes say when a price was raised and from what. Setting: "Smooth price scale" on Costs & profit and in POS Settings (0 = off).
 - The in-app price sheet shows suggested 100+ prices; the printed/copied customer sheet still says "call for price" so you can finalize shipping first.
 
 ## 2026-12-10: Pricing for everything you sell; POS keeps only Quick Quote for pricing (not live yet)
