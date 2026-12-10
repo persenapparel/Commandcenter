@@ -2,6 +2,14 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-10: Customers hub: one place per customer (branch `claude/cc-customers-20261210`, not live yet)
+- **One menu item:** "Customer Accounts" is folded into Customers. Website accounts with no customer record are listed at the bottom of the Customers list with "Make customer record". (`admin.js`)
+- **Customer page:** tapping a customer opens their own page (address `#customer=<id>`, Back returns to the list) with: progress stage, login account panel, files, details + address, notes you can edit or delete, follow-ups, estimates/invoices/orders/quotes, print, Email/Call/Text, delete. (`customer-hub.js`, `customer-hub.css`)
+- **Accounts:** create (or link the existing website account with the same email), send a login link, change the login email, turn the login off/on. Nothing is emailed unless you press "Send login link". New customers need an email; "Create their login account too" is ticked by default.
+- **Database (approved, applied 2026-12-10 as migration `customer_hub`):** `customer_contacts` gains `account_user_id`, `stage`, `address` (existing 3 customers linked by email); edit/delete policies on `customer_activities`; new `customer_files` table and private `customer-files` storage bucket, staff only. Rollback steps are in the header of `supabase/migrations/20261210230000_customer_hub.sql`.
+- **Server function:** `cc-customer-account` (Supabase, sign-in required, staff only, refuses staff emails). Source in `supabase/functions/cc-customer-account/`.
+- Tests: new `tests/customer-hub.test.mjs`; browser tests updated for the merged menu and full-page customer view.
+
 ## 2026-12-08: Customers screen: find, select, edit, delete (branch `claude/busy-rubin-vn3guy`, not live yet)
 - Searchable customer list. Select a customer to open their record: edit details, Email/Call/Text, log a conversation, add a follow-up, see their history, start an estimate/invoice, or delete them. (`admin.js`, `admin.css`)
 - Delete always asks first, refuses customers with linked estimates/invoices/manual orders, and only reports success when the database confirms the delete.

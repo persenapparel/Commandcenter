@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'all-orders', 'quotes', 'estimates', 'invoices', 'receipts', 'orders', 'seasonal-tracker', 'pricing', 'contacts', 'messages', 'tasks', 'accounts', 'products', 'stock', 'content', 'studio', 'seasonal', 'marketing', 'analytics', 'intelligence', 'tools'];
+const VIEWS = ['overview', 'all-orders', 'quotes', 'estimates', 'invoices', 'receipts', 'orders', 'seasonal-tracker', 'pricing', 'contacts', 'messages', 'tasks', 'products', 'stock', 'content', 'studio', 'seasonal', 'marketing', 'analytics', 'intelligence', 'tools'];
 
 let harness;
 before(async () => { harness = await startHarness(); });
@@ -54,14 +54,13 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
 test('one failed source shows a warning but the rest of the dashboard still loads', async () => {
   const t = await harness.open({ fail: { customer_account_directory: 'permission denied for table customer_account_directory' } });
   try {
-    await t.go('accounts');
+    // Accounts now live inside Customers: the warning names them, and customers still load.
+    await t.go('contacts');
     const banner = await t.page.textContent('.owner-load-issue');
     assert.match(banner, /Customer accounts/i);
     assert.ok(await t.page.$('.owner-load-issue button[data-click="refresh"]'), 'Try again button missing');
-    await t.go('contacts');
     assert.match(await t.mainText(), /All customers \(1\)/, 'customers did not load when only accounts failed');
     assert.ok(await t.page.$('[data-click="select-contact"][data-id="c1"]'), 'customer not listed');
-    assert.equal(await t.page.$('.owner-load-issue'), null, 'customers view should not warn about accounts');
     await t.go('orders');
     assert.ok(await t.page.$('[data-form="order-payment"][data-id="o1"]'), 'orders did not load when only accounts failed');
     assert.deepEqual(t.errors, []);
@@ -164,6 +163,7 @@ test('a duplicate phone number (different formatting) also asks first', async ()
     await openAddCustomer(t);
     t.page.dialogAnswer = false;
     await t.page.fill('[data-form="new-contact"] [name="full_name"]', 'S. Rivera');
+    await t.page.fill('[data-form="new-contact"] [name="email"]', 'other@example.com');
     await t.page.fill('[data-form="new-contact"] [name="phone"]', '555.555.0100');
     await t.page.evaluate(() => document.querySelector('[data-form="new-contact"]').requestSubmit());
     await waitForToast(t, /Not created/);
@@ -261,11 +261,11 @@ test('selecting a customer opens their record, and edits save to that customer',
   const t = await harness.open({ tables: moreCustomers() });
   try {
     await t.go('contacts');
-    assert.match(await t.mainText(), /Select a customer from the list/);
+    assert.match(await t.mainText(), /Tap a customer to open their page/);
     assert.equal(await t.page.$('[data-form="contact"]'), null, 'no record should be open before selecting');
     await selectCustomer(t, 'c2');
     assert.match(await t.page.textContent('#crm-record h2'), /Alex Kim/);
-    assert.equal(await t.page.getAttribute('[data-click="select-contact"][data-id="c2"]', 'aria-current'), 'true');
+    assert.equal(await t.page.$('.crm-list'), null, 'the customer opens as its own page');
     assert.equal(await t.page.inputValue('#crm-record [data-form="contact"] [name="organization"]'), 'Northport High');
     assert.ok(await t.page.$('#crm-record a[href="tel:6315550199"]'), 'Call link missing');
     assert.ok(await t.page.$('#crm-record a[href="mailto:alex%40school.example"]'), 'Email link missing');
@@ -323,9 +323,9 @@ test('adding a new customer opens their record', async () => {
     await t.page.fill('[data-form="new-contact"] [name="full_name"]', 'Jordan Lee');
     await t.page.fill('[data-form="new-contact"] [name="email"]', 'jordan@example.com');
     await t.page.click('[data-form="new-contact"] button');
-    await waitForToast(t, /Customer added/);
     await t.page.waitForSelector('#crm-record');
     assert.match(await t.page.textContent('#crm-record h2'), /Jordan Lee/);
+    assert.equal((await t.writes('insert', 'customer_contacts')).length, 1);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
@@ -390,7 +390,7 @@ test('if the database refuses a delete, the dashboard says so and keeps the cust
     await t.page.evaluate(() => { delete window.__fake.emptyWrites.customer_contacts; window.__fake.fail.customer_contacts = { message: 'violates foreign key constraint', code: '23503' }; });
     await t.page.click('[data-click="delete-contact"]');
     assert.match(await waitForToast(t, /records linked/), /nothing was removed/);
-    assert.ok(await t.page.$('[data-click="select-contact"][data-id="c1"]'));
+    assert.ok(await t.page.$('#crm-record'), 'customer page stays open');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
@@ -409,13 +409,15 @@ test('"New estimate / invoice" starts an invoice with the customer filled in', a
   } finally { await t.close(); }
 });
 
-test('Customer Accounts "open customer" goes straight to that customer record', async () => {
-  const t = await harness.open();
+test('a website account with no customer record can be turned into one from Customers', async () => {
+  const tables = sampleData();
+  tables.customer_account_directory.push({ user_id: '33333333-3333-4333-8333-333333333333', email: 'newbie@example.com', created_at: '2026-11-05T10:00:00Z' });
+  const t = await harness.open({ tables });
   try {
-    await t.go('accounts');
-    await t.page.click('[data-click="open-account-contact"][data-id="c1"]');
-    await t.page.waitForSelector('#crm-record');
-    assert.match(await t.page.textContent('#crm-record h2'), /Sam Rivera/);
+    await t.go('contacts');
+    await t.page.click('.hub-unlinked summary');
+    await t.page.click('[data-click="create-account-contact"][data-id="33333333-3333-4333-8333-333333333333"]');
+    assert.equal(await t.page.inputValue('[data-form="new-contact"] [name="email"]'), 'newbie@example.com');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
@@ -427,9 +429,8 @@ test('the customer screen fits a phone screen with a record open', async () => {
     await selectCustomer(t, 'c2');
     const overflow = await t.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `page is ${overflow}px wider than the screen`);
-    // On a phone the open record is shown above the list.
-    const recordFirst = await t.page.evaluate(() => document.querySelector('#crm-record').getBoundingClientRect().top < document.querySelector('.crm-list-panel').getBoundingClientRect().top);
-    assert.ok(recordFirst, 'record should appear above the list on a phone');
+    // The customer opens as its own page; the list is not shown underneath.
+    assert.equal(await t.page.$('.crm-list-panel'), null);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
