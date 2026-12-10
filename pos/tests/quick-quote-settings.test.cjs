@@ -43,12 +43,12 @@ test('settings and price-list checks refuse bad input',()=>{
 test('Quick Quote: tee, full front + full back, 12 shirts',()=>{
  const r=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full',back:'back'},qty:12});
  assert.equal(r.error,undefined);
- // Under 50 pieces the price keeps at least 50% profit (owner rule, Dec 10).
- assert.equal(r.each,27);assert.equal(r.total,324);
- assert.equal(r.costEach,13.49);assert.equal(r.marginPct,50);
- assert.deepEqual(r.ladder.map(x=>[x.qty,x.price]),[[1,36.5],[6,31],[12,27],[24,26],[48,26],[100,20]]);
+ // Market-checked profit (Dec 11): 43% at 12 pieces. Every price comes from the Ninja cost, 100 too.
+ assert.equal(r.each,23);assert.equal(r.total,276);
+ assert.equal(r.costEach,12.99);assert.equal(r.marginPct,44);
+ assert.deepEqual(r.ladder.map(x=>[x.qty,x.price]),[[1,30],[6,27.5],[12,23],[24,20.5],[48,19.5],[100,17.5]]);
  const lines=Q.cartLines(r);
- assert.equal(lines.length,1);assert.equal(lines[0].qty,12);assert.equal(lines[0].unit_cents,2700);
+ assert.equal(lines.length,1);assert.equal(lines[0].qty,12);assert.equal(lines[0].unit_cents,2300);
 });
 
 test('Quick Quote: price per shirt never goes up with more shirts',()=>{
@@ -78,9 +78,17 @@ test('Quick Quote: custom sizes, too-big prints, and safe printouts',()=>{
  const html=Q.quoteHtml(ok,'<script>alert(1)</script>');
  assert.doesNotMatch(html,/<script>/);assert.match(html,/&lt;script&gt;/);
  assert.match(html,/This is a quote, not a bill/);
- // 100+ pieces: no automatic price until the owner types one.
- const ask=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full'},qty:2500});
- assert.equal(ask.needsPrice,true);assert.equal(ask.bulkHint,8);assert.deepEqual(Q.cartLines(ask),[]);
+ // 100+ pieces (default): priced from the Ninja cost like everything else; the owner can type their own price.
+ const sug=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full'},qty:2500});
+ assert.equal(sug.needsPrice,undefined);assert.equal(sug.each,12.5);assert.equal(sug.bulk,null);assert.equal(sug.suggested,12.5);
+ const crew=Q.compute({pricing:null,garmentId:'crew',spots:{front:'front-full'},qty:2500});
+ assert.equal(crew.needsPrice,undefined);assert.equal(crew.each,24);
+ // With Harsh suggestions turned on: suggested from Harsh's price; with no Harsh price, the owner types one.
+ const H={india:{auto:true}};
+ const hs=Q.compute({pricing:H,garmentId:'tee',spots:{front:'front-full'},qty:2500});
+ assert.equal(hs.each,11);assert.equal(hs.bulk.markupPct,12);
+ const ask=Q.compute({pricing:H,garmentId:'crew',spots:{front:'front-full'},qty:2500});
+ assert.equal(ask.needsPrice,true);assert.deepEqual(Q.cartLines(ask),[]);
  const big2=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full'},qty:2500,ownerPrice:9});
  assert.equal(big2.each,9);
  assert.ok(Q.cartLines(big2).every(x=>x.qty<=999),'lines are split to stay within the 999 limit');
@@ -145,7 +153,15 @@ test('Quick Quote: size add-ons up to 5XL, one-size items, and garment search',(
  assert.ok(P.findGarments(null,'polo').length>=4);
  const r100=Q.compute({pricing:null,garmentId:'hoodie',spots:{front:'front-full'},sizes:{M:100,XXL:10},ownerPrice:16});
  const by2=Object.fromEntries(r100.lines.map(x=>[x.size,x.unit]));
- assert.equal(by2.M,16);assert.equal(by2['2XL'],18.5);assert.equal(r100.bulkHint,15);
+ assert.equal(by2.M,16);assert.equal(by2['2XL'],18.5);assert.equal(r100.bulkHint,12);
+ // Default: an embroidery order still gets the Ninja-based price (the owner types theirs for Harsh), named Embroidery.
+ const embN=Q.compute({pricing:null,garmentId:'hoodie',spots:{front:'front-full'},sizes:{M:100,XXL:10},deco:'emb'});
+ assert.deepEqual(embN.lines.map(x=>[x.size,x.unit]),[['M',32],['2XL',34.5]]);assert.match(embN.lines[0].description,/^Embroidery/);
+ // Harsh suggestions on, embroidery with real shipping ($110 for 110 = $1 each): (17 + 1 + 1.50) × 1.25 × 1.15 hoodie raise = 28.03 → 28.50.
+ const emb=Q.compute({pricing:{india:{auto:true}},garmentId:'hoodie',spots:{front:'front-full'},sizes:{M:100,XXL:10},deco:'emb',shipping:110});
+ assert.deepEqual(emb.lines.map(x=>[x.size,x.unit]),[['M',28.5],['2XL',31]]);
+ assert.match(emb.lines[0].description,/^Embroidery/);assert.equal(emb.bulk.youEach,10.5);
+ assert.equal(Q.cartLines(emb).reduce((n,x)=>n+x.qty*x.unit_cents,0),Math.round(emb.pay*100));
 });
 
 test('POS no longer offers estimates or invoices (pre-orders stay)',()=>{

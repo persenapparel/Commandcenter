@@ -77,6 +77,19 @@ const FAKE_FUNCTIONS=`(function(){const make=window.supabase.createClient;window
    if(shots)await cashier.screenshot({path:shots+'/qq-2-quote.png'});
    console.log('  quote:',each,'each,',await cashier.locator('.qq-dialog [data-qq="total"]').textContent(),'total');
   });
+  await step('100+ pieces: priced from the Ninja cost; owner can type their own price for a Harsh order',async()=>{
+   await cashier.locator('.qq-dialog [data-qq="qchips"] button',{hasText:/^100\+?$/}).click();
+   await visible(cashier,'.qq-dialog [data-qq="mine"]');
+   await txt(cashier,'.qq-dialog [data-qq="mine-hint"]','Ninja cost');
+   const hint=await cashier.locator('.qq-dialog [data-qq="mine-hint"]').textContent(),sug=hint.match(/Suggested (\$\d+\.\d\d) each/)[1];
+   assert.equal(await cashier.locator('.qq-dialog [data-qq="each"]').textContent(),sug);
+   assert.equal(await cashier.locator('.qq-dialog [data-qq="ship"]').isVisible(),false,'no Harsh shipping box when suggestions are off');
+   assert.equal(await cashier.locator('.qq-dialog [data-qq="add"]').isDisabled(),false);
+   if(shots)await cashier.screenshot({path:shots+'/qq-4-bulk.png'});
+   await cashier.locator('.qq-dialog [data-qq="mine-price"]').fill('15');
+   await txt(cashier,'.qq-dialog [data-qq="each"]','$15.00');
+   await cashier.locator('.qq-dialog [data-qq="mine-price"]').fill('');
+  });
   await step('Sizes split into cart lines; Add to sale goes to Sales with custom printing lines',async()=>{
    await cashier.locator('.qq-dialog [data-qq="toggle-sizes"]').click();
    const inputs=cashier.locator('.qq-dialog [data-qq="sizes"] input');

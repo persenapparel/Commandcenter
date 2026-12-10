@@ -70,3 +70,4 @@ button{font:inherit}
 /* Long garment names must not widen the page on a phone. */
 .st-preview select,#ed-garments input{max-width:100%;min-width:0}
 .st-preview label{min-width:0;max-width:100%}
+.st-field.st-check{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.st-field.st-check input{width:22px;min-height:22px;height:22px}.st-field.st-check small{flex-basis:100%}

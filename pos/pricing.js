@@ -10,25 +10,26 @@
   version:1,
   // Popular S&S Activewear blanks. Costs are typical S&S prices for colors (whites can be less),
   // entered Dec 10 2026 from general knowledge, NOT read from the owner's S&S account: check and edit on My garments.
-  // india = usual cost per finished piece from the bulk supplier (Harsh): tees about $8, hoodies about $15.
+  // india = bulk supplier (Harsh) cost per finished piece with DTF, at 100 pieces; indiaEmb = the same with embroidery.
+  // From the owner, Dec 11 2026: tees about $7, long sleeves about $10, hoodies $12 DTF / $17 embroidery. 0 = not known yet.
   garments:[
-   {id:'tee',cat:'Basic (any brand)',name:'T-shirt',type:'tee',cost:4.5,cost2x:6,cost3x:7.5,india:8},
-   {id:'ls',cat:'Basic (any brand)',name:'Long-sleeve tee',type:'ls',cost:7,cost2x:8.5,cost3x:10,india:0},
+   {id:'tee',cat:'Basic (any brand)',name:'T-shirt',type:'tee',cost:4,cost2x:5.5,cost3x:7,india:7},
+   {id:'ls',cat:'Basic (any brand)',name:'Long-sleeve tee',type:'ls',cost:7,cost2x:8.5,cost3x:10,india:10},
    {id:'crew',cat:'Basic (any brand)',name:'Crewneck sweatshirt',type:'crew',cost:11,cost2x:13,cost3x:15,india:0},
-   {id:'hoodie',cat:'Basic (any brand)',name:'Hoodie',type:'hoodie',cost:15,cost2x:17.5,cost3x:20,india:15},
+   {id:'hoodie',cat:'Basic (any brand)',name:'Hoodie',type:'hoodie',cost:15,cost2x:17.5,cost3x:20,india:12,indiaEmb:17},
    {id:'zip',cat:'Basic (any brand)',name:'Zip hoodie',type:'zip',cost:19,cost2x:21.5,cost3x:24,india:0},
-   {id:'g5000',cat:'Tees',brand:'Gildan',style:'5000',name:'Gildan 5000 Heavy Cotton Tee',cost:3.05,cost2x:4.65,cost3x:6.35,india:8},
-   {id:'g64000',cat:'Tees',brand:'Gildan',style:'64000',name:'Gildan 64000 Softstyle Tee',cost:3.25,cost2x:4.95,cost3x:6.65,india:8},
-   {id:'g2000',cat:'Tees',brand:'Gildan',style:'2000',name:'Gildan 2000 Ultra Cotton Tee',cost:3.45,cost2x:5.05,cost3x:6.85,india:8},
-   {id:'bc3001',cat:'Tees',brand:'Bella+Canvas',style:'3001',name:'Bella+Canvas 3001 Unisex Jersey Tee',cost:4.15,cost2x:5.95,cost3x:7.55,india:8},
-   {id:'bc3001cvc',cat:'Tees',brand:'Bella+Canvas',style:'3001CVC',name:'Bella+Canvas 3001CVC Heather CVC Tee',cost:4.35,cost2x:6.15,cost3x:7.75,india:8},
-   {id:'nl3600',cat:'Tees',brand:'Next Level',style:'3600',name:'Next Level 3600 Cotton Tee',cost:3.95,cost2x:5.75,cost3x:7.45,india:8},
-   {id:'cc1717',cat:'Tees',brand:'Comfort Colors',style:'1717',name:'Comfort Colors 1717 Garment-Dyed Heavyweight Tee',cost:7.35,cost2x:9.45,cost3x:11.25,india:8},
-   {id:'pc54',cat:'Tees',brand:'Port & Company',style:'PC54',name:'Port & Company PC54 Core Cotton Tee',cost:3.55,cost2x:5.45,cost3x:7.05,india:8},
-   {id:'h5250',cat:'Tees',brand:'Hanes',style:'5250',name:'Hanes 5250 Authentic Tee',cost:3.35,cost2x:5.05,cost3x:6.75,india:8},
-   {id:'g5400',cat:'Long sleeve',brand:'Gildan',style:'5400',name:'Gildan 5400 Heavy Cotton Long Sleeve',cost:5.95,cost2x:8.15,cost3x:10.05,india:0},
-   {id:'bc3501',cat:'Long sleeve',brand:'Bella+Canvas',style:'3501',name:'Bella+Canvas 3501 Jersey Long Sleeve',cost:8.25,cost2x:10.45,cost3x:12.35,india:0},
-   {id:'cc6014',cat:'Long sleeve',brand:'Comfort Colors',style:'6014',name:'Comfort Colors 6014 Garment-Dyed Long Sleeve',cost:11.45,cost2x:13.95,cost3x:16.25,india:0},
+   {id:'g5000',cat:'Tees',brand:'Gildan',style:'5000',name:'Gildan 5000 Heavy Cotton Tee',cost:3.05,cost2x:4.65,cost3x:6.35,india:7},
+   {id:'g64000',cat:'Tees',brand:'Gildan',style:'64000',name:'Gildan 64000 Softstyle Tee',cost:3.25,cost2x:4.95,cost3x:6.65,india:7},
+   {id:'g2000',cat:'Tees',brand:'Gildan',style:'2000',name:'Gildan 2000 Ultra Cotton Tee',cost:3.45,cost2x:5.05,cost3x:6.85,india:7},
+   {id:'bc3001',cat:'Tees',brand:'Bella+Canvas',style:'3001',name:'Bella+Canvas 3001 Unisex Jersey Tee',cost:4.15,cost2x:5.95,cost3x:7.55,india:7},
+   {id:'bc3001cvc',cat:'Tees',brand:'Bella+Canvas',style:'3001CVC',name:'Bella+Canvas 3001CVC Heather CVC Tee',cost:4.35,cost2x:6.15,cost3x:7.75,india:7},
+   {id:'nl3600',cat:'Tees',brand:'Next Level',style:'3600',name:'Next Level 3600 Cotton Tee',cost:3.95,cost2x:5.75,cost3x:7.45,india:7},
+   {id:'cc1717',cat:'Tees',brand:'Comfort Colors',style:'1717',name:'Comfort Colors 1717 Garment-Dyed Heavyweight Tee',cost:7.35,cost2x:9.45,cost3x:11.25,india:7},
+   {id:'pc54',cat:'Tees',brand:'Port & Company',style:'PC54',name:'Port & Company PC54 Core Cotton Tee',cost:3.55,cost2x:5.45,cost3x:7.05,india:7},
+   {id:'h5250',cat:'Tees',brand:'Hanes',style:'5250',name:'Hanes 5250 Authentic Tee',cost:3.35,cost2x:5.05,cost3x:6.75,india:7},
+   {id:'g5400',cat:'Long sleeve',brand:'Gildan',style:'5400',name:'Gildan 5400 Heavy Cotton Long Sleeve',cost:5.95,cost2x:8.15,cost3x:10.05,india:10},
+   {id:'bc3501',cat:'Long sleeve',brand:'Bella+Canvas',style:'3501',name:'Bella+Canvas 3501 Jersey Long Sleeve',cost:8.25,cost2x:10.45,cost3x:12.35,india:10},
+   {id:'cc6014',cat:'Long sleeve',brand:'Comfort Colors',style:'6014',name:'Comfort Colors 6014 Garment-Dyed Long Sleeve',cost:11.45,cost2x:13.95,cost3x:16.25,india:10},
    {id:'st350',cat:'Performance',brand:'Sport-Tek',style:'ST350',name:'Sport-Tek ST350 PosiCharge Competitor Tee',cost:4.45,cost2x:6.45,cost3x:8.45,india:0},
    {id:'g42000',cat:'Performance',brand:'Gildan',style:'42000',name:'Gildan 42000 Performance Tee',cost:4.25,cost2x:6.15,cost3x:7.95,india:0},
    {id:'a4n3142',cat:'Performance',brand:'A4',style:'N3142',name:'A4 N3142 Cooling Performance Tee',cost:4.55,cost2x:6.55,cost3x:8.55,india:0},
@@ -40,12 +41,12 @@
    {id:'j562m',cat:'Crewnecks',brand:'Jerzees',style:'562M',name:'Jerzees 562M NuBlend Crewneck',cost:8.05,cost2x:10.35,cost3x:12.25,india:0},
    {id:'ss3000',cat:'Crewnecks',brand:'Independent',style:'SS3000',name:'Independent SS3000 Midweight Crewneck',cost:13.55,cost2x:16.05,cost3x:18.55,india:0},
    {id:'cc1566',cat:'Crewnecks',brand:'Comfort Colors',style:'1566',name:'Comfort Colors 1566 Garment-Dyed Crewneck',cost:22.55,cost2x:25.55,cost3x:28.55,india:0},
-   {id:'g18500',cat:'Hoodies',brand:'Gildan',style:'18500',name:'Gildan 18500 Heavy Blend Hoodie',cost:12.45,cost2x:15.45,cost3x:17.55,india:15},
-   {id:'j996m',cat:'Hoodies',brand:'Jerzees',style:'996M',name:'Jerzees 996M NuBlend Hoodie',cost:11.35,cost2x:14.15,cost3x:16.45,india:15},
-   {id:'ss4500',cat:'Hoodies',brand:'Independent',style:'SS4500',name:'Independent SS4500 Midweight Hoodie',cost:17.55,cost2x:20.05,cost3x:22.05,india:15},
-   {id:'bc3719',cat:'Hoodies',brand:'Bella+Canvas',style:'3719',name:'Bella+Canvas 3719 Sponge Fleece Hoodie',cost:20.55,cost2x:23.05,cost3x:25.55,india:15},
-   {id:'cc1567',cat:'Hoodies',brand:'Comfort Colors',style:'1567',name:'Comfort Colors 1567 Garment-Dyed Hoodie',cost:29.05,cost2x:32.05,cost3x:35.05,india:15},
-   {id:'chs700',cat:'Hoodies',brand:'Champion',style:'S700',name:'Champion S700 Powerblend Hoodie',cost:23.05,cost2x:26.05,cost3x:29.05,india:15},
+   {id:'g18500',cat:'Hoodies',brand:'Gildan',style:'18500',name:'Gildan 18500 Heavy Blend Hoodie',cost:12.45,cost2x:15.45,cost3x:17.55,india:12,indiaEmb:17},
+   {id:'j996m',cat:'Hoodies',brand:'Jerzees',style:'996M',name:'Jerzees 996M NuBlend Hoodie',cost:11.35,cost2x:14.15,cost3x:16.45,india:12,indiaEmb:17},
+   {id:'ss4500',cat:'Hoodies',brand:'Independent',style:'SS4500',name:'Independent SS4500 Midweight Hoodie',cost:17.55,cost2x:20.05,cost3x:22.05,india:12,indiaEmb:17},
+   {id:'bc3719',cat:'Hoodies',brand:'Bella+Canvas',style:'3719',name:'Bella+Canvas 3719 Sponge Fleece Hoodie',cost:20.55,cost2x:23.05,cost3x:25.55,india:12,indiaEmb:17},
+   {id:'cc1567',cat:'Hoodies',brand:'Comfort Colors',style:'1567',name:'Comfort Colors 1567 Garment-Dyed Hoodie',cost:29.05,cost2x:32.05,cost3x:35.05,india:12,indiaEmb:17},
+   {id:'chs700',cat:'Hoodies',brand:'Champion',style:'S700',name:'Champion S700 Powerblend Hoodie',cost:23.05,cost2x:26.05,cost3x:29.05,india:12,indiaEmb:17},
    {id:'g18600',cat:'Zip hoodies',brand:'Gildan',style:'18600',name:'Gildan 18600 Heavy Blend Full-Zip',cost:18.55,cost2x:21.05,cost3x:23.55,india:0},
    {id:'ss4500z',cat:'Zip hoodies',brand:'Independent',style:'SS4500Z',name:'Independent SS4500Z Midweight Full-Zip',cost:25.05,cost2x:28.05,cost3x:31.05,india:0},
    {id:'st357',cat:'Quarter-zips',brand:'Sport-Tek',style:'ST357',name:'Sport-Tek ST357 Sport-Wick 1/4-Zip',cost:14.55,cost2x:16.55,cost3x:18.55,india:0},
@@ -82,14 +83,27 @@
   ],
   ninja:{width:22,gap:0.5,shipping:8,usualFt:5,sheets:[{ft:2,rate:0.034},{ft:5,rate:0.033},{ft:7,rate:0.029},{ft:10,rate:0.026},{ft:15,rate:0.023},{ft:20,rate:0.022}]},
   inhouse:{labor:1.5,supplies:0.25},
-  india:{minQty:100,extraPlacement:0,shippingEach:0,dutyPct:0,orderFee:0,leadDays:0},
-  tiers:[{min:1,margin:55},{min:6,margin:50},{min:12,margin:50},{min:24,margin:50},{min:48,margin:50},{min:50,margin:40},{min:100,margin:35},{min:250,margin:32},{min:500,margin:30}],
-  // Owner rule (Dec 10): every order under 50 pieces keeps at least 50% of the price as profit,
-  // whatever the tiers say.
-  smallOrderQty:50,smallOrderMargin:50,
+  // Bulk supplier (Harsh). shippingEach = estimate per piece when the order's shipping isn't typed in.
+  // handlingEach = the owner's handling fee per piece. markups = profit added on top of
+  // (Harsh + shipping + handling), by order size. The owner checks and can change the price on every quote.
+  // auto=false (owner, Dec 11): every price comes from the Ninja cost, 100+ too. For a Harsh order the owner
+  // types the price. auto=true turns the Harsh-based suggestion back on.
+  india:{minQty:100,extraPlacement:0,shippingEach:1,dutyPct:0,orderFee:0,leadDays:0,handlingEach:1.5,auto:false,markups:[{min:100,pct:25},{min:250,pct:20},{min:500,pct:15},{min:1000,pct:12}]},
+  bulkVersion:2,
+  // Market-checked prices (Dec 11): profit by order size, set to the top of what local shops charge.
+  pricingVersion:3,
+  // Hoodies, crewnecks, zips and quarter-zips sell for more everywhere: their price is raised by this %.
+  fleeceExtra:15,
+  // One smooth price scale (owner, Dec 11): from one quantity step to the next (1, 6, 12, 24, 48, 50, 100,
+  // 250, 500, 1000) the price per piece drops at most this %. Prices are only ever raised by it. 0 = off.
+  maxStepDrop:20,
+  tiers:[{min:1,margin:47},{min:6,margin:45},{min:12,margin:43},{min:24,margin:38},{min:48,margin:36},{min:50,margin:34},{min:100,margin:30},{min:250,margin:28},{min:500,margin:26}],
+  // Optional floor: orders under smallOrderQty pieces keep at least smallOrderMargin % profit.
+  // Off since Dec 11 (owner: competitive prices); the tiers above already keep small orders profitable.
+  smallOrderQty:1,smallOrderMargin:0,
   // In-person discount shown on quotes: the standard price is shown higher, then this % comes off.
   inPersonPct:10,
-  minProfit:6,roundTo:0.5,up2x:2.5,up3x:4,
+  minProfit:4,roundTo:0.5,up2x:2.5,up3x:4,
   // Added to the customer's price per piece for bigger sizes.
   ups:{XXL:2.5,XXXL:4,XXXXL:5.5,XXXXXL:7},
   // At this many pieces or more the owner types the price (usually made by the bulk supplier).
@@ -100,14 +114,14 @@
  const size=(v,d)=>Math.min(30,Math.max(0.5,num(v,d)));
  // Fill in anything missing so older saved settings keep working.
  function normalize(s){
-  const d=clone(DEFAULTS),o=s&&typeof s==='object'?s:{};
+  const d=clone(DEFAULTS);let o=s&&typeof s==='object'?s:{};
   const out={...d,...o,ninja:{...d.ninja,...(o.ninja||{})},inhouse:{...d.inhouse,...(o.inhouse||{})},india:{...d.india,...(o.india||{})}};
   // Saved garments are kept as the owner left them; catalog items they don't have (and didn't remove) are added.
   const removed=new Set((Array.isArray(o.removed)?o.removed:[]).map(String));out.removed=[...removed];
   const mine=Array.isArray(o.garments)&&o.garments.length?o.garments:[];
   const glist=[...mine,...d.garments.filter(x=>!removed.has(x.id)&&!mine.some(y=>String(y.id)===x.id))];
   const known=id=>d.garments.find(x=>x.id===id)||{};
-  out.garments=(glist.length?glist:d.garments).map(g=>({id:String(g.id||'g'+Math.random().toString(36).slice(2,8)),name:String(g.name||'Garment').slice(0,80),type:String(g.type||'other'),cat:String(g.cat||known(String(g.id)).cat||'Other').slice(0,40),brand:String(g.brand||known(String(g.id)).brand||'').slice(0,60),style:String(g.style||known(String(g.id)).style||'').slice(0,40),oneSize:g.oneSize===true||(g.oneSize===undefined&&known(String(g.id)).oneSize===true),cost:num(g.cost),cost2x:num(g.cost2x,num(g.cost)),cost3x:num(g.cost3x,num(g.cost2x,num(g.cost))),india:num(g.india),blank:String(g.blank||'').slice(0,200),my:g.my&&typeof g.my==='object'?g.my:{}}));
+  out.garments=(glist.length?glist:d.garments).map(g=>({id:String(g.id||'g'+Math.random().toString(36).slice(2,8)),name:String(g.name||'Garment').slice(0,80),type:String(g.type||'other'),cat:String(g.cat||known(String(g.id)).cat||'Other').slice(0,40),brand:String(g.brand||known(String(g.id)).brand||'').slice(0,60),style:String(g.style||known(String(g.id)).style||'').slice(0,40),oneSize:g.oneSize===true||(g.oneSize===undefined&&known(String(g.id)).oneSize===true),cost:num(g.cost),cost2x:num(g.cost2x,num(g.cost)),cost3x:num(g.cost3x,num(g.cost2x,num(g.cost))),india:num(g.india),indiaEmb:num(g.indiaEmb),blank:String(g.blank||'').slice(0,200),my:g.my&&typeof g.my==='object'?g.my:{}}));
   // Saved sizes are kept as the owner left them; any new starting size they don't have yet is added.
   const saved=Array.isArray(o.placements)&&o.placements.length?o.placements:[];
   const list=[...saved,...d.placements.filter(x=>!saved.some(y=>String(y.id)===x.id))];
@@ -121,6 +135,33 @@
   out.ups={};for(const z of ['XXL','XXXL','XXXXL','XXXXXL'])out.ups[z]=Math.max(0,num(oldUps[z],d.ups[z]));
   out.up2x=out.ups.XXL;out.up3x=out.ups.XXXL;
   out.ownerPriceMin=Math.max(2,num(o.ownerPriceMin,d.ownerPriceMin)|0);
+  out.india.markups=(Array.isArray(out.india.markups)&&out.india.markups.length?out.india.markups:d.india.markups).map(t=>({min:Math.max(1,num(t.min,1)|0),pct:Math.min(300,Math.max(0,num(t.pct)))})).sort((a,b)=>a.min-b.min);
+  out.india.auto=out.india.auto===true;out.india.handlingEach=Math.max(0,num(out.india.handlingEach,d.india.handlingEach));out.india.shippingEach=Math.max(0,num(out.india.shippingEach));
+  // Dec 11 upgrade: settings saved before then still hold the old starting supplier prices (tees $8, hoodies $15)
+  // and no shipping estimate. Swap in the new starting numbers only where the owner never changed them.
+  if(num(o.bulkVersion)<2&&Array.isArray(o.garments)){
+   const old=g=>{const k=known(g.id);return k.cat==='Tees'||g.id==='tee'?8:k.cat==='Hoodies'||g.id==='hoodie'?15:0};
+   for(const g of out.garments){const k=known(g.id);if(!k.id)continue;if(g.india===old(g))g.india=num(k.india);if(!(g.indiaEmb>0))g.indiaEmb=num(k.indiaEmb)}
+   if(!(num(o.india?.shippingEach)>0))out.india.shippingEach=d.india.shippingEach;
+  }
+  out.bulkVersion=2;
+  // Dec 11 upgrade: settings still on the old starting profit numbers (50% on every order under 50,
+  // $6 minimum profit) move to the market-checked ones. Numbers the owner changed are kept.
+  if(num(o.pricingVersion)<3){
+   const OLD=[[1,55],[6,50],[12,50],[24,50],[48,50],[50,40],[100,35],[250,32],[500,30]];
+   const same=Array.isArray(o.tiers)&&o.tiers.length===OLD.length&&o.tiers.every((t,i)=>num(t.min)===OLD[i][0]&&num(t.margin)===OLD[i][1]);
+   if(!Array.isArray(o.tiers)||same)out.tiers=clone(d.tiers);
+   if(o.smallOrderQty==null||(num(o.smallOrderQty)===50&&num(o.smallOrderMargin)===50)){o={...o,smallOrderQty:d.smallOrderQty,smallOrderMargin:d.smallOrderMargin}}
+   if(o.minProfit==null||num(o.minProfit)===6)out.minProfit=d.minProfit;
+   // Owner (Dec 11): a basic tee blank costs $4 (was $4.50 to start).
+   const tee=out.garments.find(g=>g.id==='tee');if(tee&&tee.cost===4.5&&tee.cost2x===6&&tee.cost3x===7.5){tee.cost=4;tee.cost2x=5.5;tee.cost3x=7}
+   const oldMk=[[100,40],[250,35],[500,30],[1000,25]],mk=o.india?.markups;
+   if(Array.isArray(mk)&&mk.length===4&&mk.every((t,i)=>num(t.min)===oldMk[i][0]&&num(t.pct)===oldMk[i][1]))out.india.markups=clone(d.india.markups);
+  }
+  out.pricingVersion=3;
+  out.fleeceExtra=Math.min(100,Math.max(0,num(o.fleeceExtra,d.fleeceExtra)));
+  out.minProfit=Math.max(0,num(out.minProfit,d.minProfit));
+  out.maxStepDrop=Math.min(90,Math.max(0,num(o.maxStepDrop,d.maxStepDrop)));
   out.inPersonPct=Math.min(50,Math.max(0,num(o.inPersonPct,d.inPersonPct)));
   out.smallOrderQty=Math.max(1,num(o.smallOrderQty,d.smallOrderQty)|0);out.smallOrderMargin=Math.min(85,Math.max(0,num(o.smallOrderMargin,d.smallOrderMargin)));
   return out;
@@ -178,17 +219,68 @@
   const each=r2(base+extra+duty+num(s.india.shippingEach)+num(s.india.orderFee)/q);
   return {source:'india',each,base,extra,duty,leadDays:num(s.india.leadDays)};
  }
+ // Bigger orders made by the bulk supplier (Harsh), priced from his cost:
+ // (his price + shipping + your handling fee) plus the profit for this order size, rounded up.
+ // opts: {deco:'dtf'|'emb', shipping: total shipping for the order in $ (blank = estimate per piece)}.
+ function bulkQuote(s,g,qty,ids,opts={}){
+  const q=Math.max(1,qty|0),emb=opts.deco==='emb',base=num(emb?g.indiaEmb:g.india);
+  if(!(base>0))return null;
+  const places=Math.max(1,placementsOf(s,ids).length),extra=r2((places-1)*num(s.india.extraPlacement));
+  const duty=r2((base+extra)*num(s.india.dutyPct)/100),shipTotal=num(opts.shipping);
+  const ship=shipTotal>0?r2(shipTotal/q):num(s.india.shippingEach),fee=r2(num(s.india.orderFee)/q);
+  const cost=r2(base+extra+duty+ship+fee),handling=num(s.india.handlingEach);
+  const m=s.india.markups.filter(t=>q>=t.min).pop()||s.india.markups[0]||{min:1,pct:0};
+  const price=roundUp((cost+handling)*(1+m.pct/100)*fleeceLift(s,g),s.roundTo);
+  return {source:'india',deco:emb?'emb':'dtf',each:cost,base,extra,duty,ship,shipEstimated:!(shipTotal>0),fee,handling,markupPct:m.pct,fleecePct:isFleece(g)?num(s.fleeceExtra):0,price,formulaPrice:price,profitEach:r2(price-cost-handling),youEach:r2(price-cost),leadDays:num(s.india.leadDays)};
+ }
  function tierFor(s,qty){return s.tiers.filter(t=>qty>=t.min).pop()||s.tiers[0]}
  function roundUp(n,step){const st=num(step,0.5)>0?num(step,0.5):0.5;return r2(Math.ceil(n/st-1e-9)*st)}
  // Fair price for one quantity. source: 'best' | 'inhouse' | 'india'.
  // Profit target for a quantity: the tier, but at least smallOrderMargin under smallOrderQty pieces.
  function marginTier(s,q){const t0=tierFor(s,q);return q<s.smallOrderQty&&t0.margin<s.smallOrderMargin?{...t0,margin:s.smallOrderMargin}:t0}
- function rawPrice(s,costEach,q){const t=marginTier(s,q);return roundUp(Math.max(costEach/(1-t.margin/100),costEach+num(s.minProfit)),s.roundTo)}
+ // Hoodies, crewnecks, zips and quarter-zips: their price is raised by fleeceExtra %.
+ const FLEECE_TYPES=['hoodie','zip','crew'],FLEECE_CATS=['Hoodies','Zip hoodies','Crewnecks','Quarter-zips'];
+ function isFleece(g){return !!g&&(FLEECE_TYPES.includes(g.type)||FLEECE_CATS.includes(g.cat))}
+ function fleeceLift(s,g){return isFleece(g)?1+num(s.fleeceExtra)/100:1}
+ function rawPrice(s,costEach,q,g){const t=marginTier(s,q);return roundUp(Math.max(costEach/(1-t.margin/100),costEach+num(s.minProfit))*fleeceLift(s,g),s.roundTo)}
  // lift (internal): a precomputed "bigger orders" floor, so the price sheet doesn't redo the work per row.
- function quote(settings,garmentId,qty,ids,source='best',lift){
+ // The quantity steps of the price scale: every profit tier and bulk profit step.
+ function steps(s){return [...new Set([1,...s.tiers.map(t=>t.min),s.smallOrderQty,s.ownerPriceMin,...s.india.markups.map(t=>t.min)])].filter(n=>n>=1).sort((a,b)=>a-b)}
+ // best[m] = highest raw price for any quantity from m up to ownerPriceMin-1 (keeps small orders from going up).
+ function liftTable(s,g,ids){const top=s.ownerPriceMin-1,best=new Array(top+2).fill(0);if(g)for(let m=top;m>=1;m--){const h=inhouseCost(s,g,m,ids)||indiaCost(s,g,m,ids);best[m]=Math.max(best[m+1],h?rawPrice(s,h.each,m,g):0)}return best}
+ function setPrice(r,price,why){
+  const was=r.price;r.price=price;r.profitEach=r2(price-r.costEach);r.marginPct=Math.round(100*r.profitEach/price);r.total=r2(price*r.qty);r.profit=r2(r.profitEach*r.qty);
+  if(why){r.smoothed=true;r.smoothedFrom=was}
+  if(r.bulk){r.bulk={...r.bulk,price,profitEach:r2(price-r.bulk.each-r.bulk.handling),youEach:r2(price-r.bulk.each),...(why?{formulaPrice:r.bulk.formulaPrice??was}:{})};r.tier={min:r.qty,margin:r.marginPct}}
+  return r;
+ }
+ // Smooth scale: the price at qty is at least (price at the step below) minus maxStepDrop %, worked up step by step.
+ // base(b) = the unsmoothed price at quantity b. Returns the floor for qty (0 = none).
+ function scaleFloor(s,qty,base){
+  const cut=num(s.maxStepDrop)/100;if(!(cut>0))return 0;
+  let prev=0,floor=0;
+  for(const b of steps(s)){if(b>=qty)break;const p=base(b);if(!(p>0))continue;const at=Math.min(prev||Infinity,Math.max(p,floor));prev=at;floor=roundUp(at*(1-cut),s.roundTo)}
+  return prev?floor:0;
+ }
+ function quote(settings,garmentId,qty,ids,source='best',lift,opts={},baseAt){
+  const s=settings&&settings.__normalized?settings:normalize(settings);
+  const r=quoteBase(s,garmentId,qty,ids,source,lift,opts);if(!r||!(num(s.maxStepDrop)>0))return r;
+  let base=baseAt;
+  if(!base){const best=liftTable(s,r.garment,ids),top=s.ownerPriceMin-1;base=b=>quoteBase(s,garmentId,b,ids,source,b<=top?best[Math.min(b+1,top+1)]:undefined,opts)?.price||0}
+  const f=scaleFloor(s,r.qty,base);
+  return f>r.price?setPrice(r,f,'scale'):r;
+ }
+ function quoteBase(settings,garmentId,qty,ids,source='best',lift,opts={}){
   const s=settings&&settings.__normalized?settings:normalize(settings),g=s.garments.find(x=>x.id===garmentId);if(!g)return null;
   const q=Math.max(1,qty|0),here=inhouseCost(s,g,q,ids),away=indiaCost(s,g,q,ids);
-  const pick=source==='inhouse'?here:source==='india'?away:[here,away].filter(Boolean).sort((a,b)=>a.each-b.each)[0];
+  const auto=s.india.auto===true;
+  // Ninja-only (auto off): the cost shown is making it yourself, unless "bulk supplier" is picked.
+  const pick=source==='inhouse'?here:source==='india'?(auto?away:away||here):auto?[here,away].filter(Boolean).sort((a,b)=>a.each-b.each)[0]:here||away;
+  const bulk=auto&&q>=s.ownerPriceMin&&source!=='inhouse'?bulkQuote(s,g,q,ids,opts):null;
+  if(bulk){
+   // 100+: priced from the bulk supplier's cost. The owner checks it and can type their own price.
+   return {ownerPrice:true,suggested:true,needsPrice:false,bulk,bulkHint:bulk.base,ups:s.ups,garment:g,qty:q,tier:{min:q,margin:Math.round(100*(bulk.price-bulk.each)/bulk.price)},cost:bulk,costEach:bulk.each,price:bulk.price,profitEach:r2(bulk.price-bulk.each),marginPct:Math.round(100*(bulk.price-bulk.each)/bulk.price),total:r2(bulk.price*q),profit:r2((bulk.price-bulk.each)*q),inhouse:here,india:away,up2x:num(s.up2x),up3x:num(s.up3x)};
+  }
   if(!pick)return null;
   // The customer's price is the same whoever makes it: it comes from the cost of making it here.
   // Who makes it only changes your cost and profit.
@@ -196,10 +288,13 @@
   const t=marginTier(s,q);
   // A bigger order never pays more per piece than a smaller one: when making more costs more
   // (for example a whole gang sheet instead of a shared one), the smaller order is raised to match.
-  let price=rawPrice(s,base.each,q);
+  let price=rawPrice(s,base.each,q,g);
   if(lift!==undefined)price=Math.max(price,lift);
-  else if(q<s.ownerPriceMin)for(let m=q+1;m<s.ownerPriceMin;m++){const h=inhouseCost(s,g,m,ids)||(away&&indiaCost(s,g,m,ids));if(h)price=Math.max(price,rawPrice(s,h.each,m))}
-  return {ownerPrice:q>=s.ownerPriceMin,bulkHint:num(g.india)>0?num(g.india):null,ups:s.ups,garment:g,qty:q,tier:t,cost:pick,costEach:pick.each,price,profitEach:r2(price-pick.each),marginPct:Math.round(100*(price-pick.each)/price),total:r2(price*q),profit:r2((price-pick.each)*q),inhouse:here,india:away,up2x:num(s.up2x),up3x:num(s.up3x)};
+  else if(q<s.ownerPriceMin)for(let m=q+1;m<s.ownerPriceMin;m++){const h=inhouseCost(s,g,m,ids)||(away&&indiaCost(s,g,m,ids));if(h)price=Math.max(price,rawPrice(s,h.each,m,g))}
+  // From ownerPriceMin pieces the owner can type their own price (for example when Harsh makes it).
+  // With auto off the Ninja price is suggested, so a price is only required when there is no Ninja cost.
+  const big=q>=s.ownerPriceMin;
+  return {ownerPrice:big,needsPrice:big&&(auto||!here),suggested:big&&!auto&&!!here,bulk:null,bulkHint:num(g.india)>0?num(g.india):null,ups:s.ups,garment:g,qty:q,tier:t,cost:pick,costEach:pick.each,price,profitEach:r2(price-pick.each),marginPct:Math.round(100*(price-pick.each)/price),total:r2(price*q),profit:r2((price-pick.each)*q),inhouse:here,india:away,up2x:num(s.up2x),up3x:num(s.up3x)};
  }
  // Price sheet row for one garment: never more per shirt as the quantity goes up.
  function sheet(settings,garmentId,ids,qtys=QTYS){
@@ -207,13 +302,13 @@
   // instead a smaller quantity is raised to match the next bigger one.
   const s=normalize(settings),g=s.garments.find(x=>x.id===garmentId);
   // best[m] = highest raw price for any quantity from m up to ownerPriceMin-1 (computed once).
-  const top=s.ownerPriceMin-1,best=new Array(top+2).fill(0);
-  if(g)for(let m=top;m>=1;m--){const h=inhouseCost(s,g,m,ids)||indiaCost(s,g,m,ids);best[m]=Math.max(best[m+1],h?rawPrice(s,h.each,m):0)}
+  const top=s.ownerPriceMin-1,best=liftTable(s,g,ids);
   Object.defineProperty(s,'__normalized',{value:true});
-  const rows=qtys.map(q=>quote(s,garmentId,q,ids,'best',q<=top?best[Math.min(q+1,top+1)]:undefined)||{qty:q,missing:true});
+  const memo=new Map(),base=b=>{if(!memo.has(b))memo.set(b,quoteBase(s,garmentId,b,ids,'best',b<=top?best[Math.min(b+1,top+1)]:undefined)?.price||0);return memo.get(b)};
+  const rows=qtys.map(q=>quote(s,garmentId,q,ids,'best',q<=top?best[Math.min(q+1,top+1)]:undefined,{},base)||{qty:q,missing:true});
   let next=0;
   for(let i=rows.length-1;i>=0;i--){const r=rows[i];if(r.missing)continue;
-   if(r.price<next){const price=next;r.price=price;r.profitEach=r2(price-r.costEach);r.marginPct=Math.round(100*r.profitEach/price);r.total=r2(price*r.qty);r.profit=r2(r.profitEach*r.qty)}
+   if(r.price<next)setPrice(r,next);
    next=r.price}
   return rows.map(r=>{if(r.missing)return r;const q=r.qty;const mine=num(r.garment.my?.[q],0);if(mine>0){r.mine=mine;r.mineProfitEach=r2(mine-r.costEach);r.mineMarginPct=Math.round(100*(mine-r.costEach)/mine)}
    return r});
@@ -232,20 +327,21 @@
   return {rows,need:sum('need'),have:sum('use'),order:sum('order')};
  }
  // price: the owner's own price per piece (used for 100+ orders); size add-ons still apply.
- function lineItems(settings,garmentId,sizes,ids,{design='',source='best',price=0}={}){
+ function lineItems(settings,garmentId,sizes,ids,{design='',source='best',price=0,deco='dtf',shipping=0}={}){
   const s=normalize(settings),q=SIZES.reduce((n,z)=>n+Math.max(0,sizes?.[z]|0),0);if(!q)return null;
-  const r=quote(s,garmentId,q,ids,source);if(!r)return null;
-  const places=placementsOf(s,ids).map(placeLabel).join(' + ')||'Blank';
+  const r=quote(s,garmentId,q,ids,source,undefined,{deco,shipping});if(!r)return null;
+  const places=placementsOf(s,ids).map(placeLabel).join(' + ')||'Blank',how=deco==='emb'?'Embroidery · ':'DTF · ';
   const g=r.garment,items=[];let cost=0;const base=num(price)>0?r2(num(price)):r.price;
-  if(g.oneSize){items.push({name:g.name.slice(0,100),description:('DTF · '+places).slice(0,250),size:'One size',design:String(design).slice(0,250),quantity:q,unit_price:base});cost=q*r.costEach}
+  if(g.oneSize){items.push({name:g.name.slice(0,100),description:(how+places).slice(0,250),size:'One size',design:String(design).slice(0,250),quantity:q,unit_price:base});cost=q*r.costEach}
   else for(const z of SIZES){const n=Math.max(0,sizes?.[z]|0);if(!n)continue;
    const up=num(s.ups[z]);
    const extraBig={XXXXL:1.5,XXXXXL:3}[z]||0;
-   const blankUp=r.cost.source==='inhouse'?(z==='XXL'?num(g.cost2x,g.cost)-num(g.cost):['XXXL','XXXXL','XXXXXL'].includes(z)?num(g.cost3x,g.cost)-num(g.cost)+extraBig:0):0;
-   items.push({name:g.name.slice(0,100),description:('DTF · '+places).slice(0,250),size:z,design:String(design).slice(0,250),quantity:n,unit_price:r2(base+up)});
+   // The bulk supplier charges about the same size fees, so bigger sizes cost you the add-on too.
+   const blankUp=r.bulk?up:r.cost.source==='inhouse'?(z==='XXL'?num(g.cost2x,g.cost)-num(g.cost):['XXXL','XXXXL','XXXXXL'].includes(z)?num(g.cost3x,g.cost)-num(g.cost)+extraBig:0):0;
+   items.push({name:g.name.slice(0,100),description:(how+places).slice(0,250),size:z,design:String(design).slice(0,250),quantity:n,unit_price:r2(base+up)});
    cost+=n*(r.costEach+blankUp);
   }
-  return {items,qty:q,quote:r,ownerSet:num(price)>0,cost:r2(cost),subtotal:r2(items.reduce((n,x)=>n+x.quantity*x.unit_price,0))};
+  return {items,qty:q,quote:r,bulk:r.bulk,ownerSet:num(price)>0,cost:r2(cost),subtotal:r2(items.reduce((n,x)=>n+x.quantity*x.unit_price,0))};
  }
  // Profit check over invoices. jobCosts: {invoiceId: totalCost}. Uses what was charged before tax and shipping.
  function profitReport(invoices,payments,jobCosts){
@@ -282,6 +378,6 @@
   return s.garments.filter(g=>{const hay=[g.name,g.brand,g.style,g.cat].join(' ').toLowerCase();return words.every(w=>hay.includes(w))});
  }
  const categories=settings=>[...new Set(normalize(settings).garments.map(g=>g.cat))];
- const api=Object.freeze({DEFAULTS,discountQuote,findGarments,categories,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,quote,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder,placementsOf,placeLabel});
+ const api=Object.freeze({DEFAULTS,discountQuote,findGarments,categories,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,bulkQuote,quote,steps,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder,placementsOf,placeLabel});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PersenPricing=api;
 })(typeof window!=='undefined'?window:globalThis);
