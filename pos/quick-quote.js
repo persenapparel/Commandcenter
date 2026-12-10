@@ -6,7 +6,9 @@
 (function(root,factory){const api=factory(root);if(typeof module==='object'&&module&&module.exports)module.exports=api;else root.PersenPOSQuickQuote=api;})(typeof window!=='undefined'?window:globalThis,function(root){
  'use strict';
  const SPOTS=Object.freeze([['front','Front','front'],['back','Back','back'],['sleeveL','Left sleeve','sleeve'],['sleeveR','Right sleeve','sleeve']]);
- const SIZE_LABEL={S:'S',M:'M',L:'L',XL:'XL',XXL:'2XL',XXXL:'3XL',XXXXL:'4XL'};
+ const SIZE_LABEL={S:'S',M:'M',L:'L',XL:'XL',XXL:'2XL',XXXL:'3XL',XXXXL:'4XL',XXXXXL:'5XL'};
+ // "2XL +$2.50 · 3XL +$4.00 · …" from the price list's size add-ons.
+ function upsText(ups){return ['XXL','XXXL','XXXXL','XXXXXL'].filter(z=>Number(ups?.[z])>0).map(z=>SIZE_LABEL[z]+' +'+money(ups[z])).join(' · ')}
  const r2=n=>Math.round(n*100)/100;
  const money=n=>'$'+(Number(n)||0).toFixed(2);
  const engine=()=>root.PersenPricing||(typeof require==='function'?require('./pricing.js'):null);
@@ -23,14 +25,15 @@
   return out;
  }
  // Everything the screen shows, as plain data (tested in node).
- // input: {pricing (saved settings or null), garmentId, spots, custom, qty, sizes, quantities}
+ // input: {pricing (saved settings or null), garmentId, spots, custom, qty, sizes, quantities, ownerPrice}
+ // At ownerPriceMin pieces (100) or more there is no automatic price: the owner types it (ownerPrice).
  function compute(input){
   const P=engine(),s=P.normalize(input.pricing||null);
   const g=s.garments.find(x=>x.id===input.garmentId)||s.garments[0];
   if(!g)return {error:'Add a garment in Settings first.'};
   const ids=placementIds(s,input.spots,input.custom);
   const sizes={};let sized=0;
-  for(const z of P.SIZES){const n=Math.max(0,Math.min(999,Number(input.sizes?.[z])|0));if(n){sizes[z]=n;sized+=n}}
+  if(!g.oneSize)for(const z of P.SIZES){const n=Math.max(0,Math.min(999,Number(input.sizes?.[z])|0));if(n){sizes[z]=n;sized+=n}}
   const qty=sized||Math.max(1,Math.min(9999,Number(input.qty)|0||1));
   const q=P.quote(s,g.id,qty,ids);
   if(!q)return {error:'This print size does not fit a 22" gang sheet. Choose a smaller size.',garment:g,settings:s,ids};
@@ -38,17 +41,18 @@
   const ladder=P.sheet(s,g.id,ids,(input.quantities&&input.quantities.length?input.quantities:[1,6,12,24,48,100]));
   // The price ladder never goes up with quantity; use the same rule for the quantity asked.
   const fromLadder=ladder.filter(r=>!r.missing&&r.qty<=qty).pop();
-  const each=fromLadder&&fromLadder.price<q.price?fromLadder.price:q.price;
+  const ownerPriced=!!q.ownerPrice,mine=Math.round(Math.max(0,Math.min(1000,Number(input.ownerPrice)||0))*100)/100;
+  const base={garment:g,settings:s,ids,places,qty,sized:!!sized,ladder,ups:q.ups,up2x:q.up2x,up3x:q.up3x,costEach:q.costEach,source:q.cost.source,tier:q.tier,ownerPriced,ownerMin:s.ownerPriceMin,bulkHint:q.bulkHint,oneSize:!!g.oneSize};
+  if(ownerPriced&&!(mine>0))return {...base,needsPrice:true,error:'',each:null,total:null,lines:[]};
+  const each=ownerPriced?mine:fromLadder&&fromLadder.price<q.price?fromLadder.price:q.price;
   let lines;
   if(sized){
-   const li=P.lineItems(s,g.id,sizes,ids);
-   lines=(li?li.items:[]).map(x=>({name:x.name,description:x.description,size:SIZE_LABEL[x.size]||x.size,qty:x.quantity,unit:r2(x.unit_price-q.price+each)}));
+   const li=P.lineItems(s,g.id,sizes,ids,ownerPriced?{price:mine}:{});
+   lines=(li?li.items:[]).map(x=>({name:x.name,description:x.description,size:SIZE_LABEL[x.size]||x.size,qty:x.quantity,unit:r2(ownerPriced?x.unit_price:x.unit_price-q.price+each)}));
   }else lines=[{name:g.name,description:'DTF · '+places,size:'',qty,unit:each}];
   const total=r2(lines.reduce((n,x)=>n+x.qty*x.unit,0));
   const costEach=q.costEach;
-  return {garment:g,settings:s,ids,places,qty,sized:!!sized,each,total,lines,ladder,
-   up2x:q.up2x,up3x:q.up3x,costEach,profitEach:r2(each-costEach),marginPct:each>0?Math.round(100*(each-costEach)/each):0,
-   source:q.cost.source,tier:q.tier};
+  return {...base,each,total,lines,profitEach:r2(each-costEach),marginPct:each>0?Math.round(100*(each-costEach)/each):0};
  }
  // Lines for the register cart: one per price (sizes with the same price are combined).
  function cartLines(result){
@@ -81,13 +85,13 @@ small{color:#555}.total{font-size:20px;text-align:right;font-weight:700}.note{co
 ${customer?`<p><strong>For:</strong> ${esc(customer)}</p>`:''}
 <table><thead><tr><th>Item</th><th>Qty</th><th>Each</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table>
 <p class="total">Total ${money(result.total)}</p>
-${result.sized?'':`<p>Sizes 2XL add ${money(result.up2x)} each; 3XL and up add ${money(result.up3x)} each.</p>`}
+${result.sized||result.oneSize||!upsText(result.ups)?'':`<p>Bigger sizes add per piece: ${esc(upsText(result.ups))}.</p>`}
 <p class="note">This is a quote, not a bill. Prices include printing. Final price is confirmed when you approve your order. Quote good for 14 days.</p>
 </body></html>`;
  }
 
  // ---------- Screen (browser only) ----------
- let dialog=null,opts={},state={garmentId:null,spots:{front:'front-full',back:'',sleeveL:'',sleeveR:''},custom:{},qty:12,sizes:{},showSizes:false,customer:''},last=null;
+ let dialog=null,opts={},state={garmentId:null,spots:{front:'front-full',back:'',sleeveL:'',sleeveR:''},custom:{},qty:12,sizes:{},showSizes:false,customer:'',find:'',cat:'',ownerPrice:''},last=null;
  const settingsApi=()=>root.PersenPOSSettings;
  function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
  function btn(label,cls,fn){const b=el('button',cls,label);b.type='button';b.addEventListener('click',fn);return b}
@@ -97,14 +101,14 @@ ${result.sized?'':`<p>Sizes 2XL add ${money(result.up2x)} each; 3XL and up add $
   dialog=el('dialog','qq-dialog');dialog.id='quick-quote-dialog';dialog.setAttribute('aria-labelledby','qq-title');
   dialog.innerHTML=`<div class="qq-head"><div><span class="qq-eyebrow">PERSEN APPAREL</span><h2 id="qq-title">Quick Quote</h2><p class="qq-source" data-qq="source"></p></div><button type="button" class="qq-close" data-qq="close" aria-label="Close Quick Quote">×</button></div>
   <div class="qq-body"><div class="qq-form">
-   <fieldset class="qq-garments"><legend>Garment</legend><div class="qq-chips" data-qq="garments"></div></fieldset>
+   <fieldset class="qq-garments"><legend>Garment</legend><input class="qq-find" data-qq="find" type="search" placeholder="Search: gildan hoodie, 18500, polo…" aria-label="Search garments" autocomplete="off"><div class="qq-chips qq-cats" data-qq="cats"></div><div class="qq-chips" data-qq="garments"></div></fieldset>
    <fieldset><legend>Print</legend><div class="qq-spots" data-qq="spots"></div></fieldset>
    <fieldset><legend>How many</legend><div class="qq-qty"><button type="button" data-qq="minus" aria-label="One less">−</button><input data-qq="qty" type="number" inputmode="numeric" min="1" max="9999" aria-label="Quantity"><button type="button" data-qq="plus" aria-label="One more">+</button></div><div class="qq-chips qq-qchips" data-qq="qchips"></div>
     <button type="button" class="qq-link" data-qq="toggle-sizes">Enter sizes instead</button><div class="qq-sizes" data-qq="sizes" hidden></div></fieldset>
    <label class="qq-customer">Customer name (optional, for the printout)<input data-qq="customer" maxlength="120" autocomplete="off"></label>
   </div>
-  <div class="qq-result" aria-live="polite"><div class="qq-price"><span>Price per shirt</span><strong data-qq="each">—</strong></div><div class="qq-total"><span data-qq="total-label">Total</span><strong data-qq="total">—</strong></div><p class="qq-detail" data-qq="detail"></p><p class="qq-owner" data-qq="owner" hidden></p><div class="qq-ladder" data-qq="ladder"></div><p class="qq-error" data-qq="error" role="alert" hidden></p>
-   <div class="qq-actions"><button type="button" class="qq-primary" data-qq="add">Add to sale</button><button type="button" data-qq="estimate">Make an estimate</button><button type="button" data-qq="print">Print for customer</button></div><p class="qq-status" data-qq="status" role="status"></p></div></div>`;
+  <div class="qq-result" aria-live="polite"><div class="qq-price"><span>Price per shirt</span><strong data-qq="each">—</strong></div><div class="qq-total"><span data-qq="total-label">Total</span><strong data-qq="total">—</strong></div><p class="qq-detail" data-qq="detail"></p><div class="qq-mine" data-qq="mine" hidden><label>Your price per piece<input data-qq="mine-price" type="number" inputmode="decimal" min="0" max="1000" step="0.25" placeholder="0.00"></label><p data-qq="mine-hint"></p></div><p class="qq-owner" data-qq="owner" hidden></p><div class="qq-ladder" data-qq="ladder"></div><p class="qq-error" data-qq="error" role="alert" hidden></p>
+   <div class="qq-actions"><button type="button" class="qq-primary" data-qq="add">Add to sale</button><button type="button" data-qq="estimate" hidden>Make an estimate</button><button type="button" data-qq="print">Print for customer</button></div><p class="qq-status" data-qq="status" role="status"></p></div></div>`;
   const $=k=>dialog.querySelector(`[data-qq="${k}"]`);
   $('close').onclick=()=>close();
   dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
@@ -112,6 +116,8 @@ ${result.sized?'':`<p>Sizes 2XL add ${money(result.up2x)} each; 3XL and up add $
   $('minus').onclick=()=>{state.qty=Math.max(1,(Number(state.qty)||1)-1);render()};
   $('plus').onclick=()=>{state.qty=Math.min(9999,(Number(state.qty)||0)+1);render()};
   $('customer').addEventListener('input',()=>{state.customer=$('customer').value});
+  $('find').addEventListener('input',()=>{state.find=$('find').value;render()});
+  $('mine-price').addEventListener('input',()=>{state.ownerPrice=$('mine-price').value;renderResult()});
   $('toggle-sizes').onclick=()=>{state.showSizes=!state.showSizes;if(!state.showSizes)state.sizes={};render()};
   $('add').onclick=addToSale;$('estimate').onclick=makeEstimate;$('print').onclick=printQuote;
   document.body.append(dialog);
@@ -142,13 +148,21 @@ ${result.sized?'':`<p>Sizes 2XL add ${money(result.up2x)} each; 3XL and up add $
   const pricing=pricingNow(),P=engine(),s=P.normalize(pricing.settings||null),$=k=>dialog.querySelector(`[data-qq="${k}"]`);
   $('source').textContent=pricing.source==='command-center'?'Prices from your price list (Command Center → Pricing).':pricing.source==='device'?'Prices saved on this device (last copy of your price list).':'Starting prices. Set your own in Settings → Prices.';
   if(!s.garments.some(g=>g.id===state.garmentId))state.garmentId=s.garments[0]?.id||null;
+  // Search box, then category chips, then the garments in that category (or the search matches).
+  const cur=s.garments.find(g=>g.id===state.garmentId);if(!state.cat)state.cat=cur?.cat||'';
+  const cats=P.categories?P.categories(s):[];const cHost=$('cats');cHost.replaceChildren();
+  for(const c of cats){const b=btn(c,'qq-chip qq-cat'+(c===state.cat&&!state.find?' on':''),()=>{state.cat=c;state.find='';$('find').value='';render()});b.setAttribute('aria-pressed',String(c===state.cat&&!state.find));cHost.append(b)}
+  cHost.hidden=!!state.find;
+  const shown=state.find&&P.findGarments?P.findGarments(s,state.find).slice(0,40):s.garments.filter(g=>!state.cat||g.cat===state.cat);
   const gHost=$('garments');gHost.replaceChildren();
-  for(const g of s.garments){const b=btn(g.name,'qq-chip'+(g.id===state.garmentId?' on':''),()=>{state.garmentId=g.id;render()});b.setAttribute('aria-pressed',String(g.id===state.garmentId));gHost.append(b)}
+  if(!shown.length)gHost.append(el('p','qq-none','No garments match. Try a brand, style number or type.'));
+  for(const g of shown){const b=btn(g.name,'qq-chip'+(g.id===state.garmentId?' on':''),()=>{state.garmentId=g.id;render()});b.setAttribute('aria-pressed',String(g.id===state.garmentId));gHost.append(b)}
   renderSpots(s);
   const qty=$('qty');if(document.activeElement!==qty)qty.value=String(state.qty);
   const quantities=settingsApi()?.current?.()?.quickQuote?.quantities||[1,6,12,24,48,100];
   const qc=$('qchips');qc.replaceChildren();
   for(const n of quantities){const b=btn(String(n),'qq-chip'+(Number(state.qty)===n&&!state.showSizes?' on':''),()=>{state.qty=n;state.showSizes=false;state.sizes={};render()});qc.append(b)}
+  const one=!!cur?.oneSize;$('toggle-sizes').hidden=one;if(one&&state.showSizes){state.showSizes=false;state.sizes={}}
   $('toggle-sizes').textContent=state.showSizes?'Use one quantity instead':'Enter sizes instead';
   const sz=$('sizes');sz.hidden=!state.showSizes;qty.disabled=state.showSizes;$('minus').disabled=$('plus').disabled=state.showSizes;
   if(state.showSizes&&!sz.children.length){
@@ -162,20 +176,25 @@ ${result.sized?'':`<p>Sizes 2XL add ${money(result.up2x)} each; 3XL and up add $
   const pricing=pricingNow();
   const r=last=compute({pricing:pricing.settings,garmentId:state.garmentId,spots:state.spots,custom:state.custom,qty:state.qty,sizes:state.showSizes?state.sizes:null,quantities:settingsApi()?.current?.()?.quickQuote?.quantities});
   const err=$('error');err.hidden=!r.error;err.textContent=r.error||'';
-  const ok=!r.error&&r.qty>0;
+  const isOwner=!!opts.ownerView?.();
+  // 100+ pieces: the owner sets the price. The bulk supplier's usual cost is shown to the owner only.
+  const mineBox=$('mine');mineBox.hidden=!r.ownerPriced;
+  if(r.ownerPriced){const inp=$('mine-price');if(document.activeElement!==inp)inp.value=state.ownerPrice;
+   $('mine-hint').textContent=`${r.ownerMin}+ pieces: you set the price.`+(isOwner?(r.bulkHint?` Your bulk supplier (Harsh) usually charges about ${money(r.bulkHint)} each.`:' Ask your bulk supplier (Harsh) for the cost.'):' Ask the owner for the price per piece.')}
+  const ok=!r.error&&!r.needsPrice&&r.qty>0;
   $('each').textContent=ok?money(r.each):'—';
   $('total-label').textContent=ok?`Total for ${r.qty}`:'Total';
   $('total').textContent=ok?money(r.total):'—';
-  $('detail').textContent=ok?`${r.garment.name} · ${r.places}${r.sized?'':` · 2XL +${money(r.up2x)}, 3XL and up +${money(r.up3x)} each`}`:'';
-  const owner=$('owner'),isOwner=!!opts.ownerView?.();
+  $('detail').textContent=r.garment&&!r.error?`${r.garment.name} · ${r.places}${r.sized||r.oneSize||!upsText(r.ups)?'':` · ${upsText(r.ups)} each`}`:'';
+  const owner=$('owner');
   owner.hidden=!ok||!isOwner;
   owner.textContent=ok&&isOwner?`Owner only: your cost ${money(r.costEach)} each · profit ${money(r.profitEach)} each (${r.marginPct}%)${r.source==='india'?' · cheapest made by your bulk supplier':''}`:'';
   const lad=$('ladder');lad.replaceChildren();
-  if(ok){lad.append(el('span','qq-ladder-title','Price per shirt by quantity'));for(const row of r.ladder){if(row.missing)continue;const c=el('span','qq-step'+(r.qty>=row.qty&&!r.ladder.some(x=>!x.missing&&x.qty>row.qty&&r.qty>=x.qty)?' on':''));c.append(el('b','',row.qty+(row.qty>1?'+':'')),el('span','',money(row.price)));lad.append(c)}}
-  const add=$('add'),est=$('estimate');
+  if(r.garment&&!r.error){lad.append(el('span','qq-ladder-title','Price per shirt by quantity'));for(const row of r.ladder){if(row.missing)continue;const c=el('span','qq-step'+(r.qty>=row.qty&&!r.ladder.some(x=>!x.missing&&x.qty>row.qty&&r.qty>=x.qty)?' on':''));c.append(el('b','',row.qty+(row.qty>1?'+':'')),el('span','',row.qty>=r.ownerMin?'You set':money(row.price)));lad.append(c)}}
+  const add=$('add'),est=$('estimate');est.hidden=true;
   const canAdd=ok&&!!opts.canAddToSale?.();add.hidden=!opts.addToSale;add.disabled=!canAdd;
   add.title=canAdd?'':'Owner shift needed to put a custom price on a sale';
-  est.hidden=!opts.makeEstimate;est.disabled=!ok||!opts.canMakeEstimate?.();
+  est.disabled=!ok||!opts.canMakeEstimate?.();
   est.title=est.disabled?'Estimates open from Employee Home with an empty cart':'';
   $('print').disabled=!ok;
  }
@@ -209,5 +228,5 @@ ${result.sized?'':`<p>Sizes 2XL add ${money(result.up2x)} each; 3XL and up add $
   return true;
  }
  function close(){if(dialog?.open){if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open')}}
- return Object.freeze({open,close,compute,cartLines,estimateItems,quoteHtml,placementIds,isOpen:()=>!!dialog?.open});
+ return Object.freeze({open,close,compute,cartLines,estimateItems,quoteHtml,placementIds,upsText,isOpen:()=>!!dialog?.open});
 });

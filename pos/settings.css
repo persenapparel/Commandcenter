@@ -66,3 +66,7 @@ button{font:inherit}
  .st-preview-table td:first-child{grid-column:auto}
  .st-savebar span{flex-basis:100%}
 }
+
+/* Long garment names must not widen the page on a phone. */
+.st-preview select,#ed-garments input{max-width:100%;min-width:0}
+.st-preview label{min-width:0;max-width:100%}

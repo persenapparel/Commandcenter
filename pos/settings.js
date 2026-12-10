@@ -20,7 +20,7 @@
   $('set-lock').value=String(draft.autoLockMinutes);
   $('set-qq-on').checked=draft.quickQuote.enabled;
   $('set-qq-qtys').value=draft.quickQuote.quantities.join(', ');
-  for(const k of ['estimates','invoices','preorders'])$('set-f-'+k).checked=draft.features[k];
+  $('set-f-preorders').checked=draft.features.preorders;
   previewRegister();
  }
  function previewRegister(){
@@ -33,7 +33,8 @@
    discounts:list($('set-discounts').value),
    autoLockMinutes:Number($('set-lock').value),
    quickQuote:{enabled:$('set-qq-on').checked,quantities:list($('set-qq-qtys').value)},
-   features:{estimates:$('set-f-estimates').checked,invoices:$('set-f-invoices').checked,preorders:$('set-f-preorders').checked}
+   // Estimates and invoices were taken off the POS (Dec 10). Invoices stay on behind the scenes: Christmas pre-orders use them.
+   features:{estimates:false,invoices:true,preorders:$('set-f-preorders').checked}
   });
   dirtyRegister=JSON.stringify(draft)!==JSON.stringify(saved);
   previewRegister();markDirty();
@@ -96,8 +97,16 @@
   fields($('ed-profit'),pricing,[
    {key:'minProfit',label:'Minimum profit per shirt ($)',min:0},
    {key:'roundTo',label:'Round prices up to ($)',help:'0.50 gives $24.50, 1 gives $25.',min:0.01},
-   {key:'up2x',label:'2XL extra charge ($)',min:0},
-   {key:'up3x',label:'3XL and up extra charge ($)',min:0}
+   {key:'ownerPriceMin',label:'You set the price from (pieces)',help:'At this many or more, Quick Quote asks for your price.',step:'1',min:2}
+  ]);
+  // Size add-ons (customer price per piece). Older saved lists only had 2XL and 3XL+.
+  if(!pricing.ups)pricing.ups=P.normalize(pricing).ups;delete pricing.up2x;delete pricing.up3x;
+  const ups=el('div','st-grid');$('ed-profit').append(ups);
+  fields(ups,pricing.ups,[
+   {key:'XXL',label:'2XL extra charge ($)',min:0},
+   {key:'XXXL',label:'3XL extra charge ($)',min:0},
+   {key:'XXXXL',label:'4XL extra charge ($)',min:0},
+   {key:'XXXXXL',label:'5XL extra charge ($)',min:0}
   ]);
   table($('ed-sheets'),pricing.ninja.sheets,[
    {key:'ft',label:'Sheet length (ft)',type:'number',step:'1',min:1,max:100},
@@ -141,7 +150,7 @@
   const t=el('table','st-table st-preview-table'),h=el('tr');
   for(const x of ['Quantity','Price per shirt','Your cost','Profit each'])h.append(el('th','',x));
   const thead=el('thead');thead.append(h);t.append(thead);const body=el('tbody');
-  for(const r of rows){const tr=el('tr');if(r.missing){tr.append(el('td','',r.qty+'+'),el('td','','—'),el('td','','—'),el('td','','—'))}else tr.append(el('td','',r.qty+(r.qty>1?'+':'')),el('td','st-strong',money(r.price)),el('td','',money(r.costEach)),el('td','',money(r.profitEach)+' ('+r.marginPct+'%)'));body.append(tr)}
+  for(const r of rows){const tr=el('tr');if(!r.missing&&r.qty>=s.ownerPriceMin){tr.append(el('td','',r.qty+'+'),el('td','st-strong','You set'),el('td','',r.bulkHint?'about '+money(r.bulkHint)+' (bulk)':'—'),el('td','','—'))}else if(r.missing){tr.append(el('td','',r.qty+'+'),el('td','','—'),el('td','','—'),el('td','','—'))}else tr.append(el('td','',r.qty+(r.qty>1?'+':'')),el('td','st-strong',money(r.price)),el('td','',money(r.costEach)),el('td','',money(r.profitEach)+' ('+r.marginPct+'%)'));body.append(tr)}
   t.append(body);host.append(t);
  }
  function pricingChanged(rerender){
@@ -203,7 +212,7 @@
  for(let m=1;m<=15;m++)$('set-lock').append(new Option(m+(m===1?' minute':' minutes'),String(m)));
  for(const id of ['set-amounts','set-discounts','set-qq-qtys'])$(id).addEventListener('change',()=>{readRegister();fillRegister()});
  for(const id of ['set-amounts','set-discounts','set-qq-qtys'])$(id).addEventListener('input',()=>{readRegister()});
- for(const id of ['set-lock','set-qq-on','set-f-estimates','set-f-invoices','set-f-preorders'])$(id).addEventListener('change',readRegister);
+ for(const id of ['set-lock','set-qq-on','set-f-preorders'])$(id).addEventListener('change',readRegister);
  for(const id of ['pv-garment','pv-front','pv-back'])$(id).addEventListener('change',renderPreview);
  $('save').onclick=askPin;$('discard').onclick=discard;
  $('pin-cancel').onclick=()=>$('pin-dialog').close?.();

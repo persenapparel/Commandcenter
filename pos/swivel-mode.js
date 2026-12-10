@@ -125,8 +125,8 @@
      <button id="employee-home-sales" type="button"><span aria-hidden="true">🛍️</span><strong>Normal Retail Sale</strong><small>Sell available, in-stock products</small></button>
      <button id="employee-home-quote" type="button"><span aria-hidden="true">🧮</span><strong>Quick Quote</strong><small>Price custom printing in seconds</small></button>
      <button id="employee-home-preorder" type="button" disabled><span aria-hidden="true">🎁</span><strong>Christmas Preorders</strong><small>Checking…</small></button>
-     <button id="employee-home-estimate" type="button" disabled><span aria-hidden="true">▤</span><strong>Custom Estimates</strong><small>Checking…</small></button>
-     <button id="employee-home-invoice" type="button" disabled><span aria-hidden="true">▧</span><strong>Invoice Management</strong><small>Checking…</small></button>
+     <button id="employee-home-estimate" type="button" disabled hidden><span aria-hidden="true">▤</span><strong>Custom Estimates</strong><small>Checking…</small></button>
+     <button id="employee-home-invoice" type="button" disabled hidden><span aria-hidden="true">▧</span><strong>Invoice Management</strong><small>Checking…</small></button>
      <button id="employee-home-inventory" type="button"><span aria-hidden="true">⌁</span><strong>Inventory Check</strong><small>Scan without adding to a sale</small></button>
      <button id="employee-home-settings" type="button"><span aria-hidden="true">⚙</span><strong>Register Settings</strong><small>Shift details and register controls</small></button>
      <button id="employee-home-returns" type="button" disabled><span aria-hidden="true">↩</span><strong>Returns / Refunds</strong><small>Owner shift required</small></button>

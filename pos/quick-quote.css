@@ -70,3 +70,12 @@ body[data-employee-mode="inventory"] .qq-open-button{display:none!important}
 @media (max-width:760px){.pp-dialog .pp-body{grid-template-columns:1fr}.pp-products{max-height:30vh}}
 .pp-foot .qq-primary{background:#0c2547;border:1px solid #0c2547;color:#fff;min-height:52px;padding:0 22px;border-radius:12px;font-weight:800;font-size:16px;cursor:pointer}
 .pp-foot .qq-primary:disabled{background:#c9d1dc;border-color:#c9d1dc;cursor:not-allowed}
+/* Garment search + categories (Dec 10) */
+.qq-find{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #cfd8e3;border-radius:10px;margin:0 0 8px}
+.qq-cats{margin-bottom:8px}
+.qq-cats .qq-chip{font-size:13px}
+.qq-none{color:#5b6b80;font-size:14px;margin:4px 0}
+.qq-mine{border:2px solid #174eb5;border-radius:12px;padding:10px 12px;margin:8px 0;background:#f4f8ff}
+.qq-mine label{display:flex;flex-direction:column;gap:4px;font-weight:700}
+.qq-mine input{font:inherit;font-size:22px;padding:8px 10px;border:1px solid #cfd8e3;border-radius:8px;max-width:180px}
+.qq-mine p{margin:6px 0 0;font-size:13px;color:#33465e}

@@ -193,3 +193,6 @@ body.pos-square .employee-home{margin-bottom:90px}
 :root body.sq-page #device-dashboard .card p,:root body.sq-page #device-dashboard .card .small,:root body.sq-page .subtitle{color:var(--sq-muted)!important}
 :root body.sq-page #device-dashboard .card a{background:var(--sq-ink)!important;color:#fff!important;border:0!important;border-radius:10px!important;box-shadow:none!important}
 :root body.sq-page #device-dashboard .card a:hover{background:#2a2d33!important;transform:none!important}
+
+/* Estimates and invoices are off the POS (Dec 10); the buttons stay in the page, hidden. */
+#employee-home-estimate[hidden],#employee-home-invoice[hidden]{display:none!important}

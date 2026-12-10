@@ -77,7 +77,11 @@ test('Quick Quote: custom sizes, too-big prints, and safe printouts',()=>{
  const html=Q.quoteHtml(ok,'<script>alert(1)</script>');
  assert.doesNotMatch(html,/<script>/);assert.match(html,/&lt;script&gt;/);
  assert.match(html,/This is a quote, not a bill/);
- const big2=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full'},qty:2500});
+ // 100+ pieces: no automatic price until the owner types one.
+ const ask=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full'},qty:2500});
+ assert.equal(ask.needsPrice,true);assert.equal(ask.bulkHint,8);assert.deepEqual(Q.cartLines(ask),[]);
+ const big2=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full'},qty:2500,ownerPrice:9});
+ assert.equal(big2.each,9);
  assert.ok(Q.cartLines(big2).every(x=>x.qty<=999),'lines are split to stay within the 999 limit');
  assert.equal(Q.cartLines(big2).reduce((n,x)=>n+x.qty,0),2500);
 });
@@ -127,4 +131,27 @@ test('Christmas pre-orders: catalog keeps sold-out sizes, items match the invoic
  const sw=fs.readFileSync('pos/swivel-mode.js','utf8');
  assert.ok(sw.includes("featureOn('preorder')&&showroom?.available?.('invoice')===true"));
  assert.match(sw,/showroom\.open\('invoice',\{prefill\}\)/);
+});
+
+test('Quick Quote: size add-ons up to 5XL, one-size items, and garment search',()=>{
+ const r=Q.compute({pricing:null,garmentId:'g5000',spots:{front:'front-full'},sizes:{M:2,XXL:1,XXXL:1,XXXXL:1,XXXXXL:1}});
+ const by=Object.fromEntries(r.lines.map(x=>[x.size,x.unit]));
+ assert.equal(by['2XL']-by.M,2.5);assert.equal(by['3XL']-by.M,4);assert.equal(by['4XL']-by.M,5.5);assert.equal(by['5XL']-by.M,7);
+ assert.match(Q.upsText(r.ups),/2XL \+\$2\.50 · 3XL \+\$4\.00 · 4XL \+\$5\.50 · 5XL \+\$7\.00/);
+ const hat=Q.compute({pricing:null,garmentId:'r112',spots:{front:'front'},qty:24,sizes:{XXL:3}});
+ assert.equal(hat.sized,false,'hats ignore sizes');assert.equal(hat.qty,24);
+ assert.ok(P.findGarments(null,'gildan hoodie').some(g=>g.id==='g18500'));
+ assert.ok(P.findGarments(null,'polo').length>=4);
+ const r100=Q.compute({pricing:null,garmentId:'hoodie',spots:{front:'front-full'},sizes:{M:100,XXL:10},ownerPrice:16});
+ const by2=Object.fromEntries(r100.lines.map(x=>[x.size,x.unit]));
+ assert.equal(by2.M,16);assert.equal(by2['2XL'],18.5);assert.equal(r100.bulkHint,15);
+});
+
+test('POS no longer offers estimates or invoices (pre-orders stay)',()=>{
+ const sw=fs.readFileSync('pos/swivel-mode.js','utf8'),reg=fs.readFileSync('pos/register.js','utf8'),st=fs.readFileSync('pos/settings.html','utf8');
+ assert.match(sw,/id="employee-home-estimate" type="button" disabled hidden/);
+ assert.match(sw,/id="employee-home-invoice" type="button" disabled hidden/);
+ assert.doesNotMatch(sw,/id="employee-home-preorder"[^>]*hidden/);
+ assert.doesNotMatch(reg,/makeEstimate:/);
+ assert.doesNotMatch(st,/set-f-estimates|set-f-invoices/);assert.match(st,/set-f-preorders/);
 });
