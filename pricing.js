@@ -81,7 +81,7 @@
    {id:'sleeve',spot:'sleeve',name:'Sleeve',w:3,h:3},
    {id:'sleeve-long',spot:'sleeve',name:'Down the sleeve',w:3,h:12},
   ],
-  ninja:{width:22,gap:0.5,shipping:8,usualFt:5,sheets:[{ft:2,rate:0.034},{ft:5,rate:0.033},{ft:7,rate:0.029},{ft:10,rate:0.026},{ft:15,rate:0.023},{ft:20,rate:0.022}]},
+  ninja:{width:22,gap:0.5,shipping:8,usualFt:5,sheets:[{ft:2,rate:0.034},{ft:5,rate:0.033},{ft:7,rate:0.029},{ft:10,rate:0.026},{ft:15,rate:0.023},{ft:20,rate:0.022},{ft:30,rate:0.0227},{ft:40,rate:0.02}]},
   inhouse:{labor:1.5,supplies:0.25},
   // Bulk supplier (Harsh). shippingEach = estimate per piece when the order's shipping isn't typed in.
   // handlingEach = the owner's handling fee per piece. markups = profit added on top of
@@ -91,7 +91,7 @@
   india:{minQty:100,extraPlacement:0,shippingEach:1,dutyPct:0,orderFee:0,leadDays:0,handlingEach:1.5,auto:false,markups:[{min:100,pct:25},{min:250,pct:20},{min:500,pct:15},{min:1000,pct:12}]},
   bulkVersion:2,
   // Market-checked prices (Dec 11): profit by order size, set to the top of what local shops charge.
-  pricingVersion:3,
+  pricingVersion:4,
   // Hoodies, crewnecks, zips and quarter-zips sell for more everywhere: their price is raised by this %.
   fleeceExtra:15,
   // One smooth price scale (owner, Dec 11): from one quantity step to the next (1, 6, 12, 24, 48, 50, 100,
@@ -103,6 +103,12 @@
   smallOrderQty:1,smallOrderMargin:0,
   // In-person discount shown on quotes: the standard price is shown higher, then this % comes off.
   inPersonPct:10,
+  // How profit is added (owner, Dec 11): 'dollars' = a set profit per shirt by order size, on top of what it
+  // costs you (fair for left chest and for front + back alike). 'percent' = the % tiers above.
+  profitMode:'dollars',
+  profitSteps:[{min:1,amount:6.5},{min:6,amount:6},{min:12,amount:5.5},{min:24,amount:4.5},{min:48,amount:4},{min:100,amount:3.5},{min:250,amount:3},{min:500,amount:2.75},{min:1000,amount:2.5}],
+  // Extra profit per piece on hoodies, crewnecks, zips and quarter-zips (dollars mode).
+  fleeceDollars:8,
   minProfit:4,roundTo:0.5,up2x:2.5,up3x:4,
   // Added to the customer's price per piece for bigger sizes.
   ups:{XXL:2.5,XXXL:4,XXXXL:5.5,XXXXXL:7},
@@ -158,7 +164,16 @@
    const oldMk=[[100,40],[250,35],[500,30],[1000,25]],mk=o.india?.markups;
    if(Array.isArray(mk)&&mk.length===4&&mk.every((t,i)=>num(t.min)===oldMk[i][0]&&num(t.pct)===oldMk[i][1]))out.india.markups=clone(d.india.markups);
   }
-  out.pricingVersion=3;
+  // Dec 11: Ninja's 30 ft ($179.99) and 40 ft ($210.99) sheets, for bigger orders. Added to saved lists
+  // that stop at 20 ft; sheet prices the owner typed are kept.
+  if(num(o.pricingVersion)<4&&Array.isArray(o.ninja?.sheets)&&!out.ninja.sheets.some(x=>x.ft>20)){
+   out.ninja.sheets=[...out.ninja.sheets,...d.ninja.sheets.filter(x=>x.ft>20)].sort((a,b)=>a.ft-b.ft);
+  }
+  out.pricingVersion=4;
+  out.profitMode=o.profitMode==='percent'?'percent':'dollars';
+  out.profitSteps=(Array.isArray(o.profitSteps)&&o.profitSteps.length?o.profitSteps:d.profitSteps).map(x=>({min:Math.max(1,num(x.min,1)|0),amount:Math.min(500,Math.max(0,num(x.amount)))})).sort((a,b)=>a.min-b.min);
+  if(out.profitSteps[0].min!==1)out.profitSteps.unshift({min:1,amount:out.profitSteps[0].amount});
+  out.fleeceDollars=Math.min(500,Math.max(0,num(o.fleeceDollars,d.fleeceDollars)));
   out.fleeceExtra=Math.min(100,Math.max(0,num(o.fleeceExtra,d.fleeceExtra)));
   out.minProfit=Math.max(0,num(out.minProfit,d.minProfit));
   out.maxStepDrop=Math.min(90,Math.max(0,num(o.maxStepDrop,d.maxStepDrop)));
@@ -205,7 +220,7 @@
    // Space left on the last sheet goes to other orders, so charge this job only for the area it uses
    // at the rate of the sheet length it needs. This stops a price jump just past a full sheet.
    const gap=num(s.ninja.gap,0.5),area=places.reduce((n,p)=>n+q*(p.w+gap)*(p.h+gap),0),needFt=Math.ceil(len.inches/12);
-   const fit=s.ninja.sheets.find(x=>x.ft>=needFt)||s.ninja.sheets[s.ninja.sheets.length-1],byArea=r2(area*fit.rate);
+   const fit=s.ninja.sheets.find(x=>x.ft>=needFt)||s.ninja.sheets[s.ninja.sheets.length-1],below=s.ninja.sheets.filter(x=>x.ft<=needFt).pop(),byArea=r2(area*Math.min(fit.rate,below?below.rate:fit.rate));
    if(byArea<sheets.cost){sheets.cost=byArea;sheets.leftoverShared=true}}
   const transfers=places.length?r2((sheets.cost+sheets.shipping)/q):0;
   const each=r2(num(g.cost)+transfers+num(s.inhouse.labor)*Math.max(1,places.length)+num(s.inhouse.supplies));
@@ -242,10 +257,13 @@
  const FLEECE_TYPES=['hoodie','zip','crew'],FLEECE_CATS=['Hoodies','Zip hoodies','Crewnecks','Quarter-zips'];
  function isFleece(g){return !!g&&(FLEECE_TYPES.includes(g.type)||FLEECE_CATS.includes(g.cat))}
  function fleeceLift(s,g){return isFleece(g)?1+num(s.fleeceExtra)/100:1}
- function rawPrice(s,costEach,q,g){const t=marginTier(s,q);return roundUp(Math.max(costEach/(1-t.margin/100),costEach+num(s.minProfit))*fleeceLift(s,g),s.roundTo)}
+ function profitFor(s,q){return (s.profitSteps.filter(x=>q>=x.min).pop()||s.profitSteps[0]).amount}
+ function rawPrice(s,costEach,q,g){
+  if(s.profitMode==='dollars')return roundUp(costEach+profitFor(s,q)+(isFleece(g)?num(s.fleeceDollars):0),s.roundTo);
+  const t=marginTier(s,q);return roundUp(Math.max(costEach/(1-t.margin/100),costEach+num(s.minProfit))*fleeceLift(s,g),s.roundTo)}
  // lift (internal): a precomputed "bigger orders" floor, so the price sheet doesn't redo the work per row.
  // The quantity steps of the price scale: every profit tier and bulk profit step.
- function steps(s){return [...new Set([1,...s.tiers.map(t=>t.min),s.smallOrderQty,s.ownerPriceMin,...s.india.markups.map(t=>t.min)])].filter(n=>n>=1).sort((a,b)=>a-b)}
+ function steps(s){return [...new Set([1,...(s.profitMode==='dollars'?s.profitSteps:s.tiers).map(t=>t.min),s.smallOrderQty,s.ownerPriceMin,...s.india.markups.map(t=>t.min)])].filter(n=>n>=1).sort((a,b)=>a-b)}
  // best[m] = highest raw price for any quantity from m up to ownerPriceMin-1 (keeps small orders from going up).
  function liftTable(s,g,ids){const top=s.ownerPriceMin-1,best=new Array(top+2).fill(0);if(g)for(let m=top;m>=1;m--){const h=inhouseCost(s,g,m,ids)||indiaCost(s,g,m,ids);best[m]=Math.max(best[m+1],h?rawPrice(s,h.each,m,g):0)}return best}
  function setPrice(r,price,why){
@@ -272,7 +290,16 @@
  }
  function quoteBase(settings,garmentId,qty,ids,source='best',lift,opts={}){
   const s=settings&&settings.__normalized?settings:normalize(settings),g=s.garments.find(x=>x.id===garmentId);if(!g)return null;
-  const q=Math.max(1,qty|0),here=inhouseCost(s,g,q,ids),away=indiaCost(s,g,q,ids);
+  const q=Math.max(1,qty|0);
+  // Your own cost (owner, Dec 11): for work you don't press from Ninja (Harsh, embroidery…), you type what you
+  // pay per piece; the fair price is that cost + your handling fee + the profit for this order size.
+  const own=Math.round(Math.min(10000,Math.max(0,num(opts.ownCost)))*100)/100;
+  if(own>0){
+   const handling=num(s.india.handlingEach),each=r2(own),price=rawPrice(s,r2(own+handling),q,g);
+   const ownQ={source:'own',each,handling,profitEach:r2(price-own-handling),youEach:r2(price-own)};
+   return {ownerPrice:true,suggested:true,needsPrice:false,own:ownQ,bulk:null,bulkHint:null,ups:s.ups,garment:g,qty:q,tier:{min:q,margin:Math.round(100*(price-each)/price)},cost:ownQ,costEach:each,price,profitEach:r2(price-each),marginPct:Math.round(100*(price-each)/price),total:r2(price*q),profit:r2((price-each)*q),inhouse:null,india:null,up2x:num(s.up2x),up3x:num(s.up3x)};
+  }
+  const here=inhouseCost(s,g,q,ids),away=indiaCost(s,g,q,ids);
   const auto=s.india.auto===true;
   // Ninja-only (auto off): the cost shown is making it yourself, unless "bulk supplier" is picked.
   const pick=source==='inhouse'?here:source==='india'?(auto?away:away||here):auto?[here,away].filter(Boolean).sort((a,b)=>a.each-b.each)[0]:here||away;
@@ -327,9 +354,9 @@
   return {rows,need:sum('need'),have:sum('use'),order:sum('order')};
  }
  // price: the owner's own price per piece (used for 100+ orders); size add-ons still apply.
- function lineItems(settings,garmentId,sizes,ids,{design='',source='best',price=0,deco='dtf',shipping=0}={}){
+ function lineItems(settings,garmentId,sizes,ids,{design='',source='best',price=0,deco='dtf',shipping=0,ownCost=0}={}){
   const s=normalize(settings),q=SIZES.reduce((n,z)=>n+Math.max(0,sizes?.[z]|0),0);if(!q)return null;
-  const r=quote(s,garmentId,q,ids,source,undefined,{deco,shipping});if(!r)return null;
+  const r=quote(s,garmentId,q,ids,source,undefined,{deco,shipping,ownCost});if(!r)return null;
   const places=placementsOf(s,ids).map(placeLabel).join(' + ')||'Blank',how=deco==='emb'?'Embroidery · ':'DTF · ';
   const g=r.garment,items=[];let cost=0;const base=num(price)>0?r2(num(price)):r.price;
   if(g.oneSize){items.push({name:g.name.slice(0,100),description:(how+places).slice(0,250),size:'One size',design:String(design).slice(0,250),quantity:q,unit_price:base});cost=q*r.costEach}
@@ -337,11 +364,11 @@
    const up=num(s.ups[z]);
    const extraBig={XXXXL:1.5,XXXXXL:3}[z]||0;
    // The bulk supplier charges about the same size fees, so bigger sizes cost you the add-on too.
-   const blankUp=r.bulk?up:r.cost.source==='inhouse'?(z==='XXL'?num(g.cost2x,g.cost)-num(g.cost):['XXXL','XXXXL','XXXXXL'].includes(z)?num(g.cost3x,g.cost)-num(g.cost)+extraBig:0):0;
+   const blankUp=r.bulk||r.own?up:r.cost.source==='inhouse'?(z==='XXL'?num(g.cost2x,g.cost)-num(g.cost):['XXXL','XXXXL','XXXXXL'].includes(z)?num(g.cost3x,g.cost)-num(g.cost)+extraBig:0):0;
    items.push({name:g.name.slice(0,100),description:(how+places).slice(0,250),size:z,design:String(design).slice(0,250),quantity:n,unit_price:r2(base+up)});
    cost+=n*(r.costEach+blankUp);
   }
-  return {items,qty:q,quote:r,bulk:r.bulk,ownerSet:num(price)>0,cost:r2(cost),subtotal:r2(items.reduce((n,x)=>n+x.quantity*x.unit_price,0))};
+  return {items,qty:q,quote:r,bulk:r.bulk,own:r.own||null,ownerSet:num(price)>0,cost:r2(cost),subtotal:r2(items.reduce((n,x)=>n+x.quantity*x.unit_price,0))};
  }
  // Profit check over invoices. jobCosts: {invoiceId: totalCost}. Uses what was charged before tax and shipping.
  function profitReport(invoices,payments,jobCosts){
@@ -378,6 +405,6 @@
   return s.garments.filter(g=>{const hay=[g.name,g.brand,g.style,g.cat].join(' ').toLowerCase();return words.every(w=>hay.includes(w))});
  }
  const categories=settings=>[...new Set(normalize(settings).garments.map(g=>g.cat))];
- const api=Object.freeze({DEFAULTS,discountQuote,findGarments,categories,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,bulkQuote,quote,steps,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder,placementsOf,placeLabel});
+ const api=Object.freeze({DEFAULTS,profitFor,isFleece,discountQuote,findGarments,categories,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,bulkQuote,quote,steps,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder,placementsOf,placeLabel});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PersenPricing=api;
 })(typeof window!=='undefined'?window:globalThis);

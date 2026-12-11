@@ -1380,9 +1380,14 @@ test('Pricing: 100+ hoodies are priced from the Ninja cost; for a Harsh order th
     let out = await t.page.textContent('#pr-quote-out');
     assert.equal(await t.page.$('#pr-quote-out .pr-bulk'), null, 'no Harsh suggestion box');
     assert.doesNotMatch(out, /you set the price/i);
-    assert.match(await t.page.textContent('#pr-quote'), /Your own price \(100\+ pieces, for example made by Harsh\)/);
+    assert.match(await t.page.textContent('#pr-quote'), /Not pressed from Ninja\?/);
     assert.equal(await t.page.$('#pr-quote [name=shipping]'), null, 'no Harsh shipping box when suggestions are off');
     await t.page.selectOption('#pr-quote [name=deco]', 'emb');
+    // Embroidered by someone else: type what it costs you ($17) and the fair price is worked out:
+    // 17 + 1.50 handling + 3.50 profit (100+) + 8 hoodie = $30.
+    await t.page.fill('#pr-quote [name=own_cost]', '17');
+    await t.page.waitForFunction(() => /Suggested price \$30\.00 each/.test(document.getElementById('pr-quote-out').textContent));
+    assert.match(await t.page.textContent('#pr-quote-out'), /your cost \$17\.00 \+ your handling \$1\.50 \+ profit \$11\.50/);
     await t.page.fill('#pr-quote [name=owner_price]', '32');
     await t.page.waitForFunction(() => /your price/.test(document.getElementById('pr-quote-out').textContent));
     await t.page.fill('#pr-make [name=name]', 'Lakeside Soccer');

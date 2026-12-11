@@ -2,6 +2,11 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-11: Fair $ profit per shirt, your own cost for outside jobs, 30/40 ft sheets (not live yet)
+- Profit is now a set dollar amount per shirt on top of what it costs you: $6.50 (1–5), $6 (6–11), $5.50 (12–23), $4.50 (24–47), $4 (48–99), $3.50 (100–249), $3 (250–499), $2.75 (500–999), $2.50 (1,000+). Hoodies, crewnecks and zips make $8 more. Left chest is no longer too cheap and front + back no longer too high. Editable in Costs & profit (or switch back to % of the price).
+- Not pressed from Ninja (Harsh, embroidery…)? Type what it costs you per piece and the fair price is worked out: your cost + your $1.50 handling + the profit for that order size. You can still type a different price to charge. Works at any quantity, in the Command Center and on the POS (owner only).
+- Ninja's 30 ft ($179.99) and 40 ft ($210.99) gang sheets are added, so big orders keep getting cheaper.
+
 ## 2026-12-11: Market-checked prices, all from your Ninja cost (live)
 - Prices checked against what local shops charge and set near the top of that range, so you make as much as possible while staying competitive.
 - Basic tee blank cost lowered to $4 (2XL $5.50, 3XL+ $7). A basic full-front tee is $19 for 1, $18.50 for 6, $17 for 12, $14 for 24.
