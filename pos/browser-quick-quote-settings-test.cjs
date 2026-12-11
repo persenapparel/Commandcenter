@@ -90,6 +90,17 @@ const FAKE_FUNCTIONS=`(function(){const make=window.supabase.createClient;window
    await txt(cashier,'.qq-dialog [data-qq="each"]','$15.00');
    await cashier.locator('.qq-dialog [data-qq="mine-price"]').fill('');
   });
+  await step('Owner types what an outside job costs them; the fair price is worked out',async()=>{
+   await cashier.locator('.qq-dialog [data-qq="qchips"] button',{hasText:/^24\+?$/}).click();
+   await visible(cashier,'.qq-dialog [data-qq="own-cost"]');
+   await cashier.locator('.qq-dialog [data-qq="own-cost"]').fill('9');
+   // basic tee: 9 + 1.50 handling + 4.50 profit (24+) = $15.00
+   await txt(cashier,'.qq-dialog [data-qq="each"]','$15.00');
+   await txt(cashier,'.qq-dialog [data-qq="mine-hint"]','your cost $9.00 + your handling $1.50 + profit $4.50');
+   if(shots)await cashier.screenshot({path:shots+'/qq-5-own-cost.png'});
+   await cashier.locator('.qq-dialog [data-qq="own-cost"]').fill('');
+   await cashier.locator('.qq-dialog [data-qq="qchips"] button',{hasText:/^12\+?$/}).click();
+  });
   await step('Sizes split into cart lines; Add to sale goes to Sales with custom printing lines',async()=>{
    await cashier.locator('.qq-dialog [data-qq="toggle-sizes"]').click();
    const inputs=cashier.locator('.qq-dialog [data-qq="sizes"] input');

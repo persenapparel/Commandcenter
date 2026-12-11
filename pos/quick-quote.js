@@ -38,21 +38,21 @@
   const sizes={};let sized=0;
   if(!g.oneSize)for(const z of P.SIZES){const n=Math.max(0,Math.min(999,Number(input.sizes?.[z])|0));if(n){sizes[z]=n;sized+=n}}
   const qty=sized||Math.max(1,Math.min(9999,Number(input.qty)|0||1));
-  const deco=input.deco==='emb'?'emb':'dtf',shipping=Math.max(0,Math.min(100000,Number(input.shipping)||0));
-  const q=P.quote(s,g.id,qty,ids,'best',undefined,{deco,shipping});
+  const deco=input.deco==='emb'?'emb':'dtf',shipping=Math.max(0,Math.min(100000,Number(input.shipping)||0)),ownCost=Math.max(0,Math.min(10000,Number(input.ownCost)||0));
+  const q=P.quote(s,g.id,qty,ids,'best',undefined,{deco,shipping,ownCost});
   if(!q)return {error:'This print size does not fit a 22" gang sheet. Choose a smaller size.',garment:g,settings:s,ids};
   const places=P.placementsOf(s,ids).map(P.placeLabel).join(' + ')||'Blank (no print)';
   const ladder=P.sheet(s,g.id,ids,(input.quantities&&input.quantities.length?input.quantities:[1,6,12,24,48,100]));
   // The price ladder never goes up with quantity; use the same rule for the quantity asked.
-  const fromLadder=q.bulk?null:ladder.filter(r=>!r.missing&&r.qty<=qty&&!r.bulk).pop();
+  const fromLadder=q.bulk||q.own?null:ladder.filter(r=>!r.missing&&r.qty<=qty&&!r.bulk).pop();
   const ownerPriced=!!q.ownerPrice,mine=Math.round(Math.max(0,Math.min(1000,Number(input.ownerPrice)||0))*100)/100;
-  const base={garment:g,settings:s,ids,places,qty,sized:!!sized,ladder,ups:q.ups,up2x:q.up2x,up3x:q.up3x,costEach:q.costEach,source:q.cost.source,tier:q.tier,ownerPriced,ownerMin:s.ownerPriceMin,bulkHint:q.bulkHint,bulk:q.bulk||null,suggested:q.bulk||q.suggested?q.price:null,deco,oneSize:!!g.oneSize};
-  const mineSet=ownerPriced&&mine>0;
+  const base={garment:g,settings:s,ids,places,qty,sized:!!sized,ladder,ups:q.ups,up2x:q.up2x,up3x:q.up3x,costEach:q.costEach,source:q.cost.source,tier:q.tier,ownerPriced,ownerMin:s.ownerPriceMin,bulkHint:q.bulkHint,bulk:q.bulk||null,own:q.own||null,suggested:q.bulk||q.own||q.suggested?q.price:null,deco,oneSize:!!g.oneSize};
+  const mineSet=(ownerPriced||!!input.ownerAny)&&mine>0;
   if(q.needsPrice&&!mineSet)return {...base,needsPrice:true,error:'',each:null,total:null,lines:[]};
   const each=mineSet?mine:fromLadder&&fromLadder.price<q.price?fromLadder.price:q.price;
   let lines;
   if(sized){
-   const li=P.lineItems(s,g.id,sizes,ids,{deco,shipping,...(mineSet?{price:mine}:{})});
+   const li=P.lineItems(s,g.id,sizes,ids,{deco,shipping,ownCost,...(mineSet?{price:mine}:{})});
    lines=(li?li.items:[]).map(x=>({name:x.name,description:x.description,size:SIZE_LABEL[x.size]||x.size,qty:x.quantity,unit:r2(mineSet?x.unit_price:x.unit_price-q.price+each)}));
   }else lines=[{name:g.name,description:(deco==='emb'?'Embroidery · ':'DTF · ')+places,size:'',qty,unit:each}];
   const total=r2(lines.reduce((n,x)=>n+x.qty*x.unit,0));
@@ -106,7 +106,7 @@ ${result.sized||result.oneSize||!upsText(result.ups)?'':`<p>Bigger sizes add per
  }
 
  // ---------- Screen (browser only) ----------
- let dialog=null,opts={},state={garmentId:null,spots:{front:'front-full',back:'',sleeveL:'',sleeveR:''},custom:{},qty:12,sizes:{},showSizes:false,customer:'',find:'',cat:'',ownerPrice:'',deco:'dtf',shipping:'',inPerson:false,discType:'None',discValue:''},last=null;
+ let dialog=null,opts={},state={garmentId:null,spots:{front:'front-full',back:'',sleeveL:'',sleeveR:''},custom:{},qty:12,sizes:{},showSizes:false,customer:'',find:'',cat:'',ownerPrice:'',ownCost:'',deco:'dtf',shipping:'',inPerson:false,discType:'None',discValue:''},last=null;
  const settingsApi=()=>root.PersenPOSSettings;
  function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
  function btn(label,cls,fn){const b=el('button',cls,label);b.type='button';b.addEventListener('click',fn);return b}
@@ -124,7 +124,7 @@ ${result.sized||result.oneSize||!upsText(result.ups)?'':`<p>Bigger sizes add per
     <div class="qq-disc-row"><select data-qq="disc-type" aria-label="Extra discount"><option value="None">No extra discount</option><option value="Percent">% off</option><option value="Fixed">$ off</option></select><input data-qq="disc-value" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" aria-label="Discount amount"></div></fieldset>
    <label class="qq-customer">Customer name (optional, for the printout)<input data-qq="customer" maxlength="120" autocomplete="off"></label>
   </div>
-  <div class="qq-result" aria-live="polite"><div class="qq-price"><span>Price per shirt</span><strong data-qq="each">—</strong></div><div class="qq-total"><span data-qq="total-label">Total</span><strong data-qq="total">—</strong></div><p class="qq-detail" data-qq="detail"></p><div class="qq-mine" data-qq="mine" hidden><label>Decoration<select data-qq="deco"><option value="dtf">DTF print</option><option value="emb">Embroidery</option></select></label><label>Harsh's shipping for the whole order ($)<input data-qq="ship" type="number" inputmode="decimal" min="0" max="100000" step="0.01" placeholder="Blank = estimate"></label><label>Your price per piece<input data-qq="mine-price" type="number" inputmode="decimal" min="0" max="1000" step="0.25" placeholder="Blank = suggested"></label><p data-qq="mine-hint"></p></div><p class="qq-owner" data-qq="owner" hidden></p><div class="qq-ladder" data-qq="ladder"></div><p class="qq-error" data-qq="error" role="alert" hidden></p>
+  <div class="qq-result" aria-live="polite"><div class="qq-price"><span>Price per shirt</span><strong data-qq="each">—</strong></div><div class="qq-total"><span data-qq="total-label">Total</span><strong data-qq="total">—</strong></div><p class="qq-detail" data-qq="detail"></p><div class="qq-mine" data-qq="mine" hidden><label>Decoration<select data-qq="deco"><option value="dtf">DTF print</option><option value="emb">Embroidery</option></select></label><label>Harsh's shipping for the whole order ($)<input data-qq="ship" type="number" inputmode="decimal" min="0" max="100000" step="0.01" placeholder="Blank = estimate"></label><label data-qq="own-cost-row">What it costs you per piece ($)<input data-qq="own-cost" type="number" inputmode="decimal" min="0" max="10000" step="0.01" placeholder="Blank = made from Ninja"></label><label>Price to charge per piece<input data-qq="mine-price" type="number" inputmode="decimal" min="0" max="1000" step="0.25" placeholder="Blank = suggested"></label><p data-qq="mine-hint"></p></div><p class="qq-owner" data-qq="owner" hidden></p><div class="qq-ladder" data-qq="ladder"></div><p class="qq-error" data-qq="error" role="alert" hidden></p>
    <div class="qq-actions"><button type="button" class="qq-primary" data-qq="add">Add to sale</button><button type="button" data-qq="estimate" hidden>Make an estimate</button><button type="button" data-qq="print">Print for customer</button></div><p class="qq-status" data-qq="status" role="status"></p></div></div>`;
   const $=k=>dialog.querySelector(`[data-qq="${k}"]`);
   $('close').onclick=()=>close();
@@ -138,6 +138,7 @@ ${result.sized||result.oneSize||!upsText(result.ups)?'':`<p>Bigger sizes add per
   $('disc-value').addEventListener('input',()=>{state.discValue=$('disc-value').value;renderResult()});
   $('find').addEventListener('input',()=>{state.find=$('find').value;render()});
   $('mine-price').addEventListener('input',()=>{state.ownerPrice=$('mine-price').value;renderResult()});
+  $('own-cost').addEventListener('input',()=>{state.ownCost=$('own-cost').value;renderResult()});
   $('deco').addEventListener('change',()=>{state.deco=$('deco').value;renderResult()});
   $('ship').addEventListener('input',()=>{state.shipping=$('ship').value;renderResult()});
   $('toggle-sizes').onclick=()=>{state.showSizes=!state.showSizes;if(!state.showSizes)state.sizes={};render()};
@@ -196,16 +197,16 @@ ${result.sized||result.oneSize||!upsText(result.ups)?'':`<p>Bigger sizes add per
  function renderResult(){
   const $=k=>dialog.querySelector(`[data-qq="${k}"]`);
   const pricing=pricingNow();
-  const r=last=compute({pricing:pricing.settings,garmentId:state.garmentId,spots:state.spots,custom:state.custom,qty:state.qty,sizes:state.showSizes?state.sizes:null,quantities:settingsApi()?.current?.()?.quickQuote?.quantities,ownerPrice:state.ownerPrice,deco:state.deco,shipping:Number(state.shipping)||0,discount:{inPerson:state.inPerson,type:state.discType,value:Number(state.discValue)||0}});
+  const r=last=compute({pricing:pricing.settings,garmentId:state.garmentId,spots:state.spots,custom:state.custom,qty:state.qty,sizes:state.showSizes?state.sizes:null,quantities:settingsApi()?.current?.()?.quickQuote?.quantities,ownerPrice:state.ownerPrice,ownCost:opts.ownerView?.()?state.ownCost:'',ownerAny:!!opts.ownerView?.(),deco:state.deco,shipping:Number(state.shipping)||0,discount:{inPerson:state.inPerson,type:state.discType,value:Number(state.discValue)||0}});
   $('in-person-label').textContent=`In-person discount: show the standard price ${r.settings?.inPersonPct??10}% higher, then take ${r.settings?.inPersonPct??10}% off`;
   $('in-person').checked=state.inPerson;$('disc-type').value=state.discType;
   const err=$('error');err.hidden=!r.error;err.textContent=r.error||'';
   const isOwner=!!opts.ownerView?.();
   // 100+ pieces: price suggested from Harsh's cost; the owner can change it. Cost details are shown to the owner only.
-  const mineBox=$('mine');mineBox.hidden=!r.ownerPriced;
-  if(r.ownerPriced){const inp=$('mine-price');if(document.activeElement!==inp)inp.value=state.ownerPrice;
+  const mineBox=$('mine');mineBox.hidden=!(r.ownerPriced||(isOwner&&r.garment&&!r.error));$('own-cost-row').hidden=!isOwner;
+  if(!mineBox.hidden){if(document.activeElement!==$('own-cost'))$('own-cost').value=state.ownCost||'';const inp=$('mine-price');if(document.activeElement!==inp)inp.value=state.ownerPrice;
    if(document.activeElement!==$('deco'))$('deco').value=state.deco;if(document.activeElement!==$('ship'))$('ship').value=state.shipping;$('ship').closest('label').hidden=!r.bulk;
-   const b=r.bulk;$('mine-hint').textContent=b?(`Suggested ${money(r.suggested)} each`+(isOwner?` = (Harsh ${money(b.base)} + shipping ${money(b.ship)}${b.shipEstimated?' estimate':''} + your handling ${money(b.handling)}) + ${b.markupPct}% profit${b.fleecePct?` + ${b.fleecePct}% hoodie raise`:''}${b.formulaPrice&&b.formulaPrice<r.suggested?` = ${money(b.formulaPrice)}, raised to keep your price scale smooth`:''}. You make ${money(r2((r.mineSet?r.each:r.suggested)-b.each))} a piece.`+(b.shipEstimated?' Type Harsh\'s shipping to finalize.':''):'. The owner checks 100+ prices.')+(r.mineSet?' Using your price.':' Type a price to change it.')):r.suggested?(`Suggested ${money(r.suggested)} each, from ${isOwner?'your':'the'} Ninja cost.`+(r.mineSet?' Using your price.':isOwner?' If Harsh makes it, type your price.':' The owner can change it.')):`${r.ownerMin}+ pieces: you set the price.`+(isOwner?` No Harsh ${r.deco==='emb'?'embroidery':'DTF'} price for this garment yet: add it in Settings to get a suggested price.`:' Ask the owner for the price per piece.')}
+   const b=r.bulk,o=r.own;$('mine-hint').textContent=o?(`Suggested ${money(r.suggested)} each`+(isOwner?` = your cost ${money(o.each)} + your handling ${money(o.handling)} + profit ${money(o.profitEach)}. You make ${money(r2((r.mineSet?r.each:r.suggested)-o.each))} a piece.`:'')+(r.mineSet?' Using your price.':'')):!r.ownerPriced?'Made by Harsh or embroidered? Type what it costs you and the fair price is worked out.':b?(`Suggested ${money(r.suggested)} each`+(isOwner?` = (Harsh ${money(b.base)} + shipping ${money(b.ship)}${b.shipEstimated?' estimate':''} + your handling ${money(b.handling)}) + ${b.markupPct}% profit${b.fleecePct?` + ${b.fleecePct}% hoodie raise`:''}${b.formulaPrice&&b.formulaPrice<r.suggested?` = ${money(b.formulaPrice)}, raised to keep your price scale smooth`:''}. You make ${money(r2((r.mineSet?r.each:r.suggested)-b.each))} a piece.`+(b.shipEstimated?' Type Harsh\'s shipping to finalize.':''):'. The owner checks 100+ prices.')+(r.mineSet?' Using your price.':' Type a price to change it.')):r.suggested?(`Suggested ${money(r.suggested)} each, from ${isOwner?'your':'the'} Ninja cost.`+(r.mineSet?' Using your price.':isOwner?' If Harsh makes it, type your price.':' The owner can change it.')):`${r.ownerMin}+ pieces: you set the price.`+(isOwner?` No Harsh ${r.deco==='emb'?'embroidery':'DTF'} price for this garment yet: add it in Settings to get a suggested price.`:' Ask the owner for the price per piece.')}
   const ok=!r.error&&!r.needsPrice&&r.qty>0;
 
   const disc=ok&&r.dq.discountAmount>0;
@@ -217,7 +218,7 @@ ${result.sized||result.oneSize||!upsText(result.ups)?'':`<p>Bigger sizes add per
   owner.hidden=!ok||!isOwner;
   owner.textContent=ok&&isOwner?`Owner only: your cost ${money(r.costEach)} each · profit ${disc?money(r.payProfit)+' total after discounts ('+r.payMarginPct+'%)'+(r.payProfit<0?' ⚠ loses money':''):money(r.profitEach)+' each ('+r.marginPct+'%)'}${r.bulk?' (your handling + profit) · made by Harsh':r.source==='india'?' · cheapest made by your bulk supplier':''}`:'';
   const lad=$('ladder');lad.replaceChildren();
-  if(r.garment&&!r.error){lad.append(el('span','qq-ladder-title','Price per shirt by quantity'));for(const row of r.ladder){if(row.missing)continue;const c=el('span','qq-step'+(r.qty>=row.qty&&!r.ladder.some(x=>!x.missing&&x.qty>row.qty&&r.qty>=x.qty)?' on':''));c.append(el('b','',row.qty+(row.qty>1?'+':'')),el('span','',row.bulk?'≈ '+money(row.price):row.needsPrice?'You set':money(row.price)));lad.append(c)}}
+  if(r.garment&&!r.error){lad.append(el('span','qq-ladder-title',r.own?'Price per shirt by quantity if pressed from Ninja':'Price per shirt by quantity'));for(const row of r.ladder){if(row.missing)continue;const c=el('span','qq-step'+(r.qty>=row.qty&&!r.ladder.some(x=>!x.missing&&x.qty>row.qty&&r.qty>=x.qty)?' on':''));c.append(el('b','',row.qty+(row.qty>1?'+':'')),el('span','',row.bulk?'≈ '+money(row.price):row.needsPrice?'You set':money(row.price)));lad.append(c)}}
   const add=$('add'),est=$('estimate');est.hidden=true;
   const canAdd=ok&&!!opts.canAddToSale?.();add.hidden=!opts.addToSale;add.disabled=!canAdd;
   add.title=canAdd?'':'Owner shift needed to put a custom price on a sale';
