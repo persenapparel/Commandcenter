@@ -553,8 +553,13 @@ function xmasDashboard() {
     pos: [{ id: 'bbbbbbbb-0000-4000-8000-000000000003', created_at: '2026-12-08T15:43:22Z', total: 4500, net: 4500, refund: 0, method: 'cash', returned: false }],
   };
 }
-async function openAllOrders(t, { dashboard = xmasDashboard(), dashStatus = 200, manual = [] } = {}) {
+async function openAllOrders(t, { dashboard = xmasDashboard(), dashStatus = 200, manual = [], regOrders = [], regUpdates = [] } = {}) {
   const manage = [];
+  await t.page.route('**/api/register-orders/**', (route) => {
+    const req = route.request();
+    if (req.url().endsWith('/update')) { const b = JSON.parse(req.postData()); regUpdates.push(b); const o = regOrders.find((x) => x.id === b.id); Object.assign(o, b); return route.fulfill({ contentType: 'application/json', body: JSON.stringify(o) }); }
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(regOrders) });
+  });
   await t.page.route('**/api/seasonal-store/**', (route) => {
     const req = route.request();
     if (req.url().endsWith('/manage')) { manage.push(JSON.parse(req.postData())); return route.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); }
@@ -590,6 +595,38 @@ test('All Orders shows Christmas, website, added-by-you and in-person orders in 
     const text = await t.page.getAttribute('#all-orders-root .ao-card a[href^="sms:"]', 'href');
     assert.equal(call, 'tel:6315550199'); assert.equal(text, 'sms:6315550199');
     assert.match(await t.page.getAttribute('#all-orders-root .ao-card a[href^="mailto:"]', 'href'), /^mailto:jess@example\.com\?subject=/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('All Orders: register orders show the order number, pickup or ship, and the owner marks them shipped', async () => {
+  const t = await harness.open();
+  try {
+    const regOrders = [
+      { id: 'cccccccc-0000-4000-8000-000000000011', order_number: 'PA-1002', created_at: '2026-12-12T15:00:00Z', status: 'received', fulfillment: 'shipping', customer_name: 'Sam Ship', phone: '(631) 555-0142', email: 'sam@example.com', address: '12 Main St, Islip, NY 11751', shipping_cents: 895, total_cents: 4895, items: [{ name: 'Snow Hoodie', color: 'Red', size: 'M', qty: 1, unit_cents: 4000, stock_id: 'x' }, { name: 'Shipping', qty: 1, unit_cents: 895, stock_id: null }], note: '', carrier: null, tracking_number: null, customer_id: null },
+      { id: 'cccccccc-0000-4000-8000-000000000012', order_number: 'PA-1001', created_at: '2026-12-12T14:00:00Z', status: 'received', fulfillment: 'pickup', customer_name: 'Pat Pickup', phone: '(631) 555-0143', email: 'pat@example.com', address: '', shipping_cents: 0, total_cents: 2000, items: [{ name: 'Tee', qty: 1, unit_cents: 2000, stock_id: 'y' }], note: '', carrier: null, tracking_number: null, customer_id: null },
+    ];
+    const regUpdates = [];
+    await openAllOrders(t, { regOrders, regUpdates });
+    await t.page.click('#all-orders-root [data-filter="regorder"]');
+    let cards = await cardTexts(t);
+    assert.equal(cards.length, 2);
+    assert.match(cards[0], /Sam Ship — \$48\.95/); assert.match(cards[0], /PA-1002 · Snow Hoodie Red M ×1/); assert.doesNotMatch(cards[0], /Shipping ×1/);
+    assert.match(cards[0], /Ship to 12 Main St, Islip, NY 11751 \(\$8\.95 paid\)/); assert.match(cards[0], /Register order/);
+    assert.match(cards[1], /Pat Pickup/); assert.match(cards[1], /Pickup/);
+    // Register orders are already counted as in-person sales, so they add nothing to the sales totals.
+    const sam = t.page.locator('#all-orders-root .ao-card', { hasText: 'Sam Ship' });
+    await sam.locator('button', { hasText: 'Shipped + tracking' }).click();
+    await sam.locator('.ao-ship-form select').selectOption('UPS');
+    await sam.locator('.ao-ship-form input').fill('1Z999AA10123456784');
+    await sam.locator('.ao-ship-form button', { hasText: 'Save as shipped' }).click();
+    await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    assert.deepEqual(regUpdates, [{ id: 'cccccccc-0000-4000-8000-000000000011', status: 'shipped', carrier: 'UPS', tracking_number: '1Z999AA10123456784' }]);
+    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Pat Pickup' }).locator('button', { hasText: 'Picked up' }).click();
+    await t.page.waitForFunction(() => document.querySelectorAll('#all-orders-root .ao-card').length && /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    assert.deepEqual(regUpdates[1], { id: 'cccccccc-0000-4000-8000-000000000012', status: 'picked_up' });
+    cards = await cardTexts(t);
+    assert.ok(cards.some((c) => /Sam Ship/.test(c) && /Shipped/.test(c) && /Tracking: UPS 1Z999AA10123456784/.test(c)));
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
