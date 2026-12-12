@@ -147,3 +147,11 @@ test('owner-released receipt may be claimed once at the next attempt on the same
  assert.equal(await processor.receipt(),null);
  assert.equal(writes,2);
 });
+test('Register order receipts print the order number, pickup or ship-to, and how to track',()=>{
+ const ship=escposReceipt({...sample,order:{order_number:'PA-1002',fulfillment:'shipping',address:'12 Main St, Islip, NY 11751'}}).toString('latin1');
+ assert.match(ship,/ORDER PA-1002/);assert.match(ship,/SHIPPING/);assert.match(ship,/12 Main St, Islip, NY 11751/);assert.match(ship,/persenapparel\.com\/track/);
+ const pick=escposReceipt({...sample,order:{order_number:'PA-1003',fulfillment:'pickup',address:''}}).toString('latin1');
+ assert.match(pick,/ORDER PA-1003/);assert.match(pick,/LOCAL PICKUP/);assert.doesNotMatch(pick,/Ship to/);
+ const plain=escposReceipt(sample).toString('latin1');assert.doesNotMatch(plain,/ORDER PA-/);
+ assert.doesNotMatch(escposReceipt({...sample,order:{order_number:'<bad>'}}).toString('latin1'),/ORDER /);
+});

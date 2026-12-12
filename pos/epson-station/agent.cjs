@@ -107,6 +107,15 @@ function escposReceipt(sale){
  const date=new Date(sale.created_at);
  if(sale.created_at&&Number.isFinite(date.getTime()))line(date.toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'})+' ET');
  if(sale.cashier_first_name)line('Helped by '+ascii(sale.cashier_first_name).slice(0,32));
+ // Register orders (pickup or ship): order number and how to track it, from pos_claim_print_job.
+ const order=sale.order&&typeof sale.order==='object'?sale.order:null;
+ if(order&&/^PA-[0-9]{4,9}$/.test(String(order.order_number||''))){
+  line('');center(true);bold(true);size(0x11);line('ORDER '+order.order_number);size(0);
+  line(order.fulfillment==='shipping'?'SHIPPING':'LOCAL PICKUP');bold(false);center(false);
+  if(order.fulfillment==='shipping'&&order.address){const wrap=String(ascii(order.address)).match(/.{1,42}(?:\s|$)|.{1,42}/g)||[];line('Ship to:');for(const part of wrap.slice(0,4))line(part.trim());}
+  else line("We'll contact you when it's ready.");
+  line('Track it: persenapparel.com/track');line('(order number + your phone)');line('');
+ }
  for(const tag of items)parts.push(tag);
  line(padAmount('Subtotal',money(sale.subtotal_cents)));
  if(sale.discount_cents)line(padAmount('Discount','-'+money(sale.discount_cents)));
