@@ -227,6 +227,13 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
       phone.inputMode = 'none';
       phone.autocomplete = 'off';
       phone.setAttribute('aria-label', 'Phone number entered using the on-screen number pad');
+      // iPad Safari: tapping a text box inside this frame focuses it and shifts
+      // the page, after which taps miss and the screen looks frozen. Only the
+      // dial pad fills this box, so the box itself never takes a tap or focus.
+      phone.tabIndex = -1;
+      phone.classList?.add?.('guest-phone-display');
+      phone.parentElement?.classList?.add?.('guest-phone-display-label');
+      phone.addEventListener?.('focus', () => phone.blur?.());
       const dial = line(panel, 'div', undefined, 'guest-dialpad-popup');
       dial.setAttribute('role', 'group');
       dial.setAttribute('aria-label', 'Phone number dial pad');

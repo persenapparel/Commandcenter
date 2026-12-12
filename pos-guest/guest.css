@@ -107,3 +107,6 @@ header span{color:#5f6670}
 .guest-dialkey:active{box-shadow:none;background:#f3f4f6}
 .guest-dialkey-tool{background:#f3f4f6}
 @media(max-width:600px){.guest-payment-options{grid-template-columns:1fr}.guest-payment-option{min-height:96px;flex-direction:row;align-items:center}.guest-payment-option.selected,.guest-payment-option:has(input:checked){padding:13px}}
+/* iPad: no text selection, magnifier or copy menu while tapping keys and buttons */
+.customer-checkout button,.guest-dialpad-popup{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.guest-phone-display-label,.guest-phone-display{pointer-events:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
