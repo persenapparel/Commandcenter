@@ -44,3 +44,17 @@
  :root[data-pos-season="christmas"] .guest-next{box-shadow:none}
  :root[data-pos-season="christmas"] .customer-checkout{padding-inline:20px}
 }
+
+/* iPad fit (Dec 12): keep the holiday greeting, but as a slim strip so the
+   checkout steps fit on one screen. */
+:root[data-pos-season="christmas"] #checkout:before{height:74px;margin-bottom:-18px;background-size:auto 50px,auto;background-position:right 22px top 4px,0 0}
+:root[data-pos-season="christmas"] #checkout:after{top:24px;font-size:16px;width:min(60%,420px);left:max(calc((100% - 700px)/2 + 24px),36px)}
+:root[data-pos-season="christmas"] .guest-navigation .guest-next{box-shadow:none}
+@media (orientation:landscape) and (min-width:900px){
+ :root[data-pos-season="christmas"] #checkout:before{width:min(100%,960px)}
+ :root[data-pos-season="christmas"] #checkout:after{left:max(calc((100% - 960px)/2 + 24px),36px)}
+}
+@media (max-height:900px){
+ :root[data-pos-season="christmas"] #checkout:before{height:62px;background-size:auto 40px,auto;background-position:right 22px top 3px,0 0}
+ :root[data-pos-season="christmas"] #checkout:after{top:20px;font-size:14px}
+}

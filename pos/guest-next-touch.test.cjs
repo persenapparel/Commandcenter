@@ -143,3 +143,96 @@ test('iPad compatibility click retargeted onto next screen never skips its quest
  skip.emit('pointerup',{pointerType:'touch',clientX:49,clientY:50});
  assert.match(root.textContent,/Step 3 of 5/,'the next finger tap still works quickly');
 });
+
+// Dec 12: flaky taps reported on the shop iPad.
+function shopCheckout(){
+ const listeners={};
+ const doc={createElement:tag=>new Element(tag,doc),
+  addEventListener:(name,cb)=>{(listeners[name]??=[]).push(cb)}};
+ const root=new Element('div',doc);
+ const docClick=(target,x,y)=>{
+  let stopped=false,prevented=false;
+  const event={type:'click',target,clientX:x,clientY:y,cancelable:true,
+   preventDefault(){prevented=true},stopPropagation(){stopped=true}};
+  for(const cb of listeners.click||[])cb(event);
+  if(!stopped)target.emit('click',{clientX:x,clientY:y});
+  return {stopped,prevented};
+ };
+ let submitted=null;
+ const checkout=createCustomerCheckout({root,origin:'https://commandcenter-4yg.pages.dev',
+  cashierOrigin:'https://pos.persenapparel.com',
+  guestApi:{view:async()=>({checkoutId:'00000000-0000-4000-8000-000000000001',total:'$10.00',
+   items:[{name:'Tee',quantity:1,lineTotal:'$10.00'}]}),submit:async d=>{submitted=d;return{accepted:true}}}});
+ return {root,docClick,checkout,submitted:()=>submitted};
+}
+const tapAt=(node,x,y,id=1)=>{
+ node.emit('pointerdown',{pointerType:'touch',pointerId:id,clientX:x,clientY:y});
+ node.emit('pointerup',{pointerType:'touch',pointerId:id,clientX:x,clientY:y});
+};
+async function toPayment(s){
+ await s.checkout.start();
+ tapAt(s.root.querySelector('.guest-next'),400,600);
+ tapAt(s.root.querySelector('.guest-skip'),200,700);
+ tapAt(s.root.querySelector('.guest-skip'),200,500);
+ assert.match(s.root.textContent,/Step 4 of 5/);
+}
+test('ghost click where the finger was cannot choose a payment tile',async()=>{
+ const s=shopCheckout();await toPayment(s);
+ const venmo=s.root.all('label').find(l=>/Venmo/.test(l.textContent));
+ const r=s.docClick(venmo,200,500); // same spot as the Skip tap just now
+ assert.equal(r.stopped,true);
+ assert.equal(s.root.all('input').find(i=>i.value==='venmo').checked,false);
+});
+test('a genuine tap elsewhere right after Next still works',async()=>{
+ const s=shopCheckout();await toPayment(s);
+ const r=s.docClick(s.root.all('label')[0],600,250); // far from the last tap
+ assert.equal(r.stopped,false);
+});
+test('finger tap on a payment tile selects it and clears the message',async()=>{
+ const s=shopCheckout();await toPayment(s);
+ tapAt(s.root.querySelector('.guest-next'),400,600);
+ assert.match(s.root.querySelector('.guest-error').textContent,/select/);
+ const cashTile=s.root.all('label').find(l=>/Cash/.test(l.textContent));
+ tapAt(cashTile,150,300,7);
+ assert.equal(s.root.all('input').find(i=>i.value==='cash').checked,true);
+ assert.equal(s.root.querySelector('.guest-error').textContent,'');
+ tapAt(s.root.querySelector('.guest-next'),400,600,8);
+ assert.match(s.root.textContent,/Step 5 of 5/);
+});
+test('consent box toggles exactly once per finger tap',async()=>{
+ const s=shopCheckout();await toPayment(s);
+ tapAt(s.root.all('label').find(l=>/Cash/.test(l.textContent)),150,300,2);
+ tapAt(s.root.querySelector('.guest-next'),400,600,3);
+ const row=s.root.querySelector('.guest-check-row');
+ tapAt(row,100,450,4);
+ s.docClick(row,100,450); // its compatibility click must not toggle it back
+ assert.equal(row.querySelector('input').checked,true);
+ tapAt(s.root.querySelector('.guest-next'),400,600,5);
+ for(let i=0;i<8;i++)await Promise.resolve();
+ assert.equal(s.submitted().marketingConsent,true);
+});
+test('a resting thumb does not block a Touch Events tap',async()=>{
+ const s=shopCheckout();await s.checkout.start();
+ const next=s.root.querySelector('.guest-next');
+ next.emit('touchstart',{touches:[{identifier:1,clientX:5,clientY:5},{identifier:2,clientX:300,clientY:600}],
+  changedTouches:[{identifier:2,clientX:300,clientY:600}]});
+ next.emit('touchend',{changedTouches:[{identifier:2,clientX:302,clientY:601}]});
+ assert.match(s.root.textContent,/Step 2 of 5/);
+});
+test('a slightly drifting finger (20px) still counts as a tap',async()=>{
+ const s=shopCheckout();await s.checkout.start();
+ const next=s.root.querySelector('.guest-next');
+ next.emit('pointerdown',{pointerType:'touch',pointerId:1,clientX:300,clientY:600});
+ next.emit('pointerup',{pointerType:'touch',pointerId:1,clientX:312,clientY:616});
+ assert.match(s.root.textContent,/Step 2 of 5/);
+});
+test('phone pad: digits typed by finger all land',async()=>{
+ const s=shopCheckout();await s.checkout.start();
+ tapAt(s.root.querySelector('.guest-next'),400,600);
+ const key=d=>s.root.all('button').find(b=>b.textContent===d);
+ let id=10;
+ for(const d of '6316440633')tapAt(key(d),100,100,id++);
+ assert.equal(s.root.querySelector('input').value,'6316440633');
+ tapAt(s.root.querySelector('.guest-next'),400,600,id++);
+ assert.match(s.root.textContent,/Step 3 of 5/);
+});

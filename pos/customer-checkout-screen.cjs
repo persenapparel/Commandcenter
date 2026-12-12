@@ -35,20 +35,47 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
     parent.append(node);
     return node;
   };
-  function action(text, className, callback) {
-    const control = el('button', text, className);
-    control.type = 'button';
-    // Some iPad Safari versions do not deliver a synthesized click from an
-    // isolated iframe. Pointer and Touch Events are independent fallbacks.
-    // A single finger tap must never advance or submit twice.
+  // A finger may drift a little while tapping a large button on an iPad held
+  // toward the customer; up to this many CSS pixels still counts as a tap.
+  const TAP_SLOP = 24;
+  // After a touch has activated a button the screen is redrawn under the
+  // finger. iPad Safari then sends a delayed compatibility click to whatever
+  // is now under that finger (a radio tile, the consent box, the email field).
+  // Swallow that one ghost click anywhere on the page, not only on buttons.
+  const GHOST_CLICK_MS = 700, GHOST_CLICK_RADIUS = 44;
+  let latestTouchPoint = null;
+  // A ghost click arrives shortly after the tap and where the finger was.
+  // A genuine tap elsewhere on the new screen is never swallowed.
+  const isGhostClick = event => {
+    if (Date.now() - latestTouchActivation >= GHOST_CLICK_MS) return false;
+    if (!latestTouchPoint || !Number.isFinite(event?.clientX) || !Number.isFinite(event?.clientY))
+      return true;
+    return Math.hypot(event.clientX - latestTouchPoint.x,
+      event.clientY - latestTouchPoint.y) <= GHOST_CLICK_RADIUS;
+  };
+  if (doc && typeof doc.addEventListener === 'function') {
+    const swallowGhost = event => {
+      if (!isGhostClick(event)) return;
+      if (event.cancelable) event.preventDefault();
+      event.stopPropagation();
+    };
+    doc.addEventListener('click', swallowGhost, true);
+    doc.addEventListener('mousedown', swallowGhost, true);
+  }
+  // Wire one control so a finger tap activates it exactly once, whether this
+  // iPad delivers Pointer Events, Touch Events or only a click.
+  function onTap(control, callback, isEnabled = () => true) {
     control.style.touchAction = 'manipulation';
     let pointerStart = null, touchStart = null, touchClaimed = false;
     const activate = (event, fromTouch) => {
-      if (control.disabled || control.isConnected === false) return;
+      if (!isEnabled() || control.isConnected === false) return;
       if (fromTouch) {
         if (touchClaimed) return;
         touchClaimed = true;
         latestTouchActivation = Date.now();
+        const point = event.changedTouches?.[0] || event;
+        latestTouchPoint = Number.isFinite(point?.clientX) && Number.isFinite(point?.clientY) ?
+          {x:point.clientX, y:point.clientY} : null;
         if (event.cancelable) event.preventDefault();
       }
       callback(event);
@@ -56,23 +83,33 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
     control.addEventListener('pointerdown', event => {
       if (event.pointerType === 'touch') touchClaimed = false;
       pointerStart = event.pointerType === 'touch' ?
-        {x:event.clientX, y:event.clientY} : null;
+        {id:event.pointerId, x:event.clientX, y:event.clientY} : null;
     });
-    control.addEventListener('pointercancel', () => { pointerStart = null; });
+    control.addEventListener('pointercancel', event => {
+      if (!pointerStart || event.pointerId === undefined || event.pointerId === pointerStart.id)
+        pointerStart = null;
+    });
     control.addEventListener('pointerup', event => {
       if (event.pointerType !== 'touch' || !pointerStart) return;
+      if (event.pointerId !== undefined && pointerStart.id !== undefined &&
+          event.pointerId !== pointerStart.id) return;
       const moved = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
       pointerStart = null;
-      if (moved <= 15) activate(event, true);
+      if (moved <= TAP_SLOP) activate(event, true);
     });
     control.addEventListener('touchstart', event => {
-      const touch = event.touches?.length === 1 ? event.touches[0] : null;
+      // Use the finger that just landed on this control. A thumb resting on
+      // the screen edge while holding the iPad must not disable the tap.
+      const touch = event.changedTouches?.[0] || event.touches?.[0] || null;
       if (touch) touchClaimed = false;
       touchStart = touch ?
         {identifier:touch.identifier, x:touch.clientX, y:touch.clientY} : null;
     }, {passive:true});
     control.addEventListener('touchcancel', () => { touchStart = null; });
     control.addEventListener('touchend', event => {
+      // Already handled by Pointer Events: cancel Safari's compatibility
+      // mouse events and click so they cannot hit the next screen.
+      if (touchClaimed && event.cancelable) event.preventDefault();
       if (!touchStart) return;
       const touch = Array.from(event.changedTouches || [])
         .find(item => item.identifier === touchStart.identifier);
@@ -80,13 +117,24 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
       touchStart = null;
       if (!touch) return;
       const moved = Math.hypot(touch.clientX - start.x, touch.clientY - start.y);
-      if (moved <= 15) activate(event, true);
+      if (moved <= TAP_SLOP) activate(event, true);
     }, {passive:false});
     control.addEventListener('click', event => {
-      if (Date.now() - latestTouchActivation < 650) return;
+      if (isGhostClick(event)) {
+        if (event.cancelable) event.preventDefault();
+        return;
+      }
       activate(event, false);
     });
     return control;
+  }
+  function action(text, className, callback) {
+    const control = el('button', text, className);
+    control.type = 'button';
+    // Some iPad Safari versions do not deliver a synthesized click from an
+    // isolated iframe. Pointer and Touch Events are independent fallbacks.
+    // A single finger tap must never advance or submit twice.
+    return onTap(control, callback, () => !control.disabled);
   }
   function field(parent, labelText, type, value, help) {
     const label = el('label', labelText, 'guest-field-label');
@@ -108,9 +156,11 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
     draw();
   }
   function navigation(panel, nextText, onNext, showSkip) {
-    const errors = line(panel, 'p', '', 'guest-error');
-    errors.setAttribute('role', 'alert');
     const nav = line(panel, 'div', undefined, 'guest-navigation');
+    // The message lives inside the bar that stays on screen, right above
+    // Next, so a customer always sees why Next did not move on.
+    const errors = line(nav, 'p', '', 'guest-error');
+    errors.setAttribute('role', 'alert');
     if (stepIndex > 0) nav.append(action('Back', 'guest-back', () => setStep(stepIndex - 1)));
     if (showSkip) nav.append(action('Skip', 'guest-skip', () => {
       if (typeof showSkip === 'function') showSkip();
@@ -141,6 +191,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
   function draw() {
     root.replaceChildren();
     const panel = line(root, 'main', undefined, 'customer-checkout');
+    panel.setAttribute('data-step', phase === 'ready' ? steps[stepIndex] : phase);
     panel.setAttribute('aria-live', 'polite');
     if (phase === 'loading') {
       line(panel, 'h1', 'Preparing your checkout');
@@ -195,12 +246,16 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
       line(panel, 'p', 'Optional — for questions about your order. We do not send text receipts.', 'guest-muted');
       // A purpose-built, touch-friendly dial pad. A read-only telephone field
       // prevents iPadOS from launching its full native typing keyboard.
-      const phone = field(panel, 'Phone number', 'tel', answers.phone, 'Enter 10 digits, or choose Skip.');
+      // Number and pad sit side by side on a landscape iPad so every key and
+      // the Next button fit on one screen without scrolling.
+      const phoneLayout = line(panel, 'div', undefined, 'guest-phone-layout');
+      const phoneEntry = line(phoneLayout, 'div', undefined, 'guest-phone-entry');
+      const phone = field(phoneEntry, 'Phone number', 'tel', answers.phone, 'Enter 10 digits, or choose Skip.');
       phone.readOnly = true;
       phone.inputMode = 'none';
       phone.autocomplete = 'off';
       phone.setAttribute('aria-label', 'Phone number entered using the on-screen number pad');
-      const dial = line(panel, 'div', undefined, 'guest-dialpad-popup');
+      const dial = line(phoneLayout, 'div', undefined, 'guest-dialpad-popup');
       dial.setAttribute('role', 'group');
       dial.setAttribute('aria-label', 'Phone number dial pad');
       line(dial, 'p', 'Tap the numbers below', 'guest-dialpad-title');
@@ -246,6 +301,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
       line(panel, 'div', '04 · PAYMENT', 'guest-section-tag');
       line(panel, 'h1', 'How would you like to pay?');
       line(panel, 'p', 'Choose your preferred method. Your cashier will finish the payment.', 'guest-muted');
+      let paymentErrors = null;
       const options = line(panel, 'fieldset', undefined, 'guest-payment-options');
       line(options, 'legend', 'Payment method', 'guest-sr-only');
       const choices = [
@@ -260,11 +316,21 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
         input.name = 'payment_preference';
         input.value = choice[0];
         input.checked = answers.payment === choice[0];
-        input.addEventListener('change', () => {
+        const choose = () => {
+          input.checked = true;
           answers.payment = choice[0];
           options.querySelectorAll && options.querySelectorAll('label').forEach(item => {
             item.classList.toggle('selected', item === label);
           });
+          if (paymentErrors) paymentErrors.textContent = '';
+        };
+        input.addEventListener('change', choose);
+        // The whole tile responds to a finger tap, even where this iPad does
+        // not forward a click to the radio inside the checkout frame.
+        onTap(label, event => {
+          // A real click already selects the radio and fires change.
+          if (event?.type === 'click') return;
+          choose();
         });
         if (input.checked) label.className += ' selected';
         label.append(input);
@@ -274,7 +340,7 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
         line(copy, 'small', choice[3]);
       });
       line(panel, 'p', 'Selecting a method does not send money or charge your account.', 'guest-notice');
-      navigation(panel, 'Next →', () => {
+      paymentErrors = navigation(panel, 'Next →', () => {
         if (!answers.payment || (preorder && !preorder.methods.includes(answers.payment))) return preorder || cashOnly ? 'Choose an available payment method.' : 'Please select Cash, Venmo, or Apple Pay.';
         setStep(steps.length - 1);
         return '';
@@ -295,6 +361,13 @@ function createCustomerCheckout({ root, guestApi, origin, cashierOrigin, cashOnl
       marketing.type = 'checkbox';
       marketing.checked = answers.marketing;
       marketing.addEventListener('change', () => { answers.marketing = marketing.checked; });
+      onTap(marketingLabel, event => {
+        // A real click toggles the box itself and fires change. A finger tap
+        // toggles here once; its compatibility click is cancelled above.
+        if (event?.type === 'click') return;
+        marketing.checked = !marketing.checked;
+        answers.marketing = marketing.checked;
+      });
       marketingLabel.append(marketing);
       line(marketingLabel, 'span', 'Optional: I agree to receive Persen Apparel promotional messages.');
       const errors = navigation(panel, 'Submit & return to cashier →', () => {
