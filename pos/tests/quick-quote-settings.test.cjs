@@ -138,8 +138,10 @@ test('Christmas pre-orders: catalog keeps sold-out sizes, items match the invoic
  assert.equal(PP.items(cat[0],{a1:5000})[0].qty,999);
  assert.deepEqual(PP.items(null,{}),[]);
  const sw=fs.readFileSync('pos/swivel-mode.js','utf8');
- assert.ok(sw.includes("featureOn('preorder')&&showroom?.available?.('invoice')===true"));
- assert.match(sw,/showroom\.open\('invoice',\{prefill\}\)/);
+ // Christmas pre-orders were taken off the register (Dec 12): the tile now starts a register order.
+ assert.ok(!sw.includes('PersenPOSPreorderPicker'));
+ assert.ok(sw.includes("orders.open({onSaved:")&&sw.includes("featureOn('preorder')"));
+ assert.ok(!fs.readFileSync('pos/register.html','utf8').includes('preorder-picker.js'));
 });
 
 test('Quick Quote: size add-ons up to 5XL, one-size items, and garment search',()=>{

@@ -98,8 +98,10 @@ const state=p=>p.evaluate(()=>__POS_TEST_DB.get());
   await visible(cashier,'#employee-home');
   await txt(cashier,'#employee-home-greeting','Hello, Test!');
   assert.deepEqual(await cashier.locator('.employee-home-actions button').evaluateAll(nodes=>nodes.map(n=>n.id)),['sales','quote','preorder','estimate','invoice','inventory','settings','returns','exchange'].map(id=>'employee-home-'+id),'Combined Employee Home must expose the exact nine register choices');
-  for(const id of ['preorder','estimate','invoice'])
+  for(const id of ['estimate','invoice'])
    assert.equal(await cashier.locator('#employee-home-'+id).isDisabled(),true,id+' must stay unavailable until integrated');
+  assert.equal(await cashier.locator('#employee-home-preorder').isDisabled(),false,'Register orders are available');
+  assert.match(await cashier.locator('#employee-home-preorder').innerText(),/Order · Pickup or Ship/);
   for(const id of ['returns','exchange'])
    assert.equal(await cashier.locator('#employee-home-'+id).isDisabled(),false,id+' must be available to the verified owner fixture');
   await cashier.locator('#employee-home-settings').click();

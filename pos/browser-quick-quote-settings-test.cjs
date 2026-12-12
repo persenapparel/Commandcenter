@@ -164,27 +164,73 @@ const FAKE_FUNCTIONS=`(function(){const make=window.supabase.createClient;window
    const disc=await cashier.locator('.discount button').evaluateAll(n=>n.map(b=>b.textContent));
    assert.deepEqual(disc,['None','5%','10%','15%']);
   });
-  await step('Christmas pre-order picker fills an invoice (sold-out sizes allowed)',async()=>{
-   await cashier.evaluate(()=>{const db=__POS_TEST_DB.get();const it=db.tables.stock_items[0];it.quantity=0;__POS_TEST_DB.set(db)});
+  await step('Register order: ship adds $8.95, needs phone + email, Christmas preorders gone',async()=>{
    await cashier.reload();
-   await cashier.waitForFunction(()=>window.PersenPOSRegister?.getPreorderCatalog?.().length>0,null,{timeout:11000});
-   await cashier.evaluate(()=>window.PersenPOSPreorderPicker.open({catalog:()=>window.PersenPOSRegister.getPreorderCatalog(),openInvoice:p=>{window.__pp=p;return true}}));
-   await visible(cashier,'dialog.pp-dialog[open]');
-   assert.equal(await cashier.locator('.pp-dialog [data-pp="go"]').isDisabled(),true);
-   await cashier.locator('.pp-dialog .pp-product').first().click();
-   await visible(cashier,'.pp-dialog .pp-size');
-   assert.ok(await cashier.locator('.pp-dialog .pp-size.out').count()>=1,'sold-out size is offered');
-   await cashier.locator('.pp-dialog .pp-size.out button[aria-label^="One more"]').first().click();
-   await cashier.locator('.pp-dialog .pp-size.out button[aria-label^="One more"]').first().click();
-   await cashier.locator('.pp-dialog [data-pp="customer"]').fill('Test Customer');
-   await txt(cashier,'.pp-dialog [data-pp="count"]','2 items');
-   if(shots)await cashier.screenshot({path:shots+'/pp-1-picker.png'});
-   await cashier.locator('.pp-dialog [data-pp="go"]').click();
-   await cashier.waitForFunction(()=>!!window.__pp);
-   const pre=await cashier.evaluate(()=>window.__pp);
-   assert.equal(pre.customer_name,'Test Customer');assert.equal(pre.items.length,1);assert.equal(pre.items[0].qty,2);
-   assert.match(pre.items[0].name,/^Christmas pre-order · /);assert.match(pre.items[0].description,/sold out now/);
-   assert.ok(pre.items[0].unit_cents>0);
+   await cashier.waitForFunction(()=>!!window.PersenPOSOrders&&!!window.PersenPOSRegister);
+   assert.equal(await cashier.evaluate(()=>typeof window.PersenPOSPreorderPicker),'undefined','Christmas pre-order picker no longer loads');
+   assert.doesNotMatch(await cashier.locator('body').innerText(),/Christmas Preorders/);
+   await visible(cashier,'#register-launch');
+   if(!await cashier.locator('#swivel-shift-dialog').isVisible()){
+    await cashier.waitForFunction(()=>!document.getElementById('open-register').disabled,null,{timeout:11000}).catch(()=>{});
+    if(!await cashier.locator('#open-register').isDisabled())await cashier.locator('#open-register').click();
+    else{await cashier.locator('#setup-event-launch').click();await visible(cashier,'#event-setup-dialog');await cashier.locator('#save-event-selection').click()}
+   }
+   await visible(cashier,'#swivel-badge');
+   await cashier.locator('#swivel-badge').fill('TEST-BADGE-ONLY-0001');
+   await cashier.locator('#swivel-pin').fill('654321');await cashier.locator('#swivel-shift-submit').click();
+   await visible(cashier,'#employee-home');
+   assert.match(await cashier.locator('#employee-home-preorder').innerText(),/Order · Pickup or Ship/);
+   assert.equal(await cashier.locator('#employee-home-preorder').isDisabled(),true,'Orders switch was turned off in Settings above');
+   await cashier.locator('#employee-home-sales').click();
+   await visible(cashier,'#cart');
+   await cashier.evaluate(()=>window.PersenPOSOrders.open({}));
+   await visible(cashier,'dialog.order-dialog[open]');
+   await cashier.locator('.order-dialog input[value="shipping"]').check();
+   await cashier.locator('.order-dialog [name="name"]').fill('Test Customer');
+   await cashier.locator('.order-dialog button[type="submit"]').click();
+   await txt(cashier,'.order-dialog .order-error','Enter a phone number.');
+   await cashier.locator('.order-dialog [name="phone"]').fill('631-555-0100');
+   await cashier.locator('.order-dialog button[type="submit"]').click();
+   await txt(cashier,'.order-dialog .order-error','Enter an email address.');
+   await cashier.locator('.order-dialog [name="email"]').fill('customer@example.com');
+   await cashier.locator('.order-dialog [name="street"]').fill('12 Main Street');
+   await cashier.locator('.order-dialog [name="city"]').fill('Islip');
+   await cashier.locator('.order-dialog [name="state"]').selectOption('NY');
+   await cashier.locator('.order-dialog [name="zip"]').fill('11751');
+   if(shots)await cashier.screenshot({path:shots+'/order-1-details.png'});
+   await cashier.locator('.order-dialog button[type="submit"]').click();
+   await cashier.waitForFunction(()=>!document.querySelector('dialog.order-dialog[open]'));
+   await visible(cashier,'#order-banner');
+   await txt(cashier,'#order-banner','Order · Ship ($8.95 added)');
+   const ship=await cashier.evaluate(()=>window.PersenPOSOrders.current());
+   assert.equal(ship.fulfillment,'shipping');assert.equal(ship.phone,'631-555-0100');
+   assert.match(await cashier.locator('#cart').innerText(),/Shipping/);
+   // switching to pickup takes the shipping charge back off
+   await cashier.evaluate(()=>window.PersenPOSOrders.open({}));
+   await cashier.locator('.order-dialog input[value="pickup"]').check();
+   await cashier.locator('.order-dialog button[type="submit"]').click();
+   await txt(cashier,'#order-banner','Order · Pickup');
+   assert.doesNotMatch(await cashier.locator('#cart').innerText(),/Shipping/);
+   await cashier.locator('#order-banner button',{hasText:'Not an order'}).click();
+   assert.equal(await cashier.locator('#order-banner').isHidden(),true);
+   assert.equal(await cashier.evaluate(()=>window.PersenPOSOrders.current()),null);
+   // After payment: the order is saved with a number that prints on the receipt.
+   await cashier.evaluate(()=>window.PersenPOSOrders.open({}));
+   for(const [k,v] of [['name','Pat Pickup'],['phone','(631) 555-0199'],['email','pat@example.com']])await cashier.locator('.order-dialog [name="'+k+'"]').fill(v);
+   await cashier.locator('.order-dialog button[type="submit"]').click();
+   const saleId=await cashier.evaluate(()=>{const db=__POS_TEST_DB.get();const id='bbbbbbbb-bbbb-4bbb-8bbb-'+String(Date.now()).slice(-12).padStart(12,'0');
+    db.tables.pos_sales.push({id,checkout_id:null,owner_id:db.tables.pos_registers[0].owner_id,snapshot:{items:[{stock_id:null,name:'Tee',qty:1,unit_cents:2000}]},subtotal_cents:2000,discount_cents:0,tax_cents:0,total_cents:2000,payment_method:'cash',tendered_cents:2000,change_cents:0,created_at:new Date().toISOString()});__POS_TEST_DB.set(db);return id});
+   const order=await cashier.evaluate(id=>window.PersenPOSOrders.attach(__POS_TEST_DB.get().tables.pos_sales.find(s=>s.id===id)),saleId);
+   assert.equal(order.order_number,'PA-1001');assert.equal(order.fulfillment,'pickup');assert.equal(order.shipping_cents,0);
+   await visible(cashier,'dialog.order-saved[open]');
+   await txt(cashier,'dialog.order-saved','Order PA-1001 saved');
+   if(shots)await cashier.screenshot({path:shots+'/order-2-saved.png'});
+   await cashier.locator('dialog.order-saved button',{hasText:'Done'}).click();
+   await cashier.evaluate(id=>window.PersenPOSOrders.renderReceipt(id),saleId);
+   const rec=await cashier.locator('#receipt-order').innerText();
+   assert.match(rec,/ORDER PA-1001/);assert.match(rec,/LOCAL PICKUP/);assert.match(rec,/\(631\) 555-0199/);assert.match(rec,/persenapparel\.com\/track/);
+   assert.equal(await cashier.evaluate(()=>window.PersenPOSOrders.current()),null,'order details clear once saved');
+   assert.equal(await cashier.evaluate(()=>__POS_TEST_DB.get().tables.pos_orders.length),1);
   });
   await step('Phone-size Settings page has no sideways scrolling',async()=>{
    const phone=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:shots?2:1});

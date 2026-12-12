@@ -1,0 +1,28 @@
+/* Register orders: banner over the cart, order dialog, order lines on the receipt. */
+.order-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#eef6f0;border:1px solid #b9d6c2;border-radius:12px;padding:10px 12px;margin:0 0 10px}
+.order-banner[hidden]{display:none!important}
+.order-banner-text{flex:1 1 200px;min-width:0}
+.order-banner-text strong{display:block;color:#1d4b33}
+.order-banner-text small{display:block;color:#4d6657;overflow-wrap:anywhere}
+.order-banner button{padding:8px 12px;min-height:40px}
+.order-dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:0;border-radius:18px;padding:22px;box-shadow:0 24px 60px #0b214440;color:#112543}
+.order-dialog::backdrop{background:#0b214466}
+.order-dialog h2{margin:0 0 6px;font-size:21px}
+.order-how{border:0;padding:0;margin:12px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.order-how legend{font-weight:800;margin-bottom:8px;padding:0}
+.order-choice{display:flex;align-items:center;gap:8px;border:1px solid #cbd7e5;border-radius:12px;padding:12px;font-weight:750;min-height:52px;cursor:pointer}
+.order-choice:has(input:checked){border-color:#1457c7;background:#eef4ff}
+.order-choice input{width:auto;margin:0}
+.order-field{display:block;font-weight:700;font-size:13px}
+.order-field span{display:block}
+.order-field input,.order-field select{margin:4px 0 10px;min-height:44px;font-size:16px}
+.order-ship[hidden]{display:none!important}
+.order-error{color:#a12121;font-weight:700;min-height:1.2em;margin:4px 0}
+.order-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.order-actions button{min-height:46px;padding:10px 18px}
+.order-actions .primary{width:auto}
+.receipt-order{margin:8px 0;text-align:center}
+.receipt-order[hidden]{display:none!important}
+.receipt-order strong{display:block;font-size:14px;letter-spacing:.04em}
+.receipt-order p{margin:4px 0!important}
+@media print{#receipt .receipt-order strong{font-size:13px}}

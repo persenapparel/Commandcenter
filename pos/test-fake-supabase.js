@@ -190,6 +190,15 @@ function rpc(name,p={}){
   const job=t.pos_print_jobs.find(j=>j.id===p.p_job);if(!job)return fail('Job missing');
   job.state='queued';return write(true);
  }
+ case 'pos_record_order':{
+  const sale=t.pos_sales.find(x=>x.id===p.p_sale);if(!sale)return fail('Paid sale not found');
+  t.pos_orders=t.pos_orders||[];const had=t.pos_orders.find(o=>o.sale_id===sale.id);if(had)return result(clone(had));
+  const d=p.p_details||{};
+  if(d.fulfillment==='shipping'&&!(sale.snapshot.items||[]).some(i=>!i.stock_id&&String(i.name).toLowerCase()==='shipping'&&i.unit_cents===895&&i.qty===1))return fail('Shipping orders must include the $8.95 shipping line');
+  const o={id:newid(state),order_number:'PA-'+(1001+t.pos_orders.length),sale_id:sale.id,customer_name:d.name,phone:d.phone,email:d.email||null,fulfillment:d.fulfillment,
+   address:d.fulfillment==='shipping'?d.street+', '+d.city+', '+d.state+' '+d.zip:'',shipping_cents:d.fulfillment==='shipping'?895:0,total_cents:sale.total_cents,status:'received'};
+  t.pos_orders.push(o);return write(clone(o));
+ }
  default:return fail('Mock RPC not implemented: '+name);
  }
 }
