@@ -90,15 +90,13 @@
    const label=employeeHome.querySelector('#employee-home-'+kind)?.querySelector?.('small');
    if(label)label.textContent=!switchedOn?'Turned off in Settings':documentFeatures[kind]?(kind==='estimate'?'Create a custom estimate':'Draft invoice · you approve it in Command Center'):'Document service unavailable or recovery required';
   }
-  const pre=employeeHome.querySelector('#employee-home-preorder')?.querySelector?.('small');
-  if(pre)pre.textContent=!featureOn('preorder')?'Turned off in Settings':documentFeatures.invoice?'Order sold-out sizes · you approve, they pay by link':'Needs the invoice service (check the connection)';
   refreshShowroomTiles();
  }
  function refreshShowroomTiles(){
   if(!employeeHome)return;
   for(const kind of ['estimate','invoice'])employeeHome.querySelector('#employee-home-'+kind).disabled=showroom?.available(kind)!==true;
-  // Pre-orders become a filled-in draft invoice, so they follow the invoice switch plus their own setting.
-  employeeHome.querySelector('#employee-home-preorder').disabled=!(featureOn('preorder')&&showroom?.available?.('invoice')===true&&!!globalThis.PersenPOSPreorderPicker);
+  // Register orders are sold like normal sales (register-orders.js).
+  employeeHome.querySelector('#employee-home-preorder').disabled=!globalThis.PersenPOSOrders||!featureOn('preorder');
  }
  const cashierSurfaces=Array.from(document.querySelectorAll('body > main, body > header'));
  function coverCashier(covered){
@@ -124,7 +122,7 @@
     <div class="employee-home-actions" aria-label="Register actions">
      <button id="employee-home-sales" type="button"><span aria-hidden="true">🛍️</span><strong>Normal Retail Sale</strong><small>Sell available, in-stock products</small></button>
      <button id="employee-home-quote" type="button"><span aria-hidden="true">🧮</span><strong>Quick Quote</strong><small>Price custom printing in seconds</small></button>
-     <button id="employee-home-preorder" type="button" disabled><span aria-hidden="true">🎁</span><strong>Christmas Preorders</strong><small>Checking…</small></button>
+     <button id="employee-home-preorder" type="button"><span aria-hidden="true">📦</span><strong>Order · Pickup or Ship</strong><small>Sell it like a sale · prints an order number</small></button>
      <button id="employee-home-estimate" type="button" disabled hidden><span aria-hidden="true">▤</span><strong>Custom Estimates</strong><small>Checking…</small></button>
      <button id="employee-home-invoice" type="button" disabled hidden><span aria-hidden="true">▧</span><strong>Invoice Management</strong><small>Checking…</small></button>
      <button id="employee-home-inventory" type="button"><span aria-hidden="true">⌁</span><strong>Inventory Check</strong><small>Scan without adding to a sale</small></button>
@@ -328,12 +326,10 @@
   bind('employee-home-estimate',()=>{void showroom?.open('estimate')});
   bind('employee-home-invoice',()=>{void showroom?.open('invoice')});
   bind('employee-home-preorder',()=>{
-   const picker=globalThis.PersenPOSPreorderPicker;
-   if(!picker||!featureOn('preorder')||showroom?.available?.('invoice')!==true){status.textContent='Pre-orders need the invoice service. Check the connection and try again.';return}
-   picker.open({catalog:()=>api.getPreorderCatalog?.()||[],openInvoice:async prefill=>{
-    if(home.hidden||!canUseRegister()||showroom?.available?.('invoice')!==true)return false;
-    return (await showroom.open('invoice',{prefill}))!==false;
-   }});
+   const orders=globalThis.PersenPOSOrders;
+   if(!orders)throw Error('Orders are unavailable. Reload the register.');
+   if(!featureOn('preorder'))throw Error('Orders are turned off in Settings.');
+   orders.open({onSaved:()=>{if(!home.hidden){api.openEmployeeMode('sales');hideEmployeeHome();}}});
   });
   bind('employee-home-settings',()=>settings(true),{allowRecovery:true});
   bind('employee-home-settings-back',()=>settings(false),{allowRecovery:true});

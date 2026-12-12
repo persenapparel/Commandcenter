@@ -33,7 +33,7 @@
    discounts:list($('set-discounts').value),
    autoLockMinutes:Number($('set-lock').value),
    quickQuote:{enabled:$('set-qq-on').checked,quantities:list($('set-qq-qtys').value)},
-   // Estimates and invoices were taken off the POS (Dec 10). Invoices stay on behind the scenes: Christmas pre-orders use them.
+   // Estimates and invoices were taken off the POS (Dec 10). Invoices stay on behind the scenes. 'preorders' now switches register orders (pickup or ship).
    features:{estimates:false,invoices:true,preorders:$('set-f-preorders').checked}
   });
   dirtyRegister=JSON.stringify(draft)!==JSON.stringify(saved);

@@ -41,10 +41,11 @@ test('home lock uses secure bridge; refusal never presents a false locked state'
 });
 test('unverified showroom tiles start disabled; handlers delegate only to guarded navigation',()=>{
  const h=harness();
- for(const id of ['preorder','estimate','invoice','returns','exchange'])assert.match(src,new RegExp('id="employee-home-'+id+'" type="button" disabled'));
+ for(const id of ['estimate','invoice','returns','exchange'])assert.match(src,new RegExp('id="employee-home-'+id+'" type="button" disabled'));
+ assert.match(src,/id="employee-home-preorder" type="button"><span aria-hidden="true">📦<\/span><strong>Order · Pickup or Ship<\/strong>/);
  for(const id of ['estimate','invoice']){assert.equal(h.click(id),true);assert.equal(h.calls.at(-1),'showroom:'+id)}
- // Pre-orders open the picker only when the invoice service is available; never the old preview view.
- const before=h.calls.length;assert.equal(h.click('preorder'),true);assert.equal(h.calls.length,before);assert.match(h.status.textContent,/invoice service/);
+ // Register orders need the orders screen loaded; without it the tile only shows a message.
+ const before=h.calls.length;assert.equal(h.click('preorder'),false);assert.equal(h.calls.length,before);assert.match(h.status.textContent,/Orders are unavailable/);
  for(const id of ['returns','exchange'])assert.equal(h.click(id),false);
 });
 test('local pending recovery or active showroom blocks competing transactions but not locking',()=>{

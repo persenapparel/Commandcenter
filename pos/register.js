@@ -195,14 +195,15 @@ function draw(){
  const r=document.createElement('div');r.className='cart-row';const title=document.createElement('div');title.textContent=x.name+' '+[x.color,x.size].filter(Boolean).join(' / ');
  const available=x.stock_id?stock.find(item=>item.id===x.stock_id)?.quantity:999;
  const maxQty=Math.min(999,available??0);
-  const qty=document.createElement('input');qty.type='number';qty.min=1;qty.max=maxQty;qty.value=x.qty;qty.style.width='65px';qty.setAttribute('aria-label','Quantity for '+x.name);qty.disabled=!!checkout||maxQty<1||employeeMode==='inventory';
+  const qty=document.createElement('input');qty.type='number';qty.min=1;qty.max=maxQty;qty.value=x.qty;qty.style.width='65px';qty.setAttribute('aria-label','Quantity for '+x.name);qty.disabled=!!checkout||maxQty<1||employeeMode==='inventory'||!!window.PersenPOSOrders?.isShippingLine?.(x);
  qty.onchange=()=>{const value=qty.valueAsNumber;if(!Number.isInteger(value)||value<1||value>maxQty){qty.value=x.qty;notice('Enter a whole quantity from 1 to '+maxQty+'.');return;}x.qty=value;draw()};
-  const price=document.createElement('input');price.type='number';price.min=0;price.max=100000;price.step='.01';price.value=(x.unit_cents/100).toFixed(2);price.style.width='100px';price.setAttribute('aria-label','Unit price for '+x.name);price.disabled=!!checkout||employeeMode==='inventory';price.readOnly=!!x.stock_id;price.onchange=()=>{try{x.unit_cents=C.cents(price.value);draw()}catch(e){price.value=(x.unit_cents/100).toFixed(2);notice(e.message)}};
+  const price=document.createElement('input');price.type='number';price.min=0;price.max=100000;price.step='.01';price.value=(x.unit_cents/100).toFixed(2);price.style.width='100px';price.setAttribute('aria-label','Unit price for '+x.name);price.disabled=!!checkout||employeeMode==='inventory'||!!window.PersenPOSOrders?.isShippingLine?.(x);price.readOnly=!!x.stock_id;price.onchange=()=>{try{x.unit_cents=C.cents(price.value);draw()}catch(e){price.value=(x.unit_cents/100).toFixed(2);notice(e.message)}};
   const service=document.createElement('select');service.className='service-picker';service.setAttribute('aria-label','Service category for '+x.name);service.disabled=!!checkout||employeeMode==='inventory';for(const v of EV.services){const option=document.createElement('option');option.value=v;option.textContent=v;service.append(option);}service.value=x.service||'Other';service.onchange=()=>{x.service=service.value;};
   const remove=document.createElement('button');remove.textContent='×';remove.disabled=!!checkout||employeeMode==='inventory';remove.onclick=()=>{cart.splice(i,1);draw()};r.append(title,qty,price,service,remove);by('cart').append(r);
  }
  try{by('total').textContent=C.money(current().total_cents)}catch(e){notice(e.message)}
  syncCheckoutUI();renderCash();queueCustomerPreview();
+ try{window.PersenPOSOrders?.renderBanner?.()}catch{}
 }
 // Lightweight status refresh: never rebuild the cart while the cashier types.
 function syncCheckoutUI(){
@@ -246,6 +247,7 @@ const saleForCheckout=id=>check(db.from('pos_sales').select('id,snapshot,subtota
 function showPaidAwaitingHandoff(saved,record){
  const id=record.id;
  lastSale={id:saved.id,cart:saved.snapshot.items,totals:saved,time:new Date(saved.created_at)};
+ void window.PersenPOSOrders?.attach?.(saved);
  if(!cart.length&&Array.isArray(saved.snapshot.items)){
   cart=saved.snapshot.items.map(item=>({...item}));
  }
@@ -270,6 +272,7 @@ function showPaidAwaitingHandoff(saved,record){
 }
 async function showCompletedSale(saved){
  lastSale={id:saved.id,cart:saved.snapshot.items,totals:saved,time:new Date(saved.created_at)};
+ void window.PersenPOSOrders?.attach?.(saved);
  handoffCheckoutId=null;checkout=null;cart=[];rememberCash(null);
  by('cash-handoff').hidden=true;by('finish-order').disabled=true;
  document.body.classList.remove('checkout-active');
@@ -526,6 +529,20 @@ window.PersenPOSRegister=Object.freeze({
  // Christmas pre-orders: every priced Sales Product size, sold out or not (read-only copy).
  getPreorderCatalog:()=>stock.filter(x=>isSalesStock(x)&&hasPrice(x)).map(x=>({id:x.id,name:x.product_name||x.sku,color:x.color||'',size:x.size||'',quantity:Number(x.quantity)||0,price_cents:catalogEntry(x).price_cents,category:variantMeta.get(x.id)?.category||'Apparel'})),
  getRegisterId:()=>register?.id||null,
+ // Register orders (register-orders.js): add/remove the $8.95 shipping line, receipt printing.
+ checkoutOpen:()=>!!checkout||!!pendingCash,
+ notice:msg=>notice(msg),
+ setOrderShipping:(on,options={})=>{
+  const O=window.PersenPOSOrders;if(!O)return 'Orders are unavailable. Reload the register.';
+  if(!on){if(options.keepCart||checkout||pendingCash)return true;cart=cart.filter(x=>!O.isShippingLine(x));draw();return true}
+  if(checkout||pendingCash)return 'Finish or cancel the current checkout first.';
+  if(cart.some(x=>O.isShippingLine(x)))return true;
+  if(window.PersenPOSSwivel?.active?.()&&activeStaffRole()!=='owner')return 'Shipping orders need an owner shift (the $8.95 shipping line is a custom item).';
+  if(cart.length>=80)return 'The cart is full.';
+  cart.push(O.shippingLine());draw();return true;
+ },
+ refreshReceipt:()=>{if(lastSale)receipt()},
+ printReceipt:()=>{if(!lastSale)return notice('No completed sale to print');receipt();window.print()},
  // Show tools (show-tools.js): hold/resume a cart, today's tally, end-of-show cash count, connection check.
  holdCart:()=>{
   if(busy||checkout||pendingCash)throw Error('Finish the current order first.');
@@ -664,7 +681,7 @@ async function cash(){
   notice('Cash payment could not be confirmed: '+e.message+'. Do not start another order until status is checked.');
  }finally{busy=false;await status()}
 }
-function receipt(){if(!lastSale)return;by('receipt').hidden=false;by('receipt-id').textContent=(lastSale.totals.payment_method==='venmo'?'VENMO':lastSale.totals.payment_method==='apple_cash'?'APPLE CASH':'CASH')+' SALE '+lastSale.id.slice(0,8).toUpperCase()+' · '+lastSale.time.toLocaleString();by('receipt-items').replaceChildren();for(const x of lastSale.cart){const line=document.createElement('div');line.className='receipt-line';const a=document.createElement('span');a.textContent=x.qty+' × '+x.name+' '+x.size;const b=document.createElement('span');b.textContent=C.money(x.qty*x.unit_cents);line.append(a,b);by('receipt-items').append(line)}by('receipt-subtotal').textContent=C.money(lastSale.totals.subtotal_cents);by('receipt-discount').textContent='−'+C.money(lastSale.totals.discount_cents);by('receipt-total').textContent=C.money(lastSale.totals.total_cents);by('receipt-tender-label').textContent=lastSale.totals.payment_method==='cash'?'Cash received':'Owner-verified transfer';by('receipt-change-label').textContent=lastSale.totals.payment_method==='cash'?'Change returned':'Change';by('receipt-cash-tendered').textContent=C.money(lastSale.totals.tendered_cents);by('receipt-cash-change').textContent=C.money(lastSale.totals.change_cents);const cfg=R.presentation({headline:by('headline').value,promotion:by('promotion').value,footer:by('footer').value,review:by('review-message').value,reviewLink:reviewLink,showReview:by('receipt-review').checked,showSeason:by('receipt-seasonal').checked,season});by('receipt-headline').textContent=cfg.headline;by('receipt-season-heading').textContent=cfg.season_style.icon+'  '+cfg.season_style.label+'  '+cfg.season_style.icon;by('receipt-season-heading').hidden=!cfg.season_style.label;by('receipt-season-message').textContent=cfg.seasonal;by('receipt-season-message').hidden=!cfg.seasonal;by('receipt-promo').textContent=cfg.promotion;by('receipt-footer').textContent=cfg.footer;by('receipt-review-message').textContent=cfg.review_url?cfg.review:'';by('receipt-review-message').hidden=!cfg.review_url;const a=by('receipt-review-url');a.hidden=!cfg.review_url;if(cfg.review_url){a.href=cfg.review_url;a.textContent=cfg.review_url.split('://').slice(1).join('://')}else{a.removeAttribute('href');a.textContent=''};}
+function receipt(){if(!lastSale)return;by('receipt').hidden=false;by('receipt-id').textContent=(lastSale.totals.payment_method==='venmo'?'VENMO':lastSale.totals.payment_method==='apple_cash'?'APPLE CASH':'CASH')+' SALE '+lastSale.id.slice(0,8).toUpperCase()+' · '+lastSale.time.toLocaleString();by('receipt-items').replaceChildren();for(const x of lastSale.cart){const line=document.createElement('div');line.className='receipt-line';const a=document.createElement('span');a.textContent=x.qty+' × '+x.name+' '+x.size;const b=document.createElement('span');b.textContent=C.money(x.qty*x.unit_cents);line.append(a,b);by('receipt-items').append(line)}by('receipt-subtotal').textContent=C.money(lastSale.totals.subtotal_cents);by('receipt-discount').textContent='−'+C.money(lastSale.totals.discount_cents);by('receipt-total').textContent=C.money(lastSale.totals.total_cents);by('receipt-tender-label').textContent=lastSale.totals.payment_method==='cash'?'Cash received':'Owner-verified transfer';by('receipt-change-label').textContent=lastSale.totals.payment_method==='cash'?'Change returned':'Change';by('receipt-cash-tendered').textContent=C.money(lastSale.totals.tendered_cents);by('receipt-cash-change').textContent=C.money(lastSale.totals.change_cents);const cfg=R.presentation({headline:by('headline').value,promotion:by('promotion').value,footer:by('footer').value,review:by('review-message').value,reviewLink:reviewLink,showReview:by('receipt-review').checked,showSeason:by('receipt-seasonal').checked,season});by('receipt-headline').textContent=cfg.headline;by('receipt-season-heading').textContent=cfg.season_style.icon+'  '+cfg.season_style.label+'  '+cfg.season_style.icon;by('receipt-season-heading').hidden=!cfg.season_style.label;by('receipt-season-message').textContent=cfg.seasonal;by('receipt-season-message').hidden=!cfg.seasonal;by('receipt-promo').textContent=cfg.promotion;by('receipt-footer').textContent=cfg.footer;by('receipt-review-message').textContent=cfg.review_url?cfg.review:'';by('receipt-review-message').hidden=!cfg.review_url;const a=by('receipt-review-url');a.hidden=!cfg.review_url;if(cfg.review_url){a.href=cfg.review_url;a.textContent=cfg.review_url.split('://').slice(1).join('://')}else{a.removeAttribute('href');a.textContent=''};try{window.PersenPOSOrders?.renderReceipt?.(lastSale.id)}catch{}}
 async function saveTemplate(){try{const id=by('templates').value;const payload={owner_id:user.id,name:by('template-name').value.trim(),headline:by('headline').value,promotion:by('promotion').value,footer:by('footer').value,review_message:by('review-message').value,show_seasonal:by('receipt-seasonal').checked,show_review:by('receipt-review').checked,active:false,updated_at:new Date().toISOString()};if(!payload.name)throw Error('Template name required');if(id)await check(db.from('pos_receipt_templates').update(payload).eq('id',id));else await check(db.from('pos_receipt_templates').insert(payload));await loadTemplates();notice('Receipt template saved. Historical sale amounts are unchanged.')}catch(e){notice(e.message)}}
 async function boot(){try{if(!window.PA?.ready)throw Error('Supabase connection unavailable');db=PA.db;user=await PA.me();if(!user){notice('Sign in with your POS owner account');return}if(!await PA.isAdmin(user))throw Error('This account is not authorized for Persen POS');by('auth').hidden=true;by('workspace').hidden=false;await ensureRegister();try{const st=window.PersenPOSSettings;if(st){void Promise.resolve(st.load(db)).catch(()=>{});void Promise.resolve(st.loadPricing(db)).catch(()=>{})}}catch{/* settings are optional; defaults stay in place */}await Promise.all([loadStock(),loadTemplates(),loadEvents(),loadSales(),reloadDrawer()]);if(sessionStorage.getItem('pos-register-open')==='1'&&stock.some(x=>x.quantity>0&&variantMeta.has(x.id)))setRegisterOpen(true);try{const contents=await check(db.from('site_content').select('key,value').in('key',['seasonal_campaigns_v1','v54_google_reviews']));const dict=Object.fromEntries((contents||[]).map(x=>[x.key,x.value]));season=C.season(dict.seasonal_campaigns_v1);reviewLink=R.reviewUrl(dict.v54_google_reviews);if(season){Experience.apply(document,season);by('seasonal-status').textContent='Active: '+season.title+' — receipt and display promotions';notice('Seasonal Studio connected: '+season.title)}else{by('seasonal-status').textContent='No published active campaign — classic receipt and customer display'}if(!reviewLink)notice('Google review link not configured in Command Center Site Studio; review invitation hidden until configured.')}catch(err){by('seasonal-status').textContent='Seasonal Studio temporarily unavailable';}await status();poll=setInterval(status,1800);db.channel('pos-owner-'+register.id).on('postgres_changes',{event:'*',schema:'public',table:'pos_checkouts',filter:'register_id=eq.'+register.id},status).subscribe();}catch(e){notice(e.message)}}
 
@@ -1298,7 +1315,7 @@ by('staff-badge-setup-form').addEventListener('submit',async event=>{
     /Could not find the function\s+(?:public\.)?pos_owner_enroll_badge/i.test(text);
   output.textContent=migrationMissing
    ?'Employee badge enrollment needs a database update. No badge was activated. Owner: install the reviewed register-scoped enrollment migration first.'
-   :text.includes('No active staging register')
+   :text.includes('No register is open')
     ?'No active register was found. Open the register first.'
     :'Unable to save the employee badge. No permissions were changed. Check your owner badge and PIN.';
   await refreshEmployeeSlotStatus();
