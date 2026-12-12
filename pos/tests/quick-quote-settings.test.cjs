@@ -43,12 +43,12 @@ test('settings and price-list checks refuse bad input',()=>{
 test('Quick Quote: tee, full front + full back, 12 shirts',()=>{
  const r=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full',back:'back'},qty:12});
  assert.equal(r.error,undefined);
- // Market-checked profit (Dec 11): 43% at 12 pieces. Every price comes from the Ninja cost, 100 too.
- assert.equal(r.each,23);assert.equal(r.total,276);
- assert.equal(r.costEach,12.99);assert.equal(r.marginPct,44);
- assert.deepEqual(r.ladder.map(x=>[x.qty,x.price]),[[1,30],[6,27.5],[12,23],[24,20.5],[48,19.5],[100,17.5]]);
+ // Dollar profit (Dec 11): cost + $5.50 a shirt at 12 pieces. Every price comes from the Ninja cost, 100 too.
+ assert.equal(r.each,18.5);assert.equal(r.total,222);
+ assert.equal(r.costEach,12.99);assert.equal(r.marginPct,30);
+ assert.deepEqual(r.ladder.map(x=>[x.qty,x.price]),[[1,22.5],[6,21],[12,18.5],[24,17],[48,16],[100,15.5]]);
  const lines=Q.cartLines(r);
- assert.equal(lines.length,1);assert.equal(lines[0].qty,12);assert.equal(lines[0].unit_cents,2300);
+ assert.equal(lines.length,1);assert.equal(lines[0].qty,12);assert.equal(lines[0].unit_cents,1850);
 });
 
 test('Quick Quote: price per shirt never goes up with more shirts',()=>{
@@ -80,9 +80,9 @@ test('Quick Quote: custom sizes, too-big prints, and safe printouts',()=>{
  assert.match(html,/This is a quote, not a bill/);
  // 100+ pieces (default): priced from the Ninja cost like everything else; the owner can type their own price.
  const sug=Q.compute({pricing:null,garmentId:'tee',spots:{front:'front-full'},qty:2500});
- assert.equal(sug.needsPrice,undefined);assert.equal(sug.each,12.5);assert.equal(sug.bulk,null);assert.equal(sug.suggested,12.5);
+ assert.equal(sug.needsPrice,undefined);assert.equal(sug.each,10.5);assert.equal(sug.bulk,null);assert.equal(sug.suggested,10.5);
  const crew=Q.compute({pricing:null,garmentId:'crew',spots:{front:'front-full'},qty:2500});
- assert.equal(crew.needsPrice,undefined);assert.equal(crew.each,24);
+ assert.equal(crew.needsPrice,undefined);assert.equal(crew.each,25.5);
  // With Harsh suggestions turned on: suggested from Harsh's price; with no Harsh price, the owner types one.
  const H={india:{auto:true}};
  const hs=Q.compute({pricing:H,garmentId:'tee',spots:{front:'front-full'},qty:2500});
@@ -156,7 +156,13 @@ test('Quick Quote: size add-ons up to 5XL, one-size items, and garment search',(
  assert.equal(by2.M,16);assert.equal(by2['2XL'],18.5);assert.equal(r100.bulkHint,12);
  // Default: an embroidery order still gets the Ninja-based price (the owner types theirs for Harsh), named Embroidery.
  const embN=Q.compute({pricing:null,garmentId:'hoodie',spots:{front:'front-full'},sizes:{M:100,XXL:10},deco:'emb'});
- assert.deepEqual(embN.lines.map(x=>[x.size,x.unit]),[['M',32],['2XL',34.5]]);assert.match(embN.lines[0].description,/^Embroidery/);
+ assert.deepEqual(embN.lines.map(x=>[x.size,x.unit]),[['M',31],['2XL',33.5]]);
+ // Owner types what an embroidered hoodie costs them ($17): fair price = 17 + 1.50 handling + $3.50 profit (100+) + $8 hoodie = $30.
+ const own=Q.compute({pricing:null,garmentId:'g18500',spots:{front:'front'},sizes:{M:100,XXL:10},deco:'emb',ownCost:17});
+ assert.deepEqual(own.lines.map(x=>[x.size,x.unit]),[['M',30],['2XL',32.5]]);assert.equal(own.own.youEach,13);
+ // Under 100 the owner can also type a price to charge.
+ assert.equal(Q.compute({pricing:null,garmentId:'g18500',spots:{front:'front'},qty:24,ownerPrice:30,ownerAny:true}).each,30);
+ assert.notEqual(Q.compute({pricing:null,garmentId:'g18500',spots:{front:'front'},qty:24,ownerPrice:30}).each,30,'cashiers can\'t change prices under 100');assert.match(embN.lines[0].description,/^Embroidery/);
  // Harsh suggestions on, embroidery with real shipping ($110 for 110 = $1 each): (17 + 1 + 1.50) × 1.25 × 1.15 hoodie raise = 28.03 → 28.50.
  const emb=Q.compute({pricing:{india:{auto:true}},garmentId:'hoodie',spots:{front:'front-full'},sizes:{M:100,XXL:10},deco:'emb',shipping:110});
  assert.deepEqual(emb.lines.map(x=>[x.size,x.unit]),[['M',28.5],['2XL',31]]);

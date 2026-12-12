@@ -91,6 +91,11 @@
    {key:'w',label:'Width (in)',type:'number',step:'0.5',min:0.5,max:30},
    {key:'h',label:'Height (in)',type:'number',step:'0.5',min:0.5,max:30}
   ],{minRows:1,addLabel:'+ Add print size',add:()=>({id:newId('p'),spot:'front',name:'New size',w:4,h:4})});
+  if(!Array.isArray(pricing.profitSteps))pricing.profitSteps=P.normalize(pricing).profitSteps;
+  table($('ed-steps'),pricing.profitSteps,[
+   {key:'min',label:'From quantity',type:'number',step:'1',min:1,max:100000},
+   {key:'amount',label:'Profit per shirt ($)',type:'number',step:'0.25',min:0,max:500}
+  ],{minRows:1,addLabel:'+ Add quantity break',add:()=>({min:(pricing.profitSteps[pricing.profitSteps.length-1]?.min||1)*2,amount:2.5})});
   table($('ed-tiers'),pricing.tiers,[
    {key:'min',label:'From quantity',type:'number',step:'1',min:1,max:100000},
    {key:'margin',label:'Profit %',type:'number',step:'1',min:0,max:85}
@@ -103,7 +108,8 @@
    {key:'smallOrderMargin',label:'…keep at least this profit (%)',help:'50 means the price is at least double your cost.',step:'1',min:0,max:85},
    {key:'inPersonPct',label:'In-person discount (%)',help:'Quotes show the standard price this much higher, then take it off.',step:'1',min:0,max:50},
    {key:'maxStepDrop',label:'Smooth price scale (%)',help:'Biggest drop from one quantity step to the next (1, 6, 12, 24, 48, 50, 100, 250, 500, 1000). Only raises prices. 0 = off.',step:'1',min:0,max:90},
-   {key:'fleeceExtra',label:'Hoodies, crewnecks & zips: price raised by (%)',help:'They sell for more everywhere. 15 means a $30 hoodie price becomes $34.50.',step:'1',min:0,max:100}
+   {key:'fleeceDollars',label:'Hoodies, crewnecks & zips: extra profit ($)',help:'Added on top of the profit above for every hoodie, crewneck, zip and quarter-zip.',min:0,max:500},
+   {key:'fleeceExtra',label:'Hoodies, crewnecks & zips: price raised by (%) — % mode only',help:'Only used when profit is a % of the price.',step:'1',min:0,max:100}
   ]);
   // Size add-ons (customer price per piece). Older saved lists only had 2XL and 3XL+.
   if(!pricing.ups)pricing.ups=P.normalize(pricing).ups;delete pricing.up2x;delete pricing.up3x;
