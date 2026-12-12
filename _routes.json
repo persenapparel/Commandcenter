@@ -47,6 +47,8 @@
     "/pricing.js",
     "/pricing-ui.js",
     "/customer-hub.js",
-    "/customer-hub.css"
+    "/customer-hub.css",
+    "/money.js",
+    "/money.css"
   ]
 }

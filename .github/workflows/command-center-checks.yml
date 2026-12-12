@@ -45,4 +45,4 @@ jobs:
       - name: Dashboard browser tests
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
-        run: node --test tests/command-center-browser.test.mjs tests/customer-hub.test.mjs
+        run: node --test tests/command-center-browser.test.mjs tests/customer-hub.test.mjs tests/money.test.mjs

@@ -2,7 +2,15 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
-## 2026-12-11: Fair $ profit per shirt, your own cost for outside jobs, 30/40 ft sheets (not live yet)
+## 2026-12-11: Money page: where the business money goes (live Dec 12)
+- **New page: Orders & Money → Money.** For the last 7 days, this month, last month, this year or all time: money in (every paid sale: Christmas shop, in-person POS, website, invoice payments, paid orders you added), minus what you spent, minus your pressing pay, = profit left to split.
+- **Your pressing pay:** $1.50 per piece sold (pieces counted from each sale; partly paid sales count part of their pieces). Paid first, before the split.
+- **The split (editable, must add up to 100%):** 50% personal savings, 40% business account, 10% spending money for you. The page shows "You get to keep" (pressing pay + personal savings + spending money) and "Stays in the business".
+- **Expense log:** add, edit and delete what you spend (blank shirts / S&S, DTF, supplies, equipment, shipping, fees, other), with date, store and note. If spending is more than money in, nothing is split and the shortfall shows.
+- **Database (approved Dec 12):** new owner-only table `cc_expenses`; `cc_pricing` may also hold a `finance` row for the split. Migration `supabase/migrations/20261211000000_money_page.sql` (rollback steps inside). Until it is applied, the page works without the expense log and says so.
+- Tests: `tests/money.test.mjs` (9 tests).
+
+## 2026-12-11: Fair $ profit per shirt, your own cost for outside jobs, 30/40 ft sheets (live Dec 12)
 - Profit is now a set dollar amount per shirt on top of what it costs you: $6.50 (1–5), $6 (6–11), $5.50 (12–23), $4.50 (24–47), $4 (48–99), $3.50 (100–249), $3 (250–499), $2.75 (500–999), $2.50 (1,000+). Hoodies, crewnecks and zips make $8 more. Left chest is no longer too cheap and front + back no longer too high. Editable in Costs & profit (or switch back to % of the price).
 - Not pressed from Ninja (Harsh, embroidery…)? Type what it costs you per piece and the fair price is worked out: your cost + your $1.50 handling + the profit for that order size. You can still type a different price to charge. Works at any quantity, in the Command Center and on the POS (owner only).
 - Ninja's 30 ft ($179.99) and 40 ft ($210.99) gang sheets are added, so big orders keep getting cheaper.
@@ -25,7 +33,7 @@ Significant changes to the Persen Apparel Command Center and POS. Newest first.
 - **One smooth price scale (owner, Dec 11):** from one quantity step to the next (1, 6, 12, 24, 48, 50, 100, 250, 500, 1000) the price per piece drops at most 20%, whoever makes it, so there's no cliff at 100 (99 shirts never cost more than 100). It only ever raises prices. Example, tee front + back: 48 $23 → 50 $19 → 100 $15.50 → 250 $13 → 500 $12.50 → 1000 $12. Quotes say when a price was raised and from what. Setting: "Smooth price scale" on Costs & profit and in POS Settings (0 = off).
 - The in-app price sheet shows suggested 100+ prices; the printed/copied customer sheet still says "call for price" so you can finalize shipping first.
 
-## 2026-12-10: Pricing for everything you sell; POS keeps only Quick Quote for pricing (not live yet)
+## 2026-12-10: Pricing for everything you sell; POS keeps only Quick Quote for pricing (live Dec 10)
 - **Catalog:** 51 popular S&S Activewear blanks (tees, long sleeve, performance, tanks, crewnecks, hoodies, zips, quarter-zips, polos, youth, pants/shorts, jackets, hats, bags) plus the 5 original basic garments, grouped by type and searchable ("gildan hoodie", "18500", "polo") in Command Center → Pricing and in POS Quick Quote. Costs are typical S&S prices entered from general knowledge, not read from the owner's S&S account; check and edit them on My garments. (`pricing.js`, `pricing-ui.js`, POS `quick-quote.js`)
 - **Size add-ons:** 2XL +$2.50, 3XL +$4, 4XL +$5.50, 5XL +$7 (5XL is new). Editable on Costs & profit and in POS Settings. Hats and bags are one size.
 - **100+ pieces:** no automatic price. Quick Quote and Quote a job ask for your price per piece; the owner sees the bulk supplier's usual cost (tee about $8, hoodie about $15). The price sheet shows "You set" / "Call".
@@ -37,7 +45,7 @@ Significant changes to the Persen Apparel Command Center and POS. Newest first.
 - **POS:** Custom Estimates and Invoice Management buttons and Quick Quote's "Make an estimate" are removed; their switches are gone from POS Settings. Christmas pre-orders stay (they still use the invoice service behind the scenes).
 - Saved price lists keep working: garments you saved stay as they are, new catalog items are added, removed ones stay removed. No database changes.
 
-## 2026-12-10: Customers hub: one place per customer (branch `claude/cc-customers-20261210`, not live yet)
+## 2026-12-10: Customers hub: one place per customer (live Dec 10)
 - **One menu item:** "Customer Accounts" is folded into Customers. Website accounts with no customer record are listed at the bottom of the Customers list with "Make customer record". (`admin.js`)
 - **Customer page:** tapping a customer opens their own page (address `#customer=<id>`, Back returns to the list) with: progress stage, login account panel, files, details + address, notes you can edit or delete, follow-ups, estimates/invoices/orders/quotes, print, Email/Call/Text, delete. (`customer-hub.js`, `customer-hub.css`)
 - **Accounts:** create (or link the existing website account with the same email), send a login link, change the login email, turn the login off/on. Nothing is emailed unless you press "Send login link". New customers need an email; "Create their login account too" is ticked by default.

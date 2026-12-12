@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'all-orders', 'quotes', 'estimates', 'invoices', 'receipts', 'orders', 'seasonal-tracker', 'pricing', 'contacts', 'messages', 'tasks', 'products', 'stock', 'content', 'studio', 'seasonal', 'marketing', 'analytics', 'intelligence', 'tools'];
+const VIEWS = ['overview', 'all-orders', 'quotes', 'estimates', 'invoices', 'receipts', 'orders', 'seasonal-tracker', 'pricing', 'money', 'contacts', 'messages', 'tasks', 'products', 'stock', 'content', 'studio', 'seasonal', 'marketing', 'analytics', 'intelligence', 'tools'];
 
 let harness;
 before(async () => { harness = await startHarness(); });
