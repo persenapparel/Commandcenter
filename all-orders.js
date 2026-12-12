@@ -4,6 +4,8 @@
 (() => {
 'use strict';
 const SEASONAL = '/api/seasonal-store';
+const REG_ORDERS = '/api/register-orders';
+const REG_STATUS = { received: 'Received', ready: 'Ready', shipped: 'Shipped', picked_up: 'Picked up', cancelled: 'Cancelled' };
 const STATUSES = ['Received', 'Artwork review', 'Awaiting proof', 'Approved', 'In production', 'Ready for pickup', 'Shipped', 'Completed', 'Cancelled'];
 const E = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = String(text); if (cls) n.className = cls; return n; };
 const usd = (n) => (n == null || !Number.isFinite(Number(n))) ? '—' : '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -36,6 +38,7 @@ function buildNotes(f) {
 function stageOf(kind, status) {
   if (kind === 'christmas') return { reserved: 'new', confirmed: 'making', ready: 'ready', fulfilled: 'done', shipped: 'done', cancelled: 'cancelled', expired: 'cancelled' }[status] || 'new';
   if (kind === 'register') return 'done';
+  if (kind === 'regorder') return { received: 'new', ready: 'ready', shipped: 'done', picked_up: 'done', cancelled: 'cancelled' }[status] || 'new';
   if (status === 'In production') return 'making';
   if (status === 'Ready for pickup') return 'ready';
   if (status === 'Shipped' || status === 'Completed') return 'done';
@@ -43,7 +46,7 @@ function stageOf(kind, status) {
   return 'new';
 }
 const STAGE_LABEL = { new: 'New', making: 'Making / packing', ready: 'Ready', done: 'Done', cancelled: 'Cancelled' };
-const KIND_LABEL = { christmas: '🎄 Christmas shop', website: '🌐 Website', manual: '✍️ Added by you', register: '🧾 In person' };
+const KIND_LABEL = { christmas: '🎄 Christmas shop', website: '🌐 Website', manual: '✍️ Added by you', register: '🧾 In person', regorder: '📦 Register order' };
 
 function fromChristmas(o) {
   const items = (Array.isArray(o.items) ? o.items : []).map((l) => [l.name, l.color, l.size].filter(Boolean).join(' ') + ' ×' + l.qty).join(', ');
@@ -73,6 +76,17 @@ function fromManual(o, contacts) {
 function fromRegister(p) {
   return { kind: 'register', id: p.id, created: p.created_at, name: 'Walk-in customer', what: 'Register sale' + (p.returned ? ' (returned)' : ''),
     total: Number(p.total) / 100, paidText: 'Paid in person' + (p.method ? ' · ' + p.method : ''), fulfillment: '', status: p.returned ? 'Returned' : 'Paid', stage: 'done', notes: '', received: Math.max(0, Number(p.net ?? (Number(p.total || 0) - Number(p.refund || 0)))) / 100, raw: p };
+}
+
+// Register orders (sold at the register for pickup or shipping). The sale itself is counted as an
+// in-person sale, so these carry no extra money (received 0) to avoid counting it twice.
+function fromRegisterOrder(o) {
+  const items = (Array.isArray(o.items) ? o.items : []).filter((l) => !(l && !l.stock_id && String(l.name).toLowerCase() === 'shipping')).map((l) => [l.name, l.color, l.size].filter(Boolean).join(' ') + ' ×' + l.qty).join(', ');
+  return { kind: 'regorder', id: o.id, created: o.created_at, name: o.customer_name, phone: o.phone, email: o.email,
+    what: o.order_number + ' · ' + (items || 'Register order'), total: Number(o.total_cents) / 100, paidText: 'Paid at the register',
+    fulfillment: o.fulfillment === 'shipping' ? 'Ship to ' + o.address + ' ($8.95 paid)' : 'Pickup',
+    status: REG_STATUS[o.status] || o.status, stage: stageOf('regorder', o.status),
+    notes: [o.note, o.tracking_number ? 'Tracking: ' + (o.carrier ? o.carrier + ' ' : '') + o.tracking_number : '', o.customer_id ? 'Saved to the customer\'s account' : ''].filter(Boolean).join(' · '), received: 0, raw: o };
 }
 
 // Sales = money received (paid orders and register sales, less refunds), grouped by the day the order was placed.
@@ -107,12 +121,12 @@ function mount() {
   head.append(title, addBtn, refresh);
   const search = E('input'); search.type = 'search'; search.className = 'field ao-search'; search.placeholder = 'Search name, phone, item or order #'; search.setAttribute('aria-label', 'Search orders');
   const chips = E('div', null, 'ao-chips'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Show');
-  const FILTERS = [['active', 'To do'], ['all', 'All'], ['christmas', 'Christmas'], ['website', 'Website'], ['manual', 'Added by you'], ['register', 'In person'], ['done', 'Done']];
+  const FILTERS = [['active', 'To do'], ['all', 'All'], ['regorder', 'Register orders'], ['christmas', 'Christmas'], ['website', 'Website'], ['manual', 'Added by you'], ['register', 'In person'], ['done', 'Done']];
   for (const [k, label] of FILTERS) { const b = E('button', label, 'ao-chip'); b.type = 'button'; b.dataset.filter = k; chips.append(b); }
   const sales = E('section', null, 'ao-sales'); sales.setAttribute('aria-label', 'Sales totals');
   const formBox = E('div'); formBox.hidden = true;
   const list = E('div', null, 'ao-list');
-  root.replaceChildren(head, E('p', 'Every order in one place: Christmas shop, website, ones you added, and in-person sales. Newest first.', 'owner-mini'), sales, search, chips, status, formBox, list);
+  root.replaceChildren(head, E('p', 'Every order in one place: register orders (pickup or ship), Christmas shop, website, ones you added, and in-person sales. Newest first.', 'owner-mini'), sales, search, chips, status, formBox, list);
 
   async function token() {
     if (!PA?.ready) throw Error('Account connection unavailable.');
@@ -127,12 +141,20 @@ function mount() {
     if (!r.ok) { const e = Error(typeof data?.error === 'string' ? data.error : 'Christmas shop unavailable.'); e.status = r.status; throw e; }
     return data;
   }
+  async function regOrders(path, body) {
+    const r = await fetch(REG_ORDERS + '/' + path, { method: body ? 'POST' : 'GET', cache: 'no-store', redirect: 'error',
+      headers: { Authorization: 'Bearer ' + await token(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    let data; try { data = await r.json(); } catch { data = null; }
+    if (!r.ok) throw Error(typeof data?.error === 'string' ? data.error : 'Register orders unavailable.');
+    return data;
+  }
   const rows = async (q) => { const { data, error } = await q; if (error) throw error; return data || []; };
 
   async function load() {
     if (busy) return; busy = true; status.textContent = 'Loading all orders…';
     const next = []; problems = [];
     const jobs = [
+      (async () => { const d = await regOrders('list'); for (const o of Array.isArray(d) ? d : []) next.push(fromRegisterOrder(o)); })().catch((e) => problems.push('Register orders: ' + e.message)),
       (async () => { const d = await seasonal('dashboard'); for (const o of d.online || []) next.push(fromChristmas(o)); for (const p of d.pos || []) next.push(fromRegister(p)); })().catch((e) => problems.push('Christmas shop: ' + e.message)),
       (async () => { const [o, pay] = await Promise.all([rows(PA.db.from('customer_orders').select('*').order('created_at', { ascending: false }).limit(300)), rows(PA.db.from('customer_order_payments').select('order_id,amount'))]); for (const x of o) next.push(fromWebsite(x, pay)); })().catch((e) => problems.push('Website orders: ' + (e.message || 'unavailable'))),
       (async () => { const [m, c] = await Promise.all([rows(PA.db.from('manual_business_orders').select('*').order('created_at', { ascending: false }).limit(300)), rows(PA.db.from('customer_contacts').select('id,full_name,phone,email').limit(1000))]); contacts = c; for (const x of m) next.push(fromManual(x, c)); })().catch((e) => problems.push('Your added orders: ' + (e.message || 'unavailable'))),
@@ -148,7 +170,7 @@ function mount() {
     return orders.filter((o) => {
       if (filter === 'active' && !['new', 'making', 'ready'].includes(o.stage)) return false;
       if (filter === 'done' && o.stage !== 'done') return false;
-      if (['christmas', 'website', 'manual', 'register'].includes(filter) && o.kind !== filter) return false;
+      if (['christmas', 'website', 'manual', 'register', 'regorder'].includes(filter) && o.kind !== filter) return false;
       if (!q) return true;
       const hay = [o.name, o.what, o.email, o.status, String(o.id).slice(0, 8)].join(' ').toLowerCase();
       return hay.includes(q) || (qd.length >= 3 && digits(o.phone).includes(qd));
@@ -192,6 +214,27 @@ function mount() {
 
   function actionsFor(o) {
     if (o.kind === 'register') return [];
+    if (o.kind === 'regorder') {
+      const r = o.raw, ship = r.fulfillment === 'shipping', out = [];
+      if (r.status === 'received') out.push(button(ship ? '📦 Packed, ready to ship' : '📦 Ready for pickup', 'primary', () => regUpdate(o, { status: 'ready' }, ship ? 'Mark ' + r.order_number + ' packed and ready to ship?' : 'Mark ' + r.order_number + ' ready for pickup?')));
+      if (['received', 'ready'].includes(r.status) && ship) out.push(button('🚚 Shipped + tracking', 'primary', (ev) => {
+        const card = ev?.target?.closest?.('.ao-card'); if (!card || card.querySelector('.ao-ship-form')) return;
+        const f = E('form', null, 'ao-ship-form ao-actions');
+        const carrier = E('select'); carrier.className = 'field'; carrier.setAttribute('aria-label', 'Carrier');
+        for (const c of ['USPS', 'UPS', 'FedEx', 'Other']) { const op = E('option', c); op.value = c; carrier.append(op); }
+        const track = E('input'); track.className = 'field'; track.placeholder = 'Tracking number'; track.maxLength = 64; track.setAttribute('aria-label', 'Tracking number');
+        const save = E('button', 'Save as shipped', 'btn primary sm'); save.type = 'submit';
+        f.append(carrier, track, save);
+        f.addEventListener('submit', (e) => { e.preventDefault(); const t = track.value.trim();
+          if (t && !/^[A-Za-z0-9-]{5,64}$/.test(t)) { status.textContent = 'Check the tracking number (letters, numbers and dashes).'; return; }
+          void regUpdate(o, { status: 'shipped', carrier: carrier.value, tracking_number: t || null }, null); });
+        card.append(f); track.focus();
+      }));
+      if (['received', 'ready'].includes(r.status) && !ship) out.push(button('🎉 Picked up', 'primary', () => regUpdate(o, { status: 'picked_up' }, 'Mark ' + r.order_number + ' picked up?')));
+      if (['received', 'ready'].includes(r.status)) out.push(button('✖ Cancel', 'ghost', () => regUpdate(o, { status: 'cancelled' }, 'Cancel ' + r.order_number + '? Refund the sale from the register if needed.')));
+      if (['shipped', 'picked_up', 'cancelled'].includes(r.status)) out.push(button('↩ Reopen', 'ghost', () => regUpdate(o, { status: 'received' }, 'Reopen ' + r.order_number + '?')));
+      return out;
+    }
     if (o.kind === 'christmas') {
       const r = o.raw, out = [], active = ['reserved', 'confirmed', 'ready'].includes(r.status);
       if (!uuid.test(r.id)) return out;
@@ -216,6 +259,17 @@ function mount() {
     if (o.kind === 'manual') out.push(button('✏️ Edit', 'ghost', () => openForm(o)));
     if (o.kind === 'website') out.push(button('💵 Payments (Orders page)', 'ghost', () => document.querySelector('.owner-nav button[data-id="orders"]')?.click()));
     return out;
+  }
+
+  async function regUpdate(o, change, question) {
+    if (busy || !uuid.test(o.raw?.id || '')) return;
+    if (question && !window.confirm(question)) return;
+    busy = true; status.textContent = 'Saving…';
+    try {
+      const saved = await regOrders('update', { id: o.raw.id, ...change });
+      if (!saved || saved.id !== o.raw.id) throw Error('The change was not confirmed.');
+      busy = false; await load(); status.textContent = 'Saved. ' + status.textContent;
+    } catch (e) { busy = false; status.textContent = 'Not saved: ' + (e.message || 'error') + '. Refresh to check.'; }
   }
 
   async function setStatus(o, table, next) {
