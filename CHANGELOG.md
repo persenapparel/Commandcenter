@@ -2,6 +2,15 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-14 (evening): Priority, estimated dates, outsourced jobs, Board view
+- **Priority** on every order: Normal, ⬆ High, 🔥 Rush (one tap in the order, or for several selected orders). Rush orders go to the top and get a red edge.
+- **Estimated dates:** each open order shows "Ready ~date" and, when shipped, "Arrives ~date", counted in working days from the day it reached its current step. **Outsourced** orders (tick the box, say who makes it) use longer times. Times are set under **⚙ Turnaround** (defaults: in-house 3 + 2 days, outsourced 7 + 7, shipping 4).
+- **Needed by** date: if the estimate is after it, the order is flagged ⚠ and counted as **Late**. New Late tile, Rush and Late tabs, and Home lines for rush and late orders.
+- Open orders are sorted by what to do first: rush, then late, then soonest due.
+- **📣 Send update** texts the customer where the order is and the estimated date.
+- **Board** view on Orders (To make / Making / Ready / Done) replaces the separate Production board in the menu (that page still opens from links).
+- **Database (needs owner approval):** new owner-only table `cc_order_meta`; `cc_pricing` may hold a `production` row. Migration `20261214020000_order_priority_eta.sql` (rollback inside). Until applied, Orders work as before and estimates use the default times.
+
 ## 2026-12-14 (later): One Orders list like an online-store admin, Home to-do, quick actions
 - **Orders** (menu → Orders): every order in one list — register orders, Christmas shop, website, ones you added, and invoices/estimates the customer signed. Each row shows order #, customer, total, Paid/Unpaid, To make / Making / Ready / Done, and Pickup or Ship, with the next step as one button.
 - Tap a row to see the items, call/text/email, packing slip, receipt and every action. "Show details" opens all rows at once.

@@ -136,6 +136,100 @@ function finish(o) {
   return o;
 }
 
+// ---------- plan: priority, needed-by, outsourced, estimated dates ----------
+// Saved in cc_order_meta (one row per order). Turnaround days live in cc_pricing key 'production'.
+const DEF_TURN = Object.freeze({ inhouse: { new: 3, making: 2 }, outsourced: { new: 7, making: 7 }, ship: 4 });
+const PRIORITY = { rush: { label: '🔥 Rush', rank: 0 }, high: { label: '⬆ High', rank: 1 }, normal: { label: 'Normal', rank: 2 } };
+const clampDays = (v, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= 60 ? n : d; };
+function normTurn(v) {
+  const x = v && typeof v === 'object' ? v : {};
+  return { inhouse: { new: clampDays(x.inhouse?.new, DEF_TURN.inhouse.new), making: clampDays(x.inhouse?.making, DEF_TURN.inhouse.making) },
+    outsourced: { new: clampDays(x.outsourced?.new, DEF_TURN.outsourced.new), making: clampDays(x.outsourced?.making, DEF_TURN.outsourced.making) },
+    ship: clampDays(x.ship, DEF_TURN.ship) };
+}
+const dayStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+// Add working days (Mon–Fri).
+function addBiz(date, days) {
+  const d = dayStart(date); let n = Math.max(0, Math.ceil(Number(days) || 0));
+  while (n > 0) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) n--; }
+  return d;
+}
+const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const shortDay = (d) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const parseDay = (v) => { if (!v) return null; const t = new Date(String(v).length === 10 ? v + 'T12:00:00' : v); return Number.isNaN(t.getTime()) ? null : dayStart(t); };
+// When will it be ready (and arrive, if shipped)? Counted from when the order entered its current step.
+function etaOf(o, meta, turn, now = new Date()) {
+  if (!['new', 'making', 'ready'].includes(o.stage)) return null;
+  const t = meta.outsourced ? turn.outsourced : turn.inhouse, today = dayStart(now);
+  const start = (meta.stage === o.stage && meta.stage_at) || (o.stage === 'new' ? o.created : (o.raw?.updated_at || o.created)) || now;
+  let ready = o.stage === 'ready' ? today : addBiz(start, o.stage === 'new' ? t.new + t.making : t.making);
+  const late = o.stage !== 'ready' && ready < today, wasDue = ready;
+  if (late) ready = today;
+  const arrives = o.ship === 'Ship' ? addBiz(ready, turn.ship) : null;
+  const needed = parseDay(meta.needed_by);
+  const risk = !!needed && (arrives || ready) > needed;
+  return { ready, late, wasDue, arrives, needed, risk };
+}
+function etaText(e) {
+  if (!e) return '';
+  const parts = [];
+  if (e.late) parts.push('⚠ Late — was due ' + shortDay(e.wasDue));
+  else parts.push(e.ready.getTime() === dayStart(new Date()).getTime() ? 'Ready today' : 'Ready ~' + shortDay(e.ready));
+  if (e.arrives) parts.push('Arrives ~' + shortDay(e.arrives));
+  if (e.needed) parts.push((e.risk ? '⚠ ' : '') + 'Needed by ' + shortDay(e.needed));
+  return parts.join(' · ');
+}
+let metaState = { ready: false, map: new Map(), turn: normTurn(null) };
+async function loadMeta() {
+  const PA = window.PA, map = new Map();
+  try {
+    const { data, error } = await PA.db.from('cc_order_meta').select('*').limit(5000);
+    if (error) throw error;
+    for (const r of data || []) map.set(r.order_kind + ':' + r.order_ref, r);
+    let turn = normTurn(null);
+    try { const { data: p } = await PA.db.from('cc_pricing').select('key,value').eq('key', 'production'); const row = (p || []).find((x) => x.key === 'production'); if (row) turn = normTurn(row.value); } catch (_) { /* defaults */ }
+    metaState = { ready: true, map, turn };
+  } catch (_) { metaState = { ready: false, map, turn: metaState.turn }; }
+}
+async function saveMeta(o, patch) {
+  const row = { order_kind: o.kind, order_ref: String(o.id), ...patch, updated_at: new Date().toISOString() };
+  const { error } = await window.PA.db.from('cc_order_meta').upsert(row, { onConflict: 'order_kind,order_ref' });
+  if (error) throw error;
+  const k = o.kind + ':' + o.id, merged = { priority: 'normal', outsourced: false, ...(metaState.map.get(k) || {}), ...row };
+  metaState.map.set(k, merged);
+  o.meta = merged; o.eta = etaOf(o, merged, metaState.turn);
+  return merged;
+}
+// Remember when an order moved to a new step, so the estimate counts from that day.
+async function trackStages(orders) {
+  if (!metaState.ready) return;
+  const now = new Date().toISOString();
+  const rowsToSave = orders.filter((o) => o.kind !== 'register' && (o.meta.stage ? o.meta.stage !== o.stage : ['making', 'ready'].includes(o.stage)))
+    .map((o) => ({ order_kind: o.kind, order_ref: String(o.id), stage: o.stage, stage_at: now, updated_at: now })).slice(0, 200);
+  if (!rowsToSave.length) return;
+  try {
+    const { error } = await window.PA.db.from('cc_order_meta').upsert(rowsToSave, { onConflict: 'order_kind,order_ref' });
+    if (error) return;
+    for (const r of rowsToSave) { const k = r.order_kind + ':' + r.order_ref; metaState.map.set(k, { priority: 'normal', outsourced: false, ...(metaState.map.get(k) || {}), ...r }); }
+  } catch (_) { /* estimates fall back to the order dates */ }
+}
+function applyMeta(o) {
+  o.meta = { priority: 'normal', outsourced: false, ...(metaState.map.get(o.kind + ':' + o.id) || {}) };
+  o.eta = etaOf(o, o.meta, metaState.turn);
+  return o;
+}
+// Open orders: rush first, then late, then the soonest ready date.
+function workSort(a, b) {
+  const pa = PRIORITY[a.meta?.priority]?.rank ?? 2, pb = PRIORITY[b.meta?.priority]?.rank ?? 2;
+  if (pa !== pb) return pa - pb;
+  const la = a.eta?.late || a.eta?.risk ? 0 : 1, lb = b.eta?.late || b.eta?.risk ? 0 : 1;
+  if (la !== lb) return la - lb;
+  const ra = a.eta ? (a.eta.needed && a.eta.needed < a.eta.ready ? a.eta.needed : a.eta.ready).getTime() : Infinity;
+  const rb = b.eta ? (b.eta.needed && b.eta.needed < b.eta.ready ? b.eta.needed : b.eta.ready).getTime() : Infinity;
+  if (ra !== rb) return ra - rb;
+  return String(a.created || '').localeCompare(String(b.created || ''));
+}
+
 // ---------- loading (shared by the Orders page and Home) ----------
 async function token() {
   const PA = window.PA;
@@ -167,6 +261,7 @@ async function loadAll(force) {
   inflight = (async () => {
     const PA = window.PA, next = [], problems = [];
     await Promise.all([
+      loadMeta(),
       (async () => { const d = await regOrders('list'); for (const o of Array.isArray(d) ? d : []) next.push(fromRegisterOrder(o)); })().catch((e) => problems.push('Register orders: ' + e.message)),
       (async () => { const d = await seasonal('dashboard'); for (const o of d.online || []) next.push(fromChristmas(o)); for (const p of d.pos || []) next.push(fromRegister(p)); })().catch((e) => problems.push('Christmas shop: ' + e.message)),
       (async () => { const [o, pay] = await Promise.all([rows(PA.db.from('customer_orders').select('*').order('created_at', { ascending: false }).limit(300)), rows(PA.db.from('customer_order_payments').select('order_id,amount'))]); for (const x of o) next.push(fromWebsite(x, pay)); })().catch((e) => problems.push('Website orders: ' + (e.message || 'unavailable'))),
@@ -178,8 +273,9 @@ async function loadAll(force) {
       const a = (d.agreements || []).find((x) => x.invoice_id === inv.id && x.status !== 'Voided');
       if (signedDoc(a)) next.push(fromInvoice(inv, d.payments));
     }
-    const orders = next.map(finish).sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
-    cache = { at: Date.now(), orders, problems };
+    const orders = next.map(finish).map(applyMeta).sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
+    await trackStages(orders); orders.forEach(applyMeta);
+    cache = { at: Date.now(), orders, problems, planReady: metaState.ready };
     return cache;
   })();
   try { return await inflight; } finally { inflight = null; }
@@ -190,7 +286,8 @@ function workCounts(orders) {
   const owed = orders.filter((o) => o.stage !== 'cancelled' && (o.pay === 'unpaid' || o.pay === 'partial'));
   return { make: open.filter((o) => o.stage === 'new').length, making: open.filter((o) => o.stage === 'making').length,
     pickup: open.filter((o) => o.stage === 'ready' && o.ship !== 'Ship').length, ship: open.filter((o) => o.stage === 'ready' && o.ship === 'Ship').length,
-    unpaid: owed.length, owed: Math.round(owed.reduce((n, o) => n + (Number(o.owed) || 0), 0) * 100) / 100 };
+    unpaid: owed.length, owed: Math.round(owed.reduce((n, o) => n + (Number(o.owed) || 0), 0) * 100) / 100,
+    late: open.filter((o) => o.eta && (o.eta.late || o.eta.risk)).length, rush: open.filter((o) => o.meta?.priority === 'rush').length };
 }
 
 // ---------- packing slips (one page per order, items with tick boxes; private notes never printed) ----------
@@ -240,17 +337,26 @@ const FILTER_TEST = {
   active: (o) => ['new', 'making', 'ready'].includes(o.stage), make: (o) => o.stage === 'new', making: (o) => o.stage === 'making',
   ready: (o) => o.stage === 'ready', pickup: (o) => o.stage === 'ready' && o.ship !== 'Ship', ship: (o) => o.stage === 'ready' && o.ship === 'Ship',
   unpaid: (o) => o.stage !== 'cancelled' && (o.pay === 'unpaid' || o.pay === 'partial'), done: (o) => o.stage === 'done', all: () => true,
+  late: (o) => ['new', 'making', 'ready'].includes(o.stage) && !!o.eta && (o.eta.late || o.eta.risk),
+  rush: (o) => ['new', 'making', 'ready'].includes(o.stage) && o.meta?.priority === 'rush',
 };
 const PAY_LABEL = { paid: 'Paid', partial: 'Partly paid', unpaid: 'Unpaid' };
+// Text for "Send update": where the order is and the estimated date.
+function updateText(o) {
+  const first = String(o.name || '').trim().split(/\s+/)[0] || 'there';
+  if (o.stage === 'ready') return 'Hi ' + first + ', your Persen Apparel order ' + o.number + ' is ' + (o.ship === 'Ship' ? 'packed and shipping out soon' : 'ready for pickup') + '! Thank you!';
+  const e = o.eta, d = e ? (e.arrives ? 'should arrive around ' + shortDay(e.arrives) : 'should be ready around ' + shortDay(e.late ? addBiz(new Date(), 1) : e.ready)) : 'will be ready soon';
+  return 'Hi ' + first + ', a quick update on your Persen Apparel order ' + o.number + ': it is ' + (o.stage === 'making' ? 'being made now' : 'in line to be made') + ' and ' + d + '. Thank you!';
+}
 let preset = null;
-function readView() { try { return localStorage.getItem('pa_orders_view') === 'details' ? 'details' : 'compact'; } catch { return 'compact'; } }
+function readView() { try { const v = localStorage.getItem('pa_orders_view'); return v === 'details' || v === 'board' ? v : 'compact'; } catch { return 'compact'; } }
 
 function mount() {
   const root = document.getElementById('all-orders-root');
   if (!root || root.dataset.mounted) return;
   root.dataset.mounted = 'true';
   const PA = window.PA;
-  let orders = [], problems = [], filter = preset?.filter || 'active', channel = preset?.channel || 'any', query = '', busy = false, layout = readView();
+  let orders = [], problems = [], planReady = false, filter = preset?.filter || 'active', channel = preset?.channel || 'any', query = '', busy = false, layout = readView();
   const startCreate = !!preset?.create; preset = null;
   const picked = new Set(), opened = new Set();
   const key = (o) => o.kind + ':' + o.id;
@@ -260,12 +366,14 @@ function mount() {
   const head = E('div', null, 'ao-head');
   const title = E('h2', 'Orders');
   const addBtn = E('button', '+ Create order', 'btn primary'); addBtn.type = 'button';
-  const layoutBtn = E('button', '', 'btn ghost sm'); layoutBtn.type = 'button'; layoutBtn.dataset.aoLayout = '';
+  const views = E('div', null, 'ao-views'); views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'View');
+  for (const [k, label] of [['compact', '☰ List'], ['details', '▤ Details'], ['board', '▦ Board']]) { const b = E('button', label, 'ao-view'); b.type = 'button'; b.dataset.aoLayout = k; views.append(b); }
+  const turnBtn = E('button', '⚙ Turnaround', 'btn ghost sm'); turnBtn.type = 'button';
   const refresh = E('button', 'Refresh', 'btn ghost sm'); refresh.type = 'button';
-  head.append(title, addBtn, layoutBtn, refresh);
+  head.append(title, addBtn, views, turnBtn, refresh);
   const work = E('div', null, 'ao-work'); work.setAttribute('aria-label', 'What to do');
   const tabs = E('div', null, 'ao-chips'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Show');
-  const TABS = [['active', 'Open'], ['make', 'To make'], ['making', 'Making'], ['ready', 'Ready'], ['unpaid', 'Unpaid'], ['done', 'Done'], ['all', 'All']];
+  const TABS = [['active', 'Open'], ['rush', '🔥 Rush'], ['late', '⚠ Late'], ['make', 'To make'], ['making', 'Making'], ['ready', 'Ready'], ['unpaid', 'Unpaid'], ['done', 'Done'], ['all', 'All']];
   for (const [k, label] of TABS) { const b = E('button', label, 'ao-chip'); b.type = 'button'; b.dataset.filter = k; tabs.append(b); }
   const tools = E('div', null, 'ao-tools');
   const search = E('input'); search.type = 'search'; search.className = 'field ao-search'; search.placeholder = 'Search name, phone, item or order #'; search.setAttribute('aria-label', 'Search orders');
@@ -283,30 +391,33 @@ function mount() {
     if (busy) return; busy = true; status.textContent = 'Loading orders…';
     const got = await loadAll(true);
     if (!root.isConnected) return;
-    orders = got.orders; problems = got.problems;
+    orders = got.orders; problems = got.problems; planReady = !!got.planReady;
     const keys = new Set(orders.map(key)); for (const k of [...picked]) if (!keys.has(k)) picked.delete(k);
     busy = false; draw();
   }
 
   function visible() {
-    const q = query.trim().toLowerCase(), qd = digits(q), test = FILTER_TEST[filter] || FILTER_TEST.active;
-    return orders.filter((o) => {
+    const q = query.trim().toLowerCase(), qd = digits(q), test = layout === 'board' ? (o) => o.stage !== 'cancelled' && (o.stage !== 'done' || Date.parse(o.created) > Date.now() - 14 * 864e5) : FILTER_TEST[filter] || FILTER_TEST.active;
+    const out = orders.filter((o) => {
       if (!test(o)) return false;
       if (channel !== 'any' && o.kind !== channel) return false;
       if (!q) return true;
       const hay = [o.name, o.what, o.email, o.status, o.number, String(o.id).slice(0, 8)].join(' ').toLowerCase();
       return hay.includes(q) || (qd.length >= 3 && digits(o.phone).includes(qd));
     });
+    return layout === 'board' || !['all', 'done', 'unpaid'].includes(filter) ? out.sort(workSort) : out;
   }
 
   function draw() {
     for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
-    layoutBtn.textContent = layout === 'details' ? '☰ Compact list' : '▤ Show details';
+    for (const b of views.children) b.setAttribute('aria-pressed', String(b.dataset.aoLayout === layout));
+    tabs.hidden = layout === 'board';
     const shown = visible(), c = workCounts(orders);
     title.textContent = 'Orders (' + orders.length + ')';
     const w = (f, label, n, sub, tone) => { const b = E('button', null, 'ao-work-tile' + (tone && n ? ' ' + tone : '') + (filter === f ? ' active' : '')); b.type = 'button'; b.dataset.filter = f; b.append(E('span', label), E('strong', n), E('small', sub)); return b; };
     work.replaceChildren(w('make', '🧵 To make', String(c.make), 'not started', 'warn'), w('making', '🖨 Making', String(c.making), 'in progress'),
       w('pickup', '🛍 Ready for pickup', String(c.pickup), 'waiting for the customer', 'good'), w('ship', '📦 To ship', String(c.ship), 'packed, needs shipping', 'warn'),
+      w('late', '⚠ Late', String(c.late), 'past the estimate or needed-by', 'bad'),
       w('unpaid', '💵 Unpaid', usd(c.owed), c.unpaid + ' order' + (c.unpaid === 1 ? '' : 's'), 'bad'));
     const tot = salesTotals(orders);
     const tile = (label, x) => { const d = E('div', null, 'ao-tile'); d.append(E('span', label, 'ao-tile-label'), E('strong', usd(x.amount), 'ao-tile-amount'), E('span', x.count + ' paid order' + (x.count === 1 ? '' : 's'), 'ao-tile-sub')); return d; };
@@ -314,7 +425,15 @@ function mount() {
       E('p', 'Money received: paid orders and in-person sales, less refunds. Unpaid orders are not counted.' + (problems.length ? ' Some orders did not load, so these may be low.' : ''), 'ao-sales-note'));
     const todo = c.make + c.making + c.pickup + c.ship;
     status.textContent = (problems.length ? '⚠ Some orders could not load: ' + problems.join(' · ') + '. ' : '') + todo + ' order(s) to do.';
-    list.replaceChildren(...(shown.length ? shown.map(card) : [E('div', filter === 'active' ? 'Nothing to do right now. Tap "All" to see every order.' : 'No orders match.', 'owner-empty')]));
+    list.className = layout === 'board' ? 'ao-list ao-board' : 'ao-list';
+    if (layout === 'board') {
+      list.replaceChildren(...[['new', '🧵 To make'], ['making', '🖨 Making'], ['ready', '📦 Ready'], ['done', '🎉 Done (last 2 weeks)']].map(([st, label]) => {
+        const col = E('section', null, 'ao-col'); col.setAttribute('aria-label', label);
+        const inCol = shown.filter((o) => o.stage === st);
+        col.append(E('h3', label + ' (' + inCol.length + ')'), ...(inCol.length ? inCol.map(card) : [E('p', 'Nothing here.', 'owner-mini')]));
+        return col;
+      }));
+    } else list.replaceChildren(...(shown.length ? shown.map(card) : [E('div', filter === 'active' ? 'Nothing to do right now. Tap "All" to see every order.' : 'No orders match.', 'owner-empty')]));
     drawBulk();
   }
 
@@ -327,14 +446,17 @@ function mount() {
 
   function card(o) {
     const k = key(o), open = layout === 'details' || opened.has(k);
-    const a = E('article', null, 'ao-card ao-' + o.stage); a.dataset.key = k;
+    const a = E('article', null, 'ao-card ao-' + o.stage + (o.meta?.priority === 'rush' && ['new', 'making', 'ready'].includes(o.stage) ? ' ao-rush' : '')); a.dataset.key = k;
     const row = E('div', null, 'ao-rowmain');
     const pick = E('input'); pick.type = 'checkbox'; pick.className = 'ao-pick'; pick.checked = picked.has(k); pick.setAttribute('aria-label', 'Select order ' + o.number);
     pick.addEventListener('change', () => { if (pick.checked) picked.add(k); else picked.delete(k); drawBulk(); });
     const sum = E('button', null, 'ao-open'); sum.type = 'button'; sum.setAttribute('aria-expanded', String(open));
     const num = E('span', null, 'ao-num'); num.append(E('strong', o.number), E('small', kindLabel(o) + (o.created ? ' · ' + when(o.created) : '')));
     const who = E('span', null, 'ao-cust'); who.append(E('strong', (o.name || 'Customer') + (o.total != null ? ' — ' + usd(o.total) : ''), 'ao-name'), E('small', o.what, 'ao-what'));
+    if (o.eta) who.append(E('small', etaText(o.eta), 'ao-eta' + (o.eta.late || o.eta.risk ? ' ao-eta-late' : '')));
+    if (o.meta?.outsourced) who.append(E('small', '🏭 Outsourced' + (o.meta.outsource_note ? ' · ' + o.meta.outsource_note : ''), 'ao-eta'));
     const badges = E('span', null, 'ao-badges');
+    if (o.meta && o.meta.priority !== 'normal' && PRIORITY[o.meta.priority]) badges.append(E('span', PRIORITY[o.meta.priority].label, 'ao-pill ao-pri-' + o.meta.priority));
     if (o.pay) badges.append(E('span', PAY_LABEL[o.pay], 'ao-pill ao-pay-' + o.pay));
     badges.append(E('span', stageText(o) + (o.status && !['Ready', 'Received', STAGE_LABEL[o.stage]].includes(o.status) && o.stage !== 'ready' ? ' · ' + o.status : ''), 'ao-pill ao-pill-' + o.stage));
     if (o.ship) badges.append(E('span', o.ship === 'Ship' ? '🚚 Ship' : o.ship === 'Delivery' ? '🚗 Delivery' : '🛍 Pickup', 'ao-pill ao-ship'));
@@ -351,9 +473,11 @@ function mount() {
     const facts = [o.paidText, o.fulfillment].filter(Boolean).join(' · ');
     if (facts) det.append(E('p', facts, 'ao-facts'));
     if (o.notes) det.append(E('p', o.notes, 'ao-notes'));
+    if (o.kind !== 'register' && ['new', 'making', 'ready'].includes(o.stage)) det.append(planBox(o));
     const contact = E('div', null, 'ao-actions');
     const ph = goodPhone(o.phone), em = goodEmail(o.email);
-    if (ph) { const c = E('a', '📞 Call', 'btn ghost sm'); c.href = 'tel:' + ph; const t = E('a', '💬 Text', 'btn ghost sm'); t.href = 'sms:' + ph; contact.append(c, t); }
+    if (ph) { const c = E('a', '📞 Call', 'btn ghost sm'); c.href = 'tel:' + ph; const t = E('a', '💬 Text', 'btn ghost sm'); t.href = 'sms:' + ph; contact.append(c, t);
+      if (o.eta || o.stage === 'ready') { const u = E('a', '📣 Send update', 'btn ghost sm'); u.href = 'sms:' + ph + '?&body=' + encodeURIComponent(updateText(o)); contact.append(u); } }
     if (em) { const m = E('a', '✉️ Email', 'btn ghost sm'); m.href = 'mailto:' + em + '?subject=' + encodeURIComponent('Your Persen Apparel order ' + o.number); contact.append(m); }
     if (o.kind !== 'register') contact.append(button('📦 Packing slip', 'ghost', () => { if (!printSlips([o])) status.textContent = 'Allow pop-ups for this site to print packing slips.'; }));
     if (window.PersenReceiptPrint && o.kind !== 'register') contact.append(button('🧾 Print', 'ghost', () => window.PersenReceiptPrint.open(o.kind === 'website' ? 'order' : o.kind === 'manual' ? 'manual-order' : o.kind === 'invoice' ? 'invoice' : 'christmas', o.raw)));
@@ -372,6 +496,7 @@ function mount() {
     bulk.replaceChildren(E('strong', sel.length + ' selected'),
       button('📦 Print packing slips', 'primary', () => { if (!printSlips(sel.filter((o) => o.kind !== 'register'))) status.textContent = 'Allow pop-ups for this site to print packing slips.'; }),
       button('🖨 Making', 'ghost', () => bulkMove(sel, 'making')), button('✅ Ready', 'ghost', () => bulkMove(sel, 'ready')), button('🎉 Done', 'ghost', () => bulkMove(sel, 'done')),
+      button('🔥 Rush', 'ghost', () => bulkPlan(sel, { priority: 'rush' })), button('Normal priority', 'ghost', () => bulkPlan(sel, { priority: 'normal' })),
       button('Clear', 'ghost', () => { picked.clear(); draw(); }));
   }
   // What one bulk step means for each kind. Christmas orders and shipped register orders need their own screens (payment, tracking).
@@ -406,6 +531,63 @@ function mount() {
     }
     busy = false; await load();
     status.textContent = 'Saved ' + ok + '.' + (bad.length ? ' Not saved: ' + bad.join(', ') + '.' : '') + ' ' + status.textContent;
+  }
+
+  // ---------- plan: priority, needed-by, outsourced ----------
+  function planBox(o) {
+    const box = E('div', null, 'ao-plan');
+    if (!planReady) { box.append(E('p', 'Priority and dates are not switched on yet (needs a one-time database update).', 'owner-mini')); return box; }
+    const pri = E('div', null, 'ao-seg'); pri.setAttribute('role', 'group'); pri.setAttribute('aria-label', 'Priority');
+    for (const k of ['normal', 'high', 'rush']) { const b = button(PRIORITY[k].label, 'ghost', () => setPlan(o, { priority: k })); b.dataset.pri = k; b.setAttribute('aria-pressed', String(o.meta.priority === k)); pri.append(b); }
+    const need = E('input'); need.type = 'date'; need.className = 'field'; need.name = 'needed_by'; need.value = o.meta.needed_by || '';
+    need.addEventListener('change', () => setPlan(o, { needed_by: need.value || null }));
+    const out = E('input'); out.type = 'checkbox'; out.name = 'outsourced'; out.checked = !!o.meta.outsourced;
+    const outL = E('label', null, 'ao-check'); outL.append(out, document.createTextNode(' Outsourced (someone else makes it, takes longer)'));
+    const note = E('input'); note.className = 'field'; note.name = 'outsource_note'; note.maxLength = 200; note.placeholder = 'Who makes it, e.g. Harsh embroidery'; note.value = o.meta.outsource_note || ''; note.hidden = !out.checked; note.setAttribute('aria-label', 'Who makes it');
+    out.addEventListener('change', () => { note.hidden = !out.checked; setPlan(o, { outsourced: out.checked }); });
+    note.addEventListener('change', () => setPlan(o, { outsource_note: note.value.trim().slice(0, 200) || null }));
+    const row = E('div', null, 'ao-plan-row'); row.append(field('Needed by', need), outL);
+    box.append(E('span', 'Priority', 'form-label'), pri, row, note);
+    if (o.eta) box.append(E('p', '📅 ' + etaText(o.eta), 'ao-eta' + (o.eta.late || o.eta.risk ? ' ao-eta-late' : '')));
+    return box;
+  }
+  async function setPlan(o, patch) {
+    if (busy) return; busy = true; status.textContent = 'Saving…';
+    try { await saveMeta(o, patch); busy = false; draw(); status.textContent = 'Saved. ' + status.textContent; }
+    catch (e) { busy = false; status.textContent = 'Not saved: ' + (e.message || 'error') + '.'; }
+  }
+  async function bulkPlan(sel, patch) {
+    if (busy) return;
+    if (!planReady) { status.textContent = 'Priority is not switched on yet (needs a one-time database update).'; return; }
+    busy = true; status.textContent = 'Saving…'; let ok = 0;
+    for (const o of sel) { if (o.kind === 'register') continue; try { await saveMeta(o, patch); ok++; } catch (_) { /* counted below */ } }
+    busy = false; picked.clear(); draw(); status.textContent = 'Saved ' + ok + ' of ' + sel.length + '. ' + status.textContent;
+  }
+  function openTurnaround() {
+    if (!planReady) { status.textContent = 'Turnaround times are not switched on yet (needs a one-time database update).'; return; }
+    const t = metaState.turn, f = E('form', null, 'owner-section ao-form');
+    const num = (name, v) => { const i = E('input'); i.type = 'number'; i.min = '0'; i.max = '60'; i.step = '1'; i.required = true; i.name = name; i.className = 'field'; i.value = String(v); i.inputMode = 'numeric'; return i; };
+    const save = E('button', 'Save', 'btn primary'); save.type = 'submit';
+    const cancel = E('button', 'Cancel', 'btn ghost'); cancel.type = 'button'; cancel.addEventListener('click', () => { formBox.hidden = true; formBox.replaceChildren(); });
+    const btns = E('div', null, 'ao-actions'); btns.append(save, cancel);
+    f.append(E('h3', 'Turnaround (working days, Mon–Fri)'),
+      E('p', 'Used for "Ready ~" and "Arrives ~". Each estimate counts from the day the order reached its current step. Outsourced orders use the longer times.', 'owner-mini'),
+      field('In-house: days before you start', num('in_new', t.inhouse.new)), field('In-house: days to make it', num('in_making', t.inhouse.making)),
+      field('Outsourced: days before it goes out (order blanks, send art)', num('out_new', t.outsourced.new)), field('Outsourced: days at the supplier', num('out_making', t.outsourced.making)),
+      field('Shipping: days in the mail', num('ship', t.ship)), btns);
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault(); if (busy || !f.reportValidity()) return;
+      const v = (n) => f.elements[n].value;
+      const value = normTurn({ inhouse: { new: v('in_new'), making: v('in_making') }, outsourced: { new: v('out_new'), making: v('out_making') }, ship: v('ship') });
+      busy = true; save.disabled = true; status.textContent = 'Saving…';
+      try {
+        const { error } = await PA.db.from('cc_pricing').upsert({ key: 'production', value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+        if (error) throw error;
+        metaState.turn = value; orders.forEach(applyMeta);
+        busy = false; formBox.hidden = true; formBox.replaceChildren(); draw(); status.textContent = 'Turnaround saved. ' + status.textContent;
+      } catch (e) { busy = false; save.disabled = false; status.textContent = 'Not saved: ' + (e.message || 'error'); }
+    });
+    formBox.replaceChildren(f); formBox.hidden = false; formBox.scrollIntoView({ block: 'nearest' });
   }
 
   async function setStage(o, stage) {
@@ -589,7 +771,8 @@ function mount() {
 
   addBtn.addEventListener('click', () => openForm(null));
   refresh.addEventListener('click', () => load());
-  layoutBtn.addEventListener('click', () => { layout = layout === 'details' ? 'compact' : 'details'; try { localStorage.setItem('pa_orders_view', layout); } catch {} draw(); });
+  views.addEventListener('click', (e) => { const b = e.target.closest('[data-ao-layout]'); if (!b) return; layout = b.dataset.aoLayout; try { localStorage.setItem('pa_orders_view', layout); } catch {} draw(); });
+  turnBtn.addEventListener('click', () => openTurnaround());
   search.addEventListener('input', () => { query = search.value; draw(); });
   chan.addEventListener('change', () => { channel = chan.value; draw(); });
   const pickFilter = (e) => { const b = e.target.closest('[data-filter]'); if (!b) return; filter = b.dataset.filter; draw(); };
@@ -599,5 +782,5 @@ function mount() {
 }
 // Open the Orders page on one tab (used by Home).
 function show(filter, channel, create) { preset = { filter: FILTER_TEST[filter] ? filter : 'active', channel: channel || 'any', create: !!create }; window.PersenCC?.go('all-orders'); }
-window.PersenAllOrders = { salesTotals, mount, parseNotes, buildNotes, loadAll, workCounts, show, slipHtml, fromInvoice, finish };
+window.PersenAllOrders = { salesTotals, mount, parseNotes, buildNotes, loadAll, workCounts, show, slipHtml, fromInvoice, finish, etaOf, addBiz, normTurn, updateText, workSort };
 })();

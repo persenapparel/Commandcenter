@@ -189,6 +189,8 @@ window.PersenWorkflow = (() => {
         <button type="button" class="btn ghost sm" data-wf="go" data-to="contacts">+ Customer</button>
       </div>
       <section class="wf-todos" aria-label="To do today"><h2>To do</h2>
+        ${c?.rush ? todo('🔥', c.rush, 'rush orders', 'rush', 'bad', 'Do these first') : ''}
+        ${c?.late ? todo('⚠', c.late, 'late or at risk', 'late', 'bad', 'Past the estimate or the needed-by date') : ''}
         ${todo('🧵', c?.make, 'orders to make', 'make', 'warn', 'Not started yet')}
         ${todo('🖨', c?.making, 'being made', 'making', '', 'Printing or pressing now')}
         ${todo('📦', c?.ship, 'packed, need shipping', 'ship', 'warn', 'Add tracking when shipped')}

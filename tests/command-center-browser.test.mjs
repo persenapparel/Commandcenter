@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'all-orders', 'approvals', 'production', 'invoices', 'estimates', 'quotes', 'orders', 'products', 'stock', 'pricing', 'contacts', 'messages', 'tasks', 'money', 'transactions', 'receipts', 'analytics', 'intelligence', 'marketing', 'content', 'studio', 'seasonal', 'seasonal-tracker', 'tools'];
+const VIEWS = ['overview', 'all-orders', 'approvals', 'invoices', 'estimates', 'quotes', 'orders', 'products', 'stock', 'pricing', 'contacts', 'messages', 'tasks', 'money', 'transactions', 'receipts', 'analytics', 'intelligence', 'marketing', 'content', 'studio', 'seasonal', 'seasonal-tracker', 'tools'];
 
 let harness;
 before(async () => { harness = await startHarness(); });
@@ -573,7 +573,7 @@ async function openAllOrders(t, { dashboard = xmasDashboard(), dashStatus = 200,
   await t.go('all-orders');
   await t.page.waitForSelector('#all-orders-root .ao-list');
   await t.page.waitForFunction(() => /order\(s\) to do/.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
-  if (details) await t.page.click('#all-orders-root [data-ao-layout]'); // "Show details": every order open, all buttons showing
+  if (details) await t.page.click('#all-orders-root [data-ao-layout="details"]'); // "Show details": every order open, all buttons showing
   return manage;
 }
 const cardTexts = (t) => t.page.$$eval('#all-orders-root .ao-card', (cs) => cs.map((c) => c.innerText));
@@ -583,11 +583,15 @@ test('All Orders shows Christmas, website, added-by-you and in-person orders in 
   try {
     await openAllOrders(t, { manual: [{ id: 'm1', customer_name: 'Insta Ann', title: '2 red hoodies', quantity: 2, status: 'Received', due_date: '2026-12-20', internal_notes: 'Phone: 631-555-0111\nPrice: $90.00\nPaid: No\nwants gift wrap', created_at: '2026-12-09T18:00:00Z', contact_id: null }] });
     assert.match(await t.page.textContent('#all-orders-root h2'), /^Orders \(5\)/);
-    let cards = await cardTexts(t);           // "To do" view: active ones only
+    let cards = await cardTexts(t);           // "Open" view: active ones only, soonest due first
     assert.equal(cards.length, 3);
-    assert.match(cards[0], /Insta Ann — \$90\.00/); assert.match(cards[0], /Added by you/); assert.match(cards[0], /wants gift wrap/);
-    assert.match(cards[1], /Jessica M — \$45\.00/); assert.match(cards[1], /Christmas shop/); assert.match(cards[1], /Snow Hoodie Red M ×1/); assert.match(cards[1], /Not paid yet · Venmo/);
-    assert.match(cards[2], /Holiday hoodie/); assert.match(cards[2], /Website/);
+    const by = (re) => cards.find((c) => re.test(c)) || '';
+    assert.match(by(/Insta Ann/), /Insta Ann — \$90\.00/); assert.match(by(/Insta Ann/), /Added by you/); assert.match(by(/Insta Ann/), /wants gift wrap/);
+    assert.match(by(/Jessica M/), /Jessica M — \$45\.00/); assert.match(by(/Jessica M/), /Christmas shop/); assert.match(by(/Jessica M/), /Snow Hoodie Red M ×1/); assert.match(by(/Jessica M/), /Not paid yet · Venmo/);
+    assert.match(by(/Holiday hoodie/), /Website/);
+    await t.page.click('#all-orders-root [data-filter="all"]');
+    const all = await cardTexts(t);
+    assert.match(all[0], /Insta Ann/, 'All is newest first');
     await t.page.click('#all-orders-root [data-filter="all"]');
     cards = await cardTexts(t);
     assert.equal(cards.length, 5);
@@ -616,9 +620,10 @@ test('All Orders: register orders show the order number, pickup or ship, and the
     await t.page.selectOption('#all-orders-root .ao-channel', 'regorder');
     let cards = await cardTexts(t);
     assert.equal(cards.length, 2);
-    assert.match(cards[0], /Sam Ship — \$48\.95/); assert.match(cards[0], /PA-1002 · Snow Hoodie Red M ×1/); assert.doesNotMatch(cards[0], /Shipping ×1/);
-    assert.match(cards[0], /Ship to 12 Main St, Islip, NY 11751 \(\$8\.95 paid\)/); assert.match(cards[0], /Register order/);
-    assert.match(cards[1], /Pat Pickup/); assert.match(cards[1], /Pickup/);
+    const sam0 = cards.find((c) => /Sam Ship/.test(c)) || '', pat0 = cards.find((c) => /Pat Pickup/.test(c)) || '';
+    assert.match(sam0, /Sam Ship — \$48\.95/); assert.match(sam0, /PA-1002 · Snow Hoodie Red M ×1/); assert.doesNotMatch(sam0, /Shipping ×1/);
+    assert.match(sam0, /Ship to 12 Main St, Islip, NY 11751 \(\$8\.95 paid\)/); assert.match(sam0, /Register order/);
+    assert.match(pat0, /Pickup/);
     // Register orders are already counted as in-person sales, so they add nothing to the sales totals.
     const sam = t.page.locator('#all-orders-root .ao-card', { hasText: 'Sam Ship' });
     await sam.locator('button', { hasText: 'Shipped + tracking' }).click();
@@ -658,7 +663,7 @@ test('All Orders: status buttons update website and added-by-you orders', async 
   const t = await harness.open();
   try {
     await openAllOrders(t);
-    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Holiday hoodie' }).locator('button', { hasText: 'Ready' }).click();
+    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Holiday hoodie' }).locator('.ao-status button', { hasText: 'Ready' }).click();
     await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
     const w = await t.writes('update', 'customer_orders');
     assert.equal(w.length, 1); assert.deepEqual(w[0].payload, { status: 'Ready for pickup' }); assert.deepEqual(w[0].eq, [['id', 'o1']]);

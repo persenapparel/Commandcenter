@@ -49,7 +49,7 @@ function withWork() {
 test('Production line, approvals, transactions and recycle bin render; delete and restore ask for the PIN', async () => {
   const t = await harness.open({ tables: withWork() });
   try {
-    await t.go('production');
+    await t.page.evaluate(() => window.PersenCC.go('production')); await t.page.waitForTimeout(250); // Production board is now the Board view on Orders; the page still works
     await t.page.waitForSelector('.wf-board');
     const board = await t.page.textContent('.wf-board');
     assert.match(board, /PA-2026-000000002/);
@@ -160,6 +160,89 @@ test('Orders: signed invoices are in the list; quick action and bulk Ready save;
     await t.page.waitForFunction(() => /Saved 2\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
     assert.equal((await t.writes('update', 'manual_business_orders')).at(-1).payload.status, 'Ready for pickup');
     assert.equal((await t.writes('update', 'customer_orders')).at(-1).payload.status, 'Ready for pickup');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+// ---- Priority, needed-by, outsourced, estimated dates ----
+const aoBox = { window: {}, document: {} };
+vm.runInNewContext(fs.readFileSync(repoRoot + '/all-orders.js', 'utf8'), aoBox);
+const AO = aoBox.window.PersenAllOrders;
+const TURN = AO.normTurn(null); // in-house 3 + 2, outsourced 7 + 7, shipping 4 (working days)
+const ymdOf = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+test('working days skip the weekend', () => {
+  assert.equal(ymdOf(AO.addBiz(new Date('2026-12-11T10:00:00'), 1)), '2026-12-14'); // Fri + 1 = Mon
+  assert.equal(ymdOf(AO.addBiz(new Date('2026-12-14T10:00:00'), 5)), '2026-12-21');
+});
+
+test('estimate: in-house vs outsourced, shipping, late and needed-by', () => {
+  const now = new Date('2026-12-14T09:00:00'); // Monday
+  const o = { stage: 'new', created: '2026-12-14T08:00:00', ship: 'Ship', raw: {} };
+  const inHouse = AO.etaOf(o, { priority: 'normal' }, TURN, now);
+  assert.equal(ymdOf(inHouse.ready), '2026-12-21');   // 5 working days
+  assert.equal(ymdOf(inHouse.arrives), '2026-12-25'); // + 4 in the mail
+  const out = AO.etaOf(o, { outsourced: true }, TURN, now);
+  assert.equal(ymdOf(out.ready), '2027-01-01');       // 14 working days: outsourced takes longer
+  const making = AO.etaOf({ stage: 'making', created: '2026-12-01', ship: 'Pickup', raw: {} }, { stage: 'making', stage_at: '2026-12-14T08:00:00' }, TURN, now);
+  assert.equal(ymdOf(making.ready), '2026-12-16'); assert.equal(making.arrives, null);
+  const late = AO.etaOf({ stage: 'new', created: '2026-12-01T08:00:00', ship: '', raw: {} }, {}, TURN, now);
+  assert.equal(late.late, true); assert.equal(ymdOf(late.wasDue), '2026-12-08'); assert.equal(ymdOf(late.ready), '2026-12-14');
+  const risk = AO.etaOf(o, { needed_by: '2026-12-19' }, TURN, now);
+  assert.equal(risk.risk, true, 'arrives after the needed-by date');
+  assert.equal(AO.etaOf({ stage: 'done', raw: {} }, {}, TURN, now), null);
+});
+
+test('open orders sort rush first, then late, then soonest', () => {
+  const mk = (id, priority, ready, late) => ({ id, meta: { priority }, eta: { ready: new Date(ready), late }, created: '2026-12-01' });
+  const list = [mk('a', 'normal', '2026-12-16'), mk('b', 'normal', '2026-12-15'), mk('c', 'rush', '2026-12-30'), mk('d', 'normal', '2026-12-20', true), mk('e', 'high', '2026-12-29')];
+  assert.deepEqual(list.sort(AO.workSort).map((x) => x.id), ['c', 'e', 'd', 'b', 'a']);
+});
+
+test('Orders: set Rush, needed-by and outsourced; Board view; turnaround saves', async () => {
+  const d = withOrders(); d.cc_order_meta = [];
+  const t = await harness.open({ tables: d });
+  try {
+    await stubOrderApis(t);
+    await t.go('all-orders');
+    await t.page.waitForSelector('#all-orders-root .ao-card');
+    const ann = t.page.locator('#all-orders-root .ao-card', { hasText: 'Insta Ann' });
+    assert.match(await ann.innerText(), /Ready ~|Late/);
+    await ann.locator('.ao-open').click();
+    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Insta Ann' }).locator('.ao-seg button[data-pri="rush"]').click();
+    await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    let ups = (await t.writes('upsert', 'cc_order_meta')).filter((c) => !Array.isArray(c.payload));
+    assert.equal(ups.at(-1).payload.priority, 'rush'); assert.equal(ups.at(-1).payload.order_kind, 'manual');
+    assert.match(await t.page.innerText('#all-orders-root .ao-list .ao-card:first-child'), /Insta Ann[\s\S]*🔥 Rush/, 'rush goes to the top');
+    const card = t.page.locator('#all-orders-root .ao-card', { hasText: 'Insta Ann' });
+    await card.locator('input[name="outsourced"]').check();
+    await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    ups = (await t.writes('upsert', 'cc_order_meta')).filter((c) => !Array.isArray(c.payload));
+    assert.equal(ups.at(-1).payload.outsourced, true);
+    assert.match(await t.page.innerText('#all-orders-root .ao-card:has-text("Insta Ann")'), /Outsourced/);
+    await t.page.click('#all-orders-root [data-ao-layout="board"]');
+    const cols = await t.page.$$eval('#all-orders-root .ao-col h3', (h) => h.map((x) => x.textContent));
+    assert.deepEqual(cols.map((c) => c.replace(/ \(\d+\)$/, '')), ['🧵 To make', '🖨 Making', '📦 Ready', '🎉 Done (last 2 weeks)']);
+    await t.page.click('#all-orders-root button:has-text("Turnaround")');
+    await t.page.fill('#all-orders-root .ao-form [name="out_making"]', '10');
+    await t.page.click('#all-orders-root .ao-form button[type="submit"]');
+    await t.page.waitForFunction(() => /Turnaround saved/.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    const p = await t.writes('upsert', 'cc_pricing');
+    assert.equal(p.at(-1).payload.key, 'production'); assert.equal(p.at(-1).payload.value.outsourced.making, 10);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Orders: if the priority table is not there yet, everything else still works', async () => {
+  const d = withOrders();
+  const t = await harness.open({ tables: d, fail: { cc_order_meta: { message: 'relation "cc_order_meta" does not exist', code: '42P01' } } });
+  try {
+    await stubOrderApis(t);
+    await t.go('all-orders');
+    await t.page.waitForSelector('#all-orders-root .ao-card');
+    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Insta Ann' }).locator('.ao-open').click();
+    assert.match(await t.page.innerText('#all-orders-root .ao-card:has-text("Insta Ann")'), /not switched on yet/);
+    assert.match(await t.page.innerText('#all-orders-root .ao-card:has-text("Insta Ann")'), /Ready ~|Late/, 'estimates still show with default times');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
