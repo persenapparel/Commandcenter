@@ -168,24 +168,46 @@ window.PersenWorkflow = (() => {
   }
 
   // ---------- dashboard summary (top of the Dashboard page) ----------
+  // ---------- Home: what needs you today (counts every order: register, Christmas, website, invoices, ones you added) ----------
+  let home = null;
   function dashboardSummary() {
-    const p = production(), d = data();
-    const count = (k) => p.filter((x) => x.stage === k).length;
+    const d = data();
     const waiting = (d.invoices || []).filter((inv) => inv.status !== 'Void' && !signed(inv)).length + (d.quotes || []).filter((q) => !CLOSED_QUOTE.includes(q.status)).length;
-    const owed = r2(p.filter((x) => x.kind === 'invoice' && x.raw.document_type !== 'Estimate').reduce((n, x) => n + Math.max(0, num(x.total) - num(x.paid)), 0));
     const now = new Date(), month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
     const inMonth = (dt) => { const t = Date.parse(dt); return Number.isFinite(t) && t >= month; };
-    const tile = (label, value, to, tone) => `<button type="button" class="wf-tile${tone ? ' ' + tone : ''}" data-wf="go" data-to="${to}"><span>${esc(label)}</span><strong>${esc(value)}</strong></button>`;
     const spent = r2(extra.expenses.filter((e) => inMonth(e.spent_on)).reduce((n, e) => n + num(e.amount), 0));
     const got = r2([...(d.payments || []), ...(d.orderPayments || [])].filter((x) => inMonth(x.received_on)).reduce((n, x) => n + num(x.amount), 0));
-    return `<div class="wf-tiles" aria-label="At a glance">
-      ${tile('To make', String(count('approved') + count('printing')), 'production', count('approved') ? 'warn' : '')}
-      ${tile('Ready for pickup / shipping', String(count('ready')), 'production')}
-      ${tile('Waiting for approval', String(waiting), 'approvals', waiting ? 'warn' : '')}
-      ${tile('Still owed on orders in production', usd(owed), 'production', owed > 0 ? 'warn' : '')}
-      ${tile('Paid to you this month', usd(got), 'transactions')}
-      ${tile('Spent this month', extra.ready ? usd(spent) : '…', 'money')}
+    const c = home?.counts, n = (v) => (c ? String(v) : '…');
+    const todo = (icon, count, text, filter, tone, sub) => `<button type="button" class="wf-todo${tone && c && count ? ' ' + tone : ''}" data-wf="orders" data-to="${filter}"><span class="wf-todo-icon" aria-hidden="true">${icon}</span><span class="wf-todo-text"><strong>${esc(n(count))}</strong> ${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span aria-hidden="true">›</span></button>`;
+    const tile = (label, value, to) => `<button type="button" class="wf-tile" data-wf="go" data-to="${to}"><span>${esc(label)}</span><strong>${esc(value)}</strong></button>`;
+    return `<div class="wf-home">
+      <div class="wf-quick" aria-label="Quick actions">
+        <button type="button" class="btn primary sm" data-wf="new-order">+ Create order</button>
+        <button type="button" class="btn ghost sm" data-wf="go" data-to="invoices">+ Invoice</button>
+        <button type="button" class="btn ghost sm" data-wf="go" data-to="estimates">+ Estimate</button>
+        <button type="button" class="btn ghost sm" data-wf="go" data-to="money">+ Expense</button>
+        <button type="button" class="btn ghost sm" data-wf="go" data-to="contacts">+ Customer</button>
+      </div>
+      <section class="wf-todos" aria-label="To do today"><h2>To do</h2>
+        ${todo('🧵', c?.make, 'orders to make', 'make', 'warn', 'Not started yet')}
+        ${todo('🖨', c?.making, 'being made', 'making', '', 'Printing or pressing now')}
+        ${todo('📦', c?.ship, 'packed, need shipping', 'ship', 'warn', 'Add tracking when shipped')}
+        ${todo('🛍', c?.pickup, 'waiting for pickup', 'pickup', '', 'Text the customer it is ready')}
+        ${todo('💵', c?.unpaid, 'unpaid orders', 'unpaid', 'bad', c ? usd(c.owed) + ' owed to you' : '')}
+        <button type="button" class="wf-todo${waiting ? ' warn' : ''}" data-wf="go" data-to="approvals"><span class="wf-todo-icon" aria-hidden="true">✍️</span><span class="wf-todo-text"><strong>${waiting}</strong> waiting for approval<small>Invoices, estimates and quote requests</small></span><span aria-hidden="true">›</span></button>
+        ${home?.problems?.length ? `<p class="owner-mini">⚠ Some orders could not load (${esc(home.problems.join(' · '))}), so these counts may be low.</p>` : ''}
+      </section>
+      <div class="wf-tiles" aria-label="Money">
+        ${tile('Sales today', c ? usd(home.sales.today.amount) : '…', 'all-orders')}
+        ${tile('Sales this month', c ? usd(home.sales.month.amount) : '…', 'all-orders')}
+        ${tile('Invoice payments this month', usd(got), 'transactions')}
+        ${tile('Spent this month', extra.ready ? usd(spent) : '…', 'money')}
+      </div>
     </div>`;
+  }
+  async function loadHome() {
+    const A = window.PersenAllOrders; if (!A?.loadAll) return;
+    try { const r = await A.loadAll(false); home = { counts: A.workCounts(r.orders), sales: A.salesTotals(r.orders), problems: r.problems }; } catch (_) { /* counts stay "…" */ }
   }
 
   // ---------- dialogs ----------
@@ -342,12 +364,14 @@ window.PersenWorkflow = (() => {
   }
   async function mount() { draw(); await loadExtra(); draw(); }
   function drawSummary() { const el = document.getElementById('wf-summary'); if (el) el.innerHTML = dashboardSummary(); }
-  async function mountSummary() { drawSummary(); await loadExtra(); drawSummary(); }
+  async function mountSummary() { drawSummary(); await Promise.all([loadExtra(), loadHome()]); drawSummary(); }
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-wf]'); if (!b) return;
     const a = b.dataset.wf;
     if (a === 'go') { e.preventDefault(); CC().go(b.dataset.to); }
+    else if (a === 'orders') window.PersenAllOrders?.show(b.dataset.to);
+    else if (a === 'new-order') window.PersenAllOrders?.show('active', 'any', true);
     else if (a === 'move') move(b.dataset.kind, b.dataset.ref, b.dataset.to);
     else if (a === 'trash') trashDialog(b.dataset.kind, b.dataset.ref, b.dataset.label || 'this');
     else if (a === 'restore') restoreDialog(b.dataset.ref, b.dataset.label || 'this');
@@ -355,6 +379,7 @@ window.PersenWorkflow = (() => {
     else if (a === 'link') { if (extra.ready) linkDialog(b.dataset.ref); else loadExtra().then(() => linkDialog(b.dataset.ref)); }
     else if (a === 'filter') { filter = b.dataset.to; draw(); }
   });
+  document.addEventListener('toggle', (e) => { if (e.target.matches?.('details.wf-more')) { try { sessionStorage.setItem('pa_home_more', e.target.open ? '1' : '0'); } catch (_) {} } }, true);
   document.addEventListener('input', (e) => { if (e.target.matches?.('[data-wf-search]')) { search = e.target.value.slice(0, 80); draw(); } });
 
   return Object.freeze({ view, mount, mountSummary, dashboardSummary, linkExpense: (id) => (extra.ready ? linkDialog(id) : loadExtra().then(() => linkDialog(id))), reload: async () => { await loadExtra(); draw(); drawSummary(); },

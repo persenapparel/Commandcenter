@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'production', 'approvals', 'all-orders', 'transactions', 'invoices', 'estimates', 'quotes', 'orders', 'seasonal-tracker', 'contacts', 'messages', 'tasks', 'products', 'stock', 'pricing', 'money', 'receipts', 'content', 'studio', 'seasonal', 'marketing', 'analytics', 'intelligence', 'tools'];
+const VIEWS = ['overview', 'all-orders', 'approvals', 'production', 'invoices', 'estimates', 'quotes', 'orders', 'products', 'stock', 'pricing', 'contacts', 'messages', 'tasks', 'money', 'transactions', 'receipts', 'analytics', 'intelligence', 'marketing', 'content', 'studio', 'seasonal', 'seasonal-tracker', 'tools'];
 
 let harness;
 before(async () => { harness = await startHarness(); });
@@ -24,6 +24,8 @@ async function submitTwice(page, selector) {
 async function openAddCustomer(t) {
   await t.page.evaluate(() => { document.querySelector('[data-form="new-contact"]').closest('details').open = true; });
 }
+
+async function openMore(t) { await t.page.click('.wf-more > summary'); } // older Home numbers and alerts sit under "More numbers and alerts"
 
 async function selectCustomer(t, id) {
   await t.page.click(`[data-click="select-contact"][data-id="${id}"]`);
@@ -71,10 +73,10 @@ test('Phone layout: bottom bar and More menu reach every section', async () => {
   const t = await harness.open({ viewport: { width: 390, height: 844 } });
   try {
     assert.equal(await t.page.isVisible('#cc-menu'), false, 'menu starts closed on a phone');
-    for (const id of ['overview', 'production', 'contacts', 'money']) assert.ok(await t.page.isVisible(`.cc-bottom button[data-id="${id}"]`), id + ' in bottom bar');
-    await t.page.click('.cc-bottom button[data-id="production"]');
-    await t.page.waitForSelector('.wf-board');
-    assert.equal(await t.page.textContent('.cc-page-head h1'), 'Production line');
+    for (const id of ['overview', 'all-orders', 'contacts', 'money']) assert.ok(await t.page.isVisible(`.cc-bottom button[data-id="${id}"]`), id + ' in bottom bar');
+    await t.page.click('.cc-bottom button[data-id="all-orders"]');
+    await t.page.waitForSelector('#all-orders-root .ao-work');
+    assert.equal(await t.page.textContent('.cc-page-head h1'), 'Orders');
     await t.page.click('.cc-more');
     assert.equal(await t.page.getAttribute('.cc-more', 'aria-expanded'), 'true');
     assert.ok(await t.page.isVisible('#cc-menu button[data-id="seasonal-tracker"]'));
@@ -84,7 +86,7 @@ test('Phone layout: bottom bar and More menu reach every section', async () => {
     assert.equal(await t.page.isVisible('#cc-menu'), false, 'X closes the menu');
     await t.page.click('.cc-more'); await t.page.click('#cc-menu button[data-id="seasonal-tracker"]');
     assert.equal(await t.page.isVisible('#cc-menu'), false, 'choosing a screen closes the menu');
-    assert.equal(await t.page.textContent('.cc-page-head h1'), 'Christmas Store');
+    assert.equal(await t.page.textContent('.cc-page-head h1'), 'Christmas store');
     const bar = await t.page.$eval('.cc-bottom', (b) => b.getBoundingClientRect().bottom);
     assert.ok(Math.abs(bar - 844) <= 1, 'bottom bar sits at the bottom of the screen');
     assert.deepEqual(t.errors, []);
@@ -94,10 +96,11 @@ test('Phone layout: bottom bar and More menu reach every section', async () => {
 test('Today shows tappable tiles that open each section', async () => {
   const t = await harness.open();
   try {
+    await openMore(t);
     const tiles = await t.page.$$eval('.cc-todo-tile', (x) => x.map((n) => n.dataset.id + ':' + n.innerText.replace(/\s+/g, ' ').trim()));
     assert.deepEqual(tiles, ['all-orders:🧾 All Orders Christmas, website, in person Open', 'messages:✉️ Unread messages In your inbox 1', 'quotes:📝 New quote requests Waiting for a reply 1', 'tasks:✅ Open follow-ups Calls and to-dos 1', 'stock:📦 Low stock Items to reorder 1', 'invoices:💵 Draft invoices Not sent yet 0', 'contacts:👥 Customer records Saved contacts 1']);
     await t.page.click('.cc-todo-tile[data-id="tasks"]');
-    assert.equal(await t.page.textContent('.cc-page-head h1'), 'Follow-Ups');
+    assert.equal(await t.page.textContent('.cc-page-head h1'), 'Follow-ups');
     assert.equal(await t.page.getAttribute('#cc-menu button[data-id="tasks"]', 'aria-current'), 'page');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
@@ -511,6 +514,7 @@ test('Orders and Overview point to the All Orders screen', async () => {
     const t = await harness.open();
     try {
       await t.go(view);
+      if (view === 'overview') await t.page.click('.wf-more > summary'); // older numbers sit under "More numbers and alerts"
       const btn = t.page.locator('.owner-main [data-click="view"][data-id="all-orders"]', { hasText: view === 'overview' ? 'All Orders' : 'Open All Orders' });
       assert.equal(await btn.count(), 1, view + ' has the button');
       await btn.click();
@@ -553,7 +557,7 @@ function xmasDashboard() {
     pos: [{ id: 'bbbbbbbb-0000-4000-8000-000000000003', created_at: '2026-12-08T15:43:22Z', total: 4500, net: 4500, refund: 0, method: 'cash', returned: false }],
   };
 }
-async function openAllOrders(t, { dashboard = xmasDashboard(), dashStatus = 200, manual = [], regOrders = [], regUpdates = [] } = {}) {
+async function openAllOrders(t, { dashboard = xmasDashboard(), dashStatus = 200, manual = [], regOrders = [], regUpdates = [], details = true } = {}) {
   const manage = [];
   await t.page.route('**/api/register-orders/**', (route) => {
     const req = route.request();
@@ -569,6 +573,7 @@ async function openAllOrders(t, { dashboard = xmasDashboard(), dashStatus = 200,
   await t.go('all-orders');
   await t.page.waitForSelector('#all-orders-root .ao-list');
   await t.page.waitForFunction(() => /order\(s\) to do/.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+  if (details) await t.page.click('#all-orders-root [data-ao-layout]'); // "Show details": every order open, all buttons showing
   return manage;
 }
 const cardTexts = (t) => t.page.$$eval('#all-orders-root .ao-card', (cs) => cs.map((c) => c.innerText));
@@ -577,7 +582,7 @@ test('All Orders shows Christmas, website, added-by-you and in-person orders in 
   const t = await harness.open();
   try {
     await openAllOrders(t, { manual: [{ id: 'm1', customer_name: 'Insta Ann', title: '2 red hoodies', quantity: 2, status: 'Received', due_date: '2026-12-20', internal_notes: 'Phone: 631-555-0111\nPrice: $90.00\nPaid: No\nwants gift wrap', created_at: '2026-12-09T18:00:00Z', contact_id: null }] });
-    assert.match(await t.page.textContent('#all-orders-root h2'), /All Orders \(5\)/);
+    assert.match(await t.page.textContent('#all-orders-root h2'), /^Orders \(5\)/);
     let cards = await cardTexts(t);           // "To do" view: active ones only
     assert.equal(cards.length, 3);
     assert.match(cards[0], /Insta Ann — \$90\.00/); assert.match(cards[0], /Added by you/); assert.match(cards[0], /wants gift wrap/);
@@ -608,7 +613,7 @@ test('All Orders: register orders show the order number, pickup or ship, and the
     ];
     const regUpdates = [];
     await openAllOrders(t, { regOrders, regUpdates });
-    await t.page.click('#all-orders-root [data-filter="regorder"]');
+    await t.page.selectOption('#all-orders-root .ao-channel', 'regorder');
     let cards = await cardTexts(t);
     assert.equal(cards.length, 2);
     assert.match(cards[0], /Sam Ship — \$48\.95/); assert.match(cards[0], /PA-1002 · Snow Hoodie Red M ×1/); assert.doesNotMatch(cards[0], /Shipping ×1/);
@@ -623,7 +628,8 @@ test('All Orders: register orders show the order number, pickup or ship, and the
     await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
     assert.deepEqual(regUpdates, [{ id: 'cccccccc-0000-4000-8000-000000000011', status: 'shipped', carrier: 'UPS', tracking_number: '1Z999AA10123456784' }]);
     await t.page.locator('#all-orders-root .ao-card', { hasText: 'Pat Pickup' }).locator('button', { hasText: 'Picked up' }).click();
-    await t.page.waitForFunction(() => document.querySelectorAll('#all-orders-root .ao-card').length && /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    await t.page.click('#all-orders-root [data-filter="all"]'); // finished orders leave the Open tab
     assert.deepEqual(regUpdates[1], { id: 'cccccccc-0000-4000-8000-000000000012', status: 'picked_up' });
     cards = await cardTexts(t);
     assert.ok(cards.some((c) => /Sam Ship/.test(c) && /Shipped/.test(c) && /Tracking: UPS 1Z999AA10123456784/.test(c)));
@@ -664,7 +670,7 @@ test('All Orders: Add an order saves phone, price and paid, and shows call/text 
   const t = await harness.open();
   try {
     await openAllOrders(t);
-    await t.page.click('#all-orders-root button:has-text("+ Add an order")');
+    await t.page.click('#all-orders-root button:has-text("+ Create order")');
     const f = '#all-orders-root .ao-form';
     await t.page.fill(f + ' [name=name]', 'Maria from Instagram');
     await t.page.fill(f + ' [name=phone]', '(631) 555-0123');
@@ -887,6 +893,7 @@ test('Done and Snooze update only that follow-up', async () => {
   const { d, day } = followupTables();
   const t = await harness.open({ tables: d });
   try {
+    await openMore(t);
     await t.page.click('.fu-panel [data-click="task-done"][data-id="t2"]');
     await waitForToast(t, /marked done/);
     let u = await t.writes('update', 'business_tasks');
@@ -907,6 +914,7 @@ test('suggested follow-up adds one task for today, once', async () => {
   const { d, day } = followupTables();
   const t = await harness.open({ tables: d });
   try {
+    await openMore(t);
     await t.page.click('.fu-panel [data-click="suggest-followup"][data-id="e9"]');
     await waitForToast(t, /Follow-up added/);
     const ins = await t.writes('insert', 'business_tasks');
@@ -991,6 +999,7 @@ test('customers who have not signed up show no tier, and Sign up adds the reward
 test('Today shows key numbers and needs-attention items that open the right page', async () => {
   const t = await harness.open();
   try {
+    await openMore(t);
     const kpis = await t.page.$$eval('.cc-kpi span', (s) => s.map((x) => x.textContent));
     assert.deepEqual(kpis, ['Collected this month', 'Owed to you', 'Open quotes', 'Orders in progress', 'Customers']);
     assert.match(await t.page.textContent('.cc-kpi[data-id="invoices"] strong'), /\$380\.00/, 'balance = 480 total - 100 paid');
@@ -1347,6 +1356,7 @@ test('Print station claims a queued job once and marks it printed', async () => 
 test('Without the print-station table, nothing breaks and prints happen here', async () => {
   const t = await harness.open({ fail: { cc_print_jobs: { message: 'relation does not exist', code: '42P01' } } });
   try {
+    await openMore(t);
     await t.page.click('[data-click="print-daily"]');
     await t.page.waitForFunction(() => [...document.querySelectorAll('iframe[srcdoc]')].some((f) => /TODAY/.test(f.srcdoc)));
     assert.equal(await t.page.$('.owner-load-issue'), null);

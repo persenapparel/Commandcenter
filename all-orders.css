@@ -40,3 +40,55 @@
 #all-orders-root .ao-tile-sub{font-size:.8rem;opacity:.7}
 #all-orders-root .ao-sales-note{grid-column:1/-1;margin:0;font-size:.8rem;opacity:.7}
 @media (max-width:640px){#all-orders-root .ao-sales{grid-template-columns:repeat(2,minmax(0,1fr))}#all-orders-root .ao-tile-amount{font-size:1.25rem}}
+/* Dec 14: one Orders list (Shopify-style rows, quick action, details on tap, bulk). */
+#all-orders-root .ao-work{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0}
+#all-orders-root .ao-work-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 14px;border:1px solid #d8e1eb;border-radius:12px;background:#fff;color:#0c2547;font:inherit;cursor:pointer;min-height:44px}
+#all-orders-root .ao-work-tile span{font-size:.85rem;font-weight:700;color:#475569}
+#all-orders-root .ao-work-tile strong{font-size:1.6rem;line-height:1.15}
+#all-orders-root .ao-work-tile small{font-size:.78rem;color:#64748b}
+#all-orders-root .ao-work-tile.warn{border-color:#f59e0b;background:#fffbeb}
+#all-orders-root .ao-work-tile.good{border-color:#10b981;background:#ecfdf5}
+#all-orders-root .ao-work-tile.bad{border-color:#ef4444;background:#fef2f2}
+#all-orders-root .ao-work-tile.active{outline:3px solid #0c2547;outline-offset:1px}
+#all-orders-root .ao-tools{display:flex;gap:10px;align-items:center}
+#all-orders-root .ao-tools .ao-search{flex:1 1 auto}
+#all-orders-root .ao-channel{flex:0 0 200px;min-height:44px;font-size:16px}
+#all-orders-root .ao-bulk{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;margin:8px 0;background:#0c2547;color:#fff;border-radius:12px}
+#all-orders-root .ao-bulk .btn{min-height:40px}
+#all-orders-root .ao-bulk .btn.ghost{background:#fff;color:#0c2547}
+#all-orders-root .ao-list{gap:8px}
+#all-orders-root .ao-card{padding:10px 12px;border-left-width:5px}
+#all-orders-root .ao-rowmain{display:flex;align-items:center;gap:10px}
+#all-orders-root .ao-pick{width:22px;height:22px;flex:0 0 auto;cursor:pointer}
+#all-orders-root .ao-open{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:minmax(120px,.8fr) minmax(0,2fr) auto;gap:12px;align-items:center;text-align:left;background:none;border:0;padding:4px 0;font:inherit;color:inherit;cursor:pointer;min-height:44px}
+#all-orders-root .ao-num strong{display:block;color:#0c2547}
+#all-orders-root .ao-num small,#all-orders-root .ao-cust small{display:block;color:#5b6b7f;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#all-orders-root .ao-cust{min-width:0}
+#all-orders-root .ao-cust .ao-name{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#all-orders-root .ao-cust .ao-what{margin:0;font-weight:400}
+#all-orders-root .ao-badges{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+#all-orders-root .ao-pay-paid{background:#e2e8f0;color:#334155}
+#all-orders-root .ao-pay-partial{background:#fef3c7;color:#92400e}
+#all-orders-root .ao-pay-unpaid{background:#fee2e2;color:#991b1b}
+#all-orders-root .ao-ship{background:#f1f5f9;color:#334155}
+#all-orders-root .ao-pill-done{background:#e2e8f0;color:#334155}
+#all-orders-root .ao-quick{flex:0 0 auto}
+#all-orders-root .ao-quick .btn{min-height:44px;white-space:nowrap}
+#all-orders-root .ao-detail{border-top:1px solid #e2e8f0;margin-top:8px;padding-top:6px}
+#all-orders-root .ao-lines{margin:6px 0;padding-left:20px;color:#0c2547;font-weight:600}
+#all-orders-root .ao-sales-title{margin:22px 0 0}
+@media (max-width:900px){
+  #all-orders-root .ao-work{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #all-orders-root .ao-open{grid-template-columns:1fr;gap:4px}
+  #all-orders-root .ao-badges{justify-content:flex-start}
+}
+@media (max-width:640px){
+  #all-orders-root .ao-tools{flex-direction:column;align-items:stretch}
+  #all-orders-root .ao-channel{flex:auto}
+  #all-orders-root .ao-rowmain{flex-wrap:wrap}
+  #all-orders-root .ao-open{flex:1 1 calc(100% - 40px)}
+  #all-orders-root .ao-quick{flex:1 1 100%}
+  #all-orders-root .ao-quick .btn{width:100%;justify-content:center}
+  #all-orders-root .ao-bulk .btn{flex:1 1 calc(50% - 8px)}
+}
+@media (max-width:640px){#all-orders-root .ao-bulk{top:auto;bottom:calc(76px + env(safe-area-inset-bottom,0px));box-shadow:0 6px 24px rgba(12,37,71,.35)}}

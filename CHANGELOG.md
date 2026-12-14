@@ -2,6 +2,15 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-14 (later): One Orders list like an online-store admin, Home to-do, quick actions
+- **Orders** (menu → Orders): every order in one list — register orders, Christmas shop, website, ones you added, and invoices/estimates the customer signed. Each row shows order #, customer, total, Paid/Unpaid, To make / Making / Ready / Done, and Pickup or Ship, with the next step as one button.
+- Tap a row to see the items, call/text/email, packing slip, receipt and every action. "Show details" opens all rows at once.
+- Counters at the top: To make, Making, Ready for pickup, To ship, Unpaid ($). Tabs: Open, To make, Making, Ready, Unpaid, Done, All; channel filter; search.
+- **Select several orders** to print packing slips together or mark them Making, Ready or Done at once (Christmas orders and shipping keep their own buttons because they involve payment or tracking).
+- **Packing slips:** one page per order with tick boxes for each item; private notes are never printed.
+- **Home:** quick buttons (+ Create order, + Invoice, + Estimate, + Expense, + Customer) and a To do list (to make, being made, to ship, waiting for pickup, unpaid, waiting for approval) that opens Orders on the right tab. The older numbers and alerts are under "More numbers and alerts".
+- **Menu:** Home · Orders · Products · Customers · Finances · Analytics · Marketing · Online store · Apps. Phone bar: Home, Orders, Customers, Money, More. No page removed; no database change.
+
 ## 2026-12-14: Organized menu, Production line, Waiting for approval, All transactions, Recycle bin, expenses linked to orders
 - **New menu, by kind of work:** Dashboard · Orders (Production line, Waiting for approval, All orders, All transactions, Invoices, Estimates, Quotes, Website orders, Christmas Store) · Customers (Customers, Inbox, Follow-Ups) · Products (Apparel, Inventory, Pricing) · Money (Money, Receipts) · More (Website Editor, Site Studio, Seasonal Studio, Marketing, Analytics, Intelligence, Tools). Phone bottom bar: Dashboard, Production, Customers, Money, More. No page was removed.
 - **Production line:** invoices and estimates the customer signed, plus website and hand-entered orders, in Approved → Printing → Ready → Done. Ready invoices get "Picked up" or "Shipped". Cards show what is still owed and, when expenses are linked, cost and profit.

@@ -106,3 +106,60 @@ test('Expense link dialog splits the cost by quantity and saves links', async ()
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+// ---- One Orders list (Shopify-style), Home to-do, packing slips ----
+async function stubOrderApis(t) {
+  await t.page.route('**/api/register-orders/**', (route) => route.fulfill({ contentType: 'application/json', body: '[]' }));
+  await t.page.route('**/api/seasonal-store/**', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ online: [], pos: [] }) }));
+}
+function withOrders() {
+  const d = withWork();
+  d.manual_business_orders = [{ id: '22222222-2222-4222-8222-222222222222', customer_name: 'Insta Ann', title: 'Red hoodie', quantity: 3, status: 'Received', internal_notes: 'Price: $90.00\nPaid: No', created_at: '2026-12-13T10:00:00Z' }];
+  return d;
+}
+
+test('Home lists what to do and opens Orders on that tab', async () => {
+  const t = await harness.open({ tables: withOrders() });
+  try {
+    await stubOrderApis(t);
+    await t.go('tools'); await t.go('overview');
+    await t.page.waitForFunction(() => /orders to make/.test(document.querySelector('.wf-todos')?.innerText || '') && !/…/.test(document.querySelector('.wf-todos')?.innerText || ''));
+    const text = (await t.page.innerText('.wf-todos')).replace(/\s+/g, ' ');
+    assert.match(text, /2 orders to make/);           // the order added by hand + the signed invoice
+    assert.match(text, /1 being made/);               // the website order (In production)
+    assert.match(text, /3 unpaid orders \$870\.00 owed/); // 90 + 480 + 300
+    await t.page.click('.wf-todo[data-to="make"]');
+    await t.page.waitForSelector('#all-orders-root .ao-card');
+    assert.equal(await t.page.getAttribute('#all-orders-root .ao-chip[data-filter="make"]', 'aria-pressed'), 'true');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Orders: signed invoices are in the list; quick action and bulk Ready save; packing slip lists the items', async () => {
+  const t = await harness.open({ tables: withOrders() });
+  try {
+    await stubOrderApis(t);
+    await t.go('all-orders');
+    await t.page.waitForSelector('#all-orders-root .ao-card');
+    const rows = await t.page.$$eval('#all-orders-root .ao-card', (c) => c.map((x) => x.innerText.replace(/\s+/g, ' ')));
+    assert.ok(rows.some((r) => /PA-2026-000000002/.test(r) && /Lee Park/.test(r) && /Unpaid/.test(r)), 'signed invoice shows as an order');
+    assert.ok(!rows.some((r) => /PA-2026-000000001/.test(r)), 'unsigned invoice stays in Drafts & approvals');
+    // Quick action on the row: invoice Start making → production_stage printing.
+    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Lee Park' }).locator('.ao-quick button').click();
+    await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'update' && c.table === 'business_invoices'));
+    const inv = await t.writes('update', 'business_invoices');
+    assert.equal(inv.at(-1).payload.production_stage, 'printing');
+    // Bulk: select the website and hand-added orders, mark Ready.
+    await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Insta Ann' }).locator('.ao-pick').check();
+    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Holiday hoodie' }).locator('.ao-pick').check();
+    assert.match(await t.page.innerText('#all-orders-root .ao-bulk'), /2 selected/);
+    const slip = await t.page.evaluate(() => window.PersenAllOrders.slipHtml([window.PersenAllOrders.finish({ kind: 'manual', id: 'x1', created: '2026-12-13T10:00:00Z', name: '<b>Ann</b>', what: 'Red hoodie', total: 90, received: 0, paidText: 'Not paid yet', raw: { title: 'Red hoodie', quantity: 3, internal_notes: 'secret note' } })]));
+    assert.match(slip, /PACKING SLIP/); assert.match(slip, /Red hoodie/); assert.match(slip, /&lt;b&gt;Ann/); assert.doesNotMatch(slip, /secret note/);
+    await t.page.locator('#all-orders-root .ao-bulk button', { hasText: 'Ready' }).click();
+    await t.page.waitForFunction(() => /Saved 2\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    assert.equal((await t.writes('update', 'manual_business_orders')).at(-1).payload.status, 'Ready for pickup');
+    assert.equal((await t.writes('update', 'customer_orders')).at(-1).payload.status, 'Ready for pickup');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});

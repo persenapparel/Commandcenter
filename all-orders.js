@@ -45,7 +45,7 @@ function stageOf(kind, status) {
   if (status === 'Cancelled') return 'cancelled';
   return 'new';
 }
-const STAGE_LABEL = { new: 'New', making: 'Making / packing', ready: 'Ready', done: 'Done', cancelled: 'Cancelled' };
+const STAGE_LABEL = { new: 'To make', making: 'Making', ready: 'Ready', done: 'Done', cancelled: 'Cancelled' };
 const KIND_LABEL = { christmas: '🎄 Christmas shop', website: '🌐 Website', manual: '✍️ Added by you', register: '🧾 In person', regorder: '📦 Register order' };
 
 function fromChristmas(o) {
@@ -89,6 +89,137 @@ function fromRegisterOrder(o) {
     notes: [o.note, o.tracking_number ? 'Tracking: ' + (o.carrier ? o.carrier + ' ' : '') + o.tracking_number : '', o.customer_id ? 'Saved to the customer\'s account' : ''].filter(Boolean).join(' · '), received: 0, raw: o };
 }
 
+// Signed invoices and estimates are orders too: their production step lives in production_stage.
+const INV_STAGE = { approved: 'new', printing: 'making', ready: 'ready', picked_up: 'done', shipped: 'done' };
+function fromInvoice(inv, payments) {
+  const est = inv.document_type === 'Estimate', total = Number(inv.total || 0);
+  const paid = Math.round((payments || []).filter((p) => p.invoice_id === inv.id).reduce((n, p) => n + Number(p.amount || 0), 0) * 100) / 100;
+  const st = inv.production_stage || 'approved';
+  const lines = (Array.isArray(inv.line_items) ? inv.line_items : []).map((x) => ({ name: [x.name || x.description, x.color, x.size && 'Size ' + x.size].filter(Boolean).join(' ') || 'Item', qty: Number(x.quantity) || 1 }));
+  return { kind: 'invoice', id: inv.id, number: inv.invoice_number || '', created: inv.created_at, name: inv.customer_name || inv.customer_organization, phone: inv.customer_phone, email: inv.customer_email,
+    what: lines.map((l) => l.name + ' ×' + l.qty).join(', ') || (est ? 'Estimate' : 'Invoice'), total: total || null,
+    paidText: est ? 'Estimate (signed)' : paid >= total && total > 0 ? 'Paid' : paid > 0 ? 'Paid ' + usd(paid) + ' of ' + usd(total) : 'Not paid yet',
+    pay: est ? '' : paid >= total && total > 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid', owed: est ? 0 : Math.max(0, total - paid),
+    fulfillment: inv.due_date ? 'Due ' + inv.due_date : '', status: st === 'shipped' ? 'Shipped' : st === 'picked_up' ? 'Picked up' : '', stage: INV_STAGE[st] || 'new',
+    notes: '', received: 0, lines, raw: inv };
+}
+// The same few facts for every kind of order, so one list can show them side by side.
+function linesOf(o) {
+  const r = o.raw || {};
+  if (o.lines) return o.lines;
+  if (o.kind === 'christmas' || o.kind === 'regorder') return (Array.isArray(r.items) ? r.items : []).filter((l) => l && !(!l.stock_id && String(l.name).toLowerCase() === 'shipping')).map((l) => ({ name: [l.name, l.color, l.size].filter(Boolean).join(' '), qty: Number(l.qty) || 1 }));
+  if (o.kind === 'website') return [{ name: [r.limited_item_title || r.title, r.item_size && 'Size ' + r.item_size].filter(Boolean).join(' ') || 'Order item', qty: Number(r.item_quantity) || 1 }];
+  if (o.kind === 'manual') return [{ name: r.title || 'Order', qty: Number(r.quantity) || 1 }];
+  return [];
+}
+function payOf(o) {
+  if (o.pay !== undefined) return o.pay;
+  const r = o.raw || {};
+  if (o.kind === 'register' || o.kind === 'regorder') return 'paid';
+  if (o.kind === 'christmas') return Number(r.paid) >= Number(r.total) && Number(r.total) > 0 ? 'paid' : Number(r.paid) > 0 ? 'partial' : 'unpaid';
+  if (o.kind === 'website') return !o.total ? '' : o.received >= o.total ? 'paid' : o.received > 0 ? 'partial' : 'unpaid';
+  if (o.kind === 'manual') return /^Paid$/.test(o.paidText) ? 'paid' : /Not paid/.test(o.paidText) ? 'unpaid' : '';
+  return '';
+}
+function shipOf(o) {
+  const r = o.raw || {};
+  if (o.kind === 'christmas') return r.fulfillment === 'shipping' ? 'Ship' : r.fulfillment === 'delivery' ? 'Delivery' : 'Pickup';
+  if (o.kind === 'regorder') return r.fulfillment === 'shipping' ? 'Ship' : 'Pickup';
+  if (o.kind === 'website' && r.fulfillment) return /ship/i.test(r.fulfillment) ? 'Ship' : /deliver/i.test(r.fulfillment) ? 'Delivery' : 'Pickup';
+  return '';
+}
+function finish(o) {
+  o.lines = linesOf(o); o.pay = payOf(o); o.ship = shipOf(o);
+  if (o.owed === undefined) o.owed = o.pay === 'paid' || !o.total ? 0 : Math.max(0, Number(o.total) - (Number(o.received) || 0));
+  if (!o.number) o.number = o.kind === 'regorder' && o.raw?.order_number ? o.raw.order_number : '#' + String(o.id).slice(0, 8).toUpperCase();
+  o.pieces = o.lines.reduce((n, l) => n + (Number(l.qty) || 0), 0);
+  return o;
+}
+
+// ---------- loading (shared by the Orders page and Home) ----------
+async function token() {
+  const PA = window.PA;
+  if (!PA?.ready) throw Error('Account connection unavailable.');
+  const { data, error } = await PA.db.auth.getSession();
+  if (error || !data?.session?.access_token) throw Error('Sign in again to load Christmas orders.');
+  return data.session.access_token;
+}
+async function seasonal(path, body) {
+  const r = await fetch(SEASONAL + '/' + path, { method: body ? 'POST' : 'GET', cache: 'no-store', redirect: 'error',
+    headers: { Authorization: 'Bearer ' + await token(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  let data; try { data = await r.json(); } catch { data = null; }
+  if (!r.ok) { const e = Error(typeof data?.error === 'string' ? data.error : 'Christmas shop unavailable.'); e.status = r.status; throw e; }
+  return data;
+}
+async function regOrders(path, body) {
+  const r = await fetch(REG_ORDERS + '/' + path, { method: body ? 'POST' : 'GET', cache: 'no-store', redirect: 'error',
+    headers: { Authorization: 'Bearer ' + await token(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  let data; try { data = await r.json(); } catch { data = null; }
+  if (!r.ok) throw Error(typeof data?.error === 'string' ? data.error : 'Register orders unavailable.');
+  return data;
+}
+const rows = async (q) => { const { data, error } = await q; if (error) throw error; return data || []; };
+const signedDoc = (a) => a?.status === 'Fully Signed'; // same rule as the Production board and Drafts & approvals
+let cache = null, inflight = null, contactsCache = [];
+async function loadAll(force) {
+  if (!force && cache && Date.now() - cache.at < 60000) return cache;
+  if (inflight) return inflight;
+  inflight = (async () => {
+    const PA = window.PA, next = [], problems = [];
+    await Promise.all([
+      (async () => { const d = await regOrders('list'); for (const o of Array.isArray(d) ? d : []) next.push(fromRegisterOrder(o)); })().catch((e) => problems.push('Register orders: ' + e.message)),
+      (async () => { const d = await seasonal('dashboard'); for (const o of d.online || []) next.push(fromChristmas(o)); for (const p of d.pos || []) next.push(fromRegister(p)); })().catch((e) => problems.push('Christmas shop: ' + e.message)),
+      (async () => { const [o, pay] = await Promise.all([rows(PA.db.from('customer_orders').select('*').order('created_at', { ascending: false }).limit(300)), rows(PA.db.from('customer_order_payments').select('order_id,amount'))]); for (const x of o) next.push(fromWebsite(x, pay)); })().catch((e) => problems.push('Website orders: ' + (e.message || 'unavailable'))),
+      (async () => { const [m, c] = await Promise.all([rows(PA.db.from('manual_business_orders').select('*').order('created_at', { ascending: false }).limit(300)), rows(PA.db.from('customer_contacts').select('id,full_name,phone,email').limit(1000))]); contactsCache = c; for (const x of m) next.push(fromManual(x, c)); })().catch((e) => problems.push('Your added orders: ' + (e.message || 'unavailable'))),
+    ]);
+    const d = window.PersenCC?.data?.() || {};
+    for (const inv of d.invoices || []) {
+      if (inv.status === 'Void') continue;
+      const a = (d.agreements || []).find((x) => x.invoice_id === inv.id && x.status !== 'Voided');
+      if (signedDoc(a)) next.push(fromInvoice(inv, d.payments));
+    }
+    const orders = next.map(finish).sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
+    cache = { at: Date.now(), orders, problems };
+    return cache;
+  })();
+  try { return await inflight; } finally { inflight = null; }
+}
+// Counts for Home and the top of the Orders page.
+function workCounts(orders) {
+  const open = orders.filter((o) => ['new', 'making', 'ready'].includes(o.stage));
+  const owed = orders.filter((o) => o.stage !== 'cancelled' && (o.pay === 'unpaid' || o.pay === 'partial'));
+  return { make: open.filter((o) => o.stage === 'new').length, making: open.filter((o) => o.stage === 'making').length,
+    pickup: open.filter((o) => o.stage === 'ready' && o.ship !== 'Ship').length, ship: open.filter((o) => o.stage === 'ready' && o.ship === 'Ship').length,
+    unpaid: owed.length, owed: Math.round(owed.reduce((n, o) => n + (Number(o.owed) || 0), 0) * 100) / 100 };
+}
+
+// ---------- packing slips (one page per order, items with tick boxes; private notes never printed) ----------
+const escH = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function slipHtml(list) {
+  const page = (o) => {
+    const r = o.raw || {}, addr = r.address || '';
+    const note = o.kind === 'christmas' && r.gift_message ? 'Gift message: ' + r.gift_message : o.kind === 'website' && r.customer_notes ? 'Customer notes: ' + r.customer_notes : '';
+    return `<section class="slip"><header><div><h1>PACKING SLIP</h1><p>Persen Apparel</p></div><div class="num"><strong>${escH(o.number)}</strong><br>${escH(when(o.created))}</div></header>
+      <div class="to"><div><h2>Customer</h2><p><strong>${escH(o.name || 'Customer')}</strong>${o.phone ? '<br>' + escH(o.phone) : ''}${o.email ? '<br>' + escH(o.email) : ''}</p></div>
+      <div><h2>${o.ship === 'Ship' ? 'Ship to' : o.ship ? escH(o.ship) : 'Delivery'}</h2><p>${o.ship === 'Ship' ? escH(addr || 'Address on the order') : o.ship ? 'Customer picks up' : '—'}</p></div></div>
+      <table><thead><tr><th>✓</th><th>Item</th><th>Qty</th></tr></thead><tbody>${(o.lines.length ? o.lines : [{ name: o.what, qty: '' }]).map((l) => `<tr><td class="box">☐</td><td>${escH(l.name)}</td><td>${escH(l.qty)}</td></tr>`).join('')}</tbody></table>
+      <p class="pcs">${o.pieces ? o.pieces + ' piece' + (o.pieces === 1 ? '' : 's') : ''}</p>${note ? `<p class="note">${escH(note)}</p>` : ''}<footer>Thank you for your order!</footer></section>`;
+  };
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Packing slips</title><style>
+    body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0}.slip{padding:28px;page-break-after:always;max-width:720px;margin:auto}
+    header{display:flex;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:10px}h1{margin:0;font-size:22px}h2{font-size:12px;text-transform:uppercase;color:#555;margin:0 0 4px}
+    .num{text-align:right}.to{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:18px 0}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #ccc;padding:8px}
+    .box{width:28px;font-size:18px}.pcs{font-weight:bold}.note{border:1px dashed #999;padding:8px}footer{margin-top:24px;color:#555}
+  </style></head><body>${list.map(page).join('')}</body></html>`;
+}
+function printSlips(list) {
+  const w = window.open('', '_blank');
+  if (!w) return false;
+  w.document.open(); w.document.write(slipHtml(list)); w.document.close();
+  w.focus(); setTimeout(() => { try { w.print(); } catch (_) {} }, 300);
+  return true;
+}
+
 // Sales = money received (paid orders and register sales, less refunds), grouped by the day the order was placed.
 function salesTotals(orders, now = new Date()) {
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -105,115 +236,202 @@ function salesTotals(orders, now = new Date()) {
   return out;
 }
 
+const FILTER_TEST = {
+  active: (o) => ['new', 'making', 'ready'].includes(o.stage), make: (o) => o.stage === 'new', making: (o) => o.stage === 'making',
+  ready: (o) => o.stage === 'ready', pickup: (o) => o.stage === 'ready' && o.ship !== 'Ship', ship: (o) => o.stage === 'ready' && o.ship === 'Ship',
+  unpaid: (o) => o.stage !== 'cancelled' && (o.pay === 'unpaid' || o.pay === 'partial'), done: (o) => o.stage === 'done', all: () => true,
+};
+const PAY_LABEL = { paid: 'Paid', partial: 'Partly paid', unpaid: 'Unpaid' };
+let preset = null;
+function readView() { try { return localStorage.getItem('pa_orders_view') === 'details' ? 'details' : 'compact'; } catch { return 'compact'; } }
+
 function mount() {
   const root = document.getElementById('all-orders-root');
   if (!root || root.dataset.mounted) return;
   root.dataset.mounted = 'true';
   const PA = window.PA;
-  let orders = [], problems = [], filter = 'active', query = '', busy = false, contacts = [];
+  let orders = [], problems = [], filter = preset?.filter || 'active', channel = preset?.channel || 'any', query = '', busy = false, layout = readView();
+  const startCreate = !!preset?.create; preset = null;
+  const picked = new Set(), opened = new Set();
+  const key = (o) => o.kind + ':' + o.id;
   const pending = new Map(); // Christmas actions keep their request id until the result is certain
 
-  const status = E('p', 'Loading all orders…', 'owner-flag'); status.setAttribute('role', 'status');
+  const status = E('p', 'Loading orders…', 'owner-flag'); status.setAttribute('role', 'status');
   const head = E('div', null, 'ao-head');
-  const title = E('h2', 'All Orders');
-  const addBtn = E('button', '+ Add an order', 'btn primary'); addBtn.type = 'button';
+  const title = E('h2', 'Orders');
+  const addBtn = E('button', '+ Create order', 'btn primary'); addBtn.type = 'button';
+  const layoutBtn = E('button', '', 'btn ghost sm'); layoutBtn.type = 'button'; layoutBtn.dataset.aoLayout = '';
   const refresh = E('button', 'Refresh', 'btn ghost sm'); refresh.type = 'button';
-  head.append(title, addBtn, refresh);
+  head.append(title, addBtn, layoutBtn, refresh);
+  const work = E('div', null, 'ao-work'); work.setAttribute('aria-label', 'What to do');
+  const tabs = E('div', null, 'ao-chips'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Show');
+  const TABS = [['active', 'Open'], ['make', 'To make'], ['making', 'Making'], ['ready', 'Ready'], ['unpaid', 'Unpaid'], ['done', 'Done'], ['all', 'All']];
+  for (const [k, label] of TABS) { const b = E('button', label, 'ao-chip'); b.type = 'button'; b.dataset.filter = k; tabs.append(b); }
+  const tools = E('div', null, 'ao-tools');
   const search = E('input'); search.type = 'search'; search.className = 'field ao-search'; search.placeholder = 'Search name, phone, item or order #'; search.setAttribute('aria-label', 'Search orders');
-  const chips = E('div', null, 'ao-chips'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Show');
-  const FILTERS = [['active', 'To do'], ['all', 'All'], ['regorder', 'Register orders'], ['christmas', 'Christmas'], ['website', 'Website'], ['manual', 'Added by you'], ['register', 'In person'], ['done', 'Done']];
-  for (const [k, label] of FILTERS) { const b = E('button', label, 'ao-chip'); b.type = 'button'; b.dataset.filter = k; chips.append(b); }
+  const chan = E('select'); chan.className = 'field ao-channel'; chan.setAttribute('aria-label', 'Where the order came from');
+  for (const [k, label] of [['any', 'All channels'], ['regorder', 'Register orders'], ['christmas', 'Christmas shop'], ['website', 'Website'], ['invoice', 'Invoices & estimates'], ['manual', 'Added by you'], ['register', 'In person']]) { const op = E('option', label); op.value = k; chan.append(op); }
+  chan.value = channel;
+  tools.append(search, chan);
+  const bulk = E('div', null, 'ao-bulk'); bulk.hidden = true; bulk.setAttribute('role', 'region'); bulk.setAttribute('aria-label', 'Selected orders');
   const sales = E('section', null, 'ao-sales'); sales.setAttribute('aria-label', 'Sales totals');
   const formBox = E('div'); formBox.hidden = true;
   const list = E('div', null, 'ao-list');
-  root.replaceChildren(head, E('p', 'Every order in one place: register orders (pickup or ship), Christmas shop, website, ones you added, and in-person sales. Newest first.', 'owner-mini'), sales, search, chips, status, formBox, list);
-
-  async function token() {
-    if (!PA?.ready) throw Error('Account connection unavailable.');
-    const { data, error } = await PA.db.auth.getSession();
-    if (error || !data?.session?.access_token) throw Error('Sign in again to load Christmas orders.');
-    return data.session.access_token;
-  }
-  async function seasonal(path, body) {
-    const r = await fetch(SEASONAL + '/' + path, { method: body ? 'POST' : 'GET', cache: 'no-store', redirect: 'error',
-      headers: { Authorization: 'Bearer ' + await token(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
-    let data; try { data = await r.json(); } catch { data = null; }
-    if (!r.ok) { const e = Error(typeof data?.error === 'string' ? data.error : 'Christmas shop unavailable.'); e.status = r.status; throw e; }
-    return data;
-  }
-  async function regOrders(path, body) {
-    const r = await fetch(REG_ORDERS + '/' + path, { method: body ? 'POST' : 'GET', cache: 'no-store', redirect: 'error',
-      headers: { Authorization: 'Bearer ' + await token(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
-    let data; try { data = await r.json(); } catch { data = null; }
-    if (!r.ok) throw Error(typeof data?.error === 'string' ? data.error : 'Register orders unavailable.');
-    return data;
-  }
-  const rows = async (q) => { const { data, error } = await q; if (error) throw error; return data || []; };
+  root.replaceChildren(head, work, tabs, tools, bulk, status, formBox, list, E('h3', 'Sales', 'ao-sales-title'), sales);
 
   async function load() {
-    if (busy) return; busy = true; status.textContent = 'Loading all orders…';
-    const next = []; problems = [];
-    const jobs = [
-      (async () => { const d = await regOrders('list'); for (const o of Array.isArray(d) ? d : []) next.push(fromRegisterOrder(o)); })().catch((e) => problems.push('Register orders: ' + e.message)),
-      (async () => { const d = await seasonal('dashboard'); for (const o of d.online || []) next.push(fromChristmas(o)); for (const p of d.pos || []) next.push(fromRegister(p)); })().catch((e) => problems.push('Christmas shop: ' + e.message)),
-      (async () => { const [o, pay] = await Promise.all([rows(PA.db.from('customer_orders').select('*').order('created_at', { ascending: false }).limit(300)), rows(PA.db.from('customer_order_payments').select('order_id,amount'))]); for (const x of o) next.push(fromWebsite(x, pay)); })().catch((e) => problems.push('Website orders: ' + (e.message || 'unavailable'))),
-      (async () => { const [m, c] = await Promise.all([rows(PA.db.from('manual_business_orders').select('*').order('created_at', { ascending: false }).limit(300)), rows(PA.db.from('customer_contacts').select('id,full_name,phone,email').limit(1000))]); contacts = c; for (const x of m) next.push(fromManual(x, c)); })().catch((e) => problems.push('Your added orders: ' + (e.message || 'unavailable'))),
-    ];
-    await Promise.all(jobs);
+    if (busy) return; busy = true; status.textContent = 'Loading orders…';
+    const got = await loadAll(true);
     if (!root.isConnected) return;
-    orders = next.sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
+    orders = got.orders; problems = got.problems;
+    const keys = new Set(orders.map(key)); for (const k of [...picked]) if (!keys.has(k)) picked.delete(k);
     busy = false; draw();
   }
 
   function visible() {
-    const q = query.trim().toLowerCase(), qd = digits(q);
+    const q = query.trim().toLowerCase(), qd = digits(q), test = FILTER_TEST[filter] || FILTER_TEST.active;
     return orders.filter((o) => {
-      if (filter === 'active' && !['new', 'making', 'ready'].includes(o.stage)) return false;
-      if (filter === 'done' && o.stage !== 'done') return false;
-      if (['christmas', 'website', 'manual', 'register', 'regorder'].includes(filter) && o.kind !== filter) return false;
+      if (!test(o)) return false;
+      if (channel !== 'any' && o.kind !== channel) return false;
       if (!q) return true;
-      const hay = [o.name, o.what, o.email, o.status, String(o.id).slice(0, 8)].join(' ').toLowerCase();
+      const hay = [o.name, o.what, o.email, o.status, o.number, String(o.id).slice(0, 8)].join(' ').toLowerCase();
       return hay.includes(q) || (qd.length >= 3 && digits(o.phone).includes(qd));
     });
   }
 
   function draw() {
-    for (const b of chips.children) b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
-    const shown = visible();
-    const todo = orders.filter((o) => ['new', 'making', 'ready'].includes(o.stage)).length;
-    title.textContent = 'All Orders (' + orders.length + ')';
+    for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
+    layoutBtn.textContent = layout === 'details' ? '☰ Compact list' : '▤ Show details';
+    const shown = visible(), c = workCounts(orders);
+    title.textContent = 'Orders (' + orders.length + ')';
+    const w = (f, label, n, sub, tone) => { const b = E('button', null, 'ao-work-tile' + (tone && n ? ' ' + tone : '') + (filter === f ? ' active' : '')); b.type = 'button'; b.dataset.filter = f; b.append(E('span', label), E('strong', n), E('small', sub)); return b; };
+    work.replaceChildren(w('make', '🧵 To make', String(c.make), 'not started', 'warn'), w('making', '🖨 Making', String(c.making), 'in progress'),
+      w('pickup', '🛍 Ready for pickup', String(c.pickup), 'waiting for the customer', 'good'), w('ship', '📦 To ship', String(c.ship), 'packed, needs shipping', 'warn'),
+      w('unpaid', '💵 Unpaid', usd(c.owed), c.unpaid + ' order' + (c.unpaid === 1 ? '' : 's'), 'bad'));
     const tot = salesTotals(orders);
     const tile = (label, x) => { const d = E('div', null, 'ao-tile'); d.append(E('span', label, 'ao-tile-label'), E('strong', usd(x.amount), 'ao-tile-amount'), E('span', x.count + ' paid order' + (x.count === 1 ? '' : 's'), 'ao-tile-sub')); return d; };
     sales.replaceChildren(tile('Today', tot.today), tile('Last 7 days', tot.week), tile('This month', tot.month), tile('🎄 Christmas shop (all)', tot.christmas),
       E('p', 'Money received: paid orders and in-person sales, less refunds. Unpaid orders are not counted.' + (problems.length ? ' Some orders did not load, so these may be low.' : ''), 'ao-sales-note'));
+    const todo = c.make + c.making + c.pickup + c.ship;
     status.textContent = (problems.length ? '⚠ Some orders could not load: ' + problems.join(' · ') + '. ' : '') + todo + ' order(s) to do.';
     list.replaceChildren(...(shown.length ? shown.map(card) : [E('div', filter === 'active' ? 'Nothing to do right now. Tap "All" to see every order.' : 'No orders match.', 'owner-empty')]));
+    drawBulk();
   }
 
   function button(label, cls, fn) { const b = E('button', label, 'btn ' + (cls || 'ghost') + ' sm'); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  const kindLabel = (o) => o.kind === 'invoice' ? (o.raw.document_type === 'Estimate' ? '📄 Estimate' : '📄 Invoice') : KIND_LABEL[o.kind];
+  function stageText(o) {
+    if (o.stage === 'ready') return o.ship === 'Ship' ? 'Packed · to ship' : o.ship === 'Delivery' ? 'Ready to deliver' : 'Ready for pickup';
+    return STAGE_LABEL[o.stage];
+  }
 
   function card(o) {
-    const a = E('article', null, 'ao-card ao-' + o.stage);
-    const top = E('div', null, 'ao-top');
-    const who = E('div'); who.append(E('strong', (o.name || 'Customer') + (o.total != null ? ' — ' + usd(o.total) : ''), 'ao-name'), E('div', KIND_LABEL[o.kind] + ' · #' + String(o.id).slice(0, 8).toUpperCase() + (o.created ? ' · ' + when(o.created) : ''), 'ao-sub'));
-    top.append(who, E('span', STAGE_LABEL[o.stage] + (o.status && o.status !== STAGE_LABEL[o.stage] ? ' · ' + o.status : ''), 'ao-pill ao-pill-' + o.stage));
-    a.append(top, E('p', o.what, 'ao-what'));
+    const k = key(o), open = layout === 'details' || opened.has(k);
+    const a = E('article', null, 'ao-card ao-' + o.stage); a.dataset.key = k;
+    const row = E('div', null, 'ao-rowmain');
+    const pick = E('input'); pick.type = 'checkbox'; pick.className = 'ao-pick'; pick.checked = picked.has(k); pick.setAttribute('aria-label', 'Select order ' + o.number);
+    pick.addEventListener('change', () => { if (pick.checked) picked.add(k); else picked.delete(k); drawBulk(); });
+    const sum = E('button', null, 'ao-open'); sum.type = 'button'; sum.setAttribute('aria-expanded', String(open));
+    const num = E('span', null, 'ao-num'); num.append(E('strong', o.number), E('small', kindLabel(o) + (o.created ? ' · ' + when(o.created) : '')));
+    const who = E('span', null, 'ao-cust'); who.append(E('strong', (o.name || 'Customer') + (o.total != null ? ' — ' + usd(o.total) : ''), 'ao-name'), E('small', o.what, 'ao-what'));
+    const badges = E('span', null, 'ao-badges');
+    if (o.pay) badges.append(E('span', PAY_LABEL[o.pay], 'ao-pill ao-pay-' + o.pay));
+    badges.append(E('span', stageText(o) + (o.status && !['Ready', 'Received', STAGE_LABEL[o.stage]].includes(o.status) && o.stage !== 'ready' ? ' · ' + o.status : ''), 'ao-pill ao-pill-' + o.stage));
+    if (o.ship) badges.append(E('span', o.ship === 'Ship' ? '🚚 Ship' : o.ship === 'Delivery' ? '🚗 Delivery' : '🛍 Pickup', 'ao-pill ao-ship'));
+    sum.append(num, who, badges);
+    sum.addEventListener('click', () => { if (layout === 'details') return; if (opened.has(k)) opened.delete(k); else opened.add(k); const fresh = card(o); a.replaceWith(fresh); });
+    const quick = E('div', null, 'ao-quick');
+    const first = open ? null : actionsFor(o).find((b) => b.classList.contains('primary'));
+    if (first) quick.append(first);
+    row.append(pick, sum, quick);
+    a.append(row);
+    if (!open) return a;
+    const det = E('div', null, 'ao-detail');
+    if (o.lines.length) { const ul = E('ul', null, 'ao-lines'); for (const l of o.lines) ul.append(E('li', l.name + ' ×' + l.qty)); det.append(ul); }
     const facts = [o.paidText, o.fulfillment].filter(Boolean).join(' · ');
-    if (facts) a.append(E('p', facts, 'ao-facts'));
-    if (o.notes) a.append(E('p', o.notes, 'ao-notes'));
+    if (facts) det.append(E('p', facts, 'ao-facts'));
+    if (o.notes) det.append(E('p', o.notes, 'ao-notes'));
     const contact = E('div', null, 'ao-actions');
     const ph = goodPhone(o.phone), em = goodEmail(o.email);
     if (ph) { const c = E('a', '📞 Call', 'btn ghost sm'); c.href = 'tel:' + ph; const t = E('a', '💬 Text', 'btn ghost sm'); t.href = 'sms:' + ph; contact.append(c, t); }
-    if (em) { const m = E('a', '✉️ Email', 'btn ghost sm'); m.href = 'mailto:' + em + '?subject=' + encodeURIComponent('Your Persen Apparel order #' + String(o.id).slice(0, 8).toUpperCase()); contact.append(m); }
-    if (window.PersenReceiptPrint && o.kind !== 'register') contact.append(button('🧾 Print', 'ghost', () => window.PersenReceiptPrint.open(o.kind === 'website' ? 'order' : o.kind === 'manual' ? 'manual-order' : 'christmas', o.raw)));
-    if (contact.children.length) a.append(contact);
+    if (em) { const m = E('a', '✉️ Email', 'btn ghost sm'); m.href = 'mailto:' + em + '?subject=' + encodeURIComponent('Your Persen Apparel order ' + o.number); contact.append(m); }
+    if (o.kind !== 'register') contact.append(button('📦 Packing slip', 'ghost', () => { if (!printSlips([o])) status.textContent = 'Allow pop-ups for this site to print packing slips.'; }));
+    if (window.PersenReceiptPrint && o.kind !== 'register') contact.append(button('🧾 Print', 'ghost', () => window.PersenReceiptPrint.open(o.kind === 'website' ? 'order' : o.kind === 'manual' ? 'manual-order' : o.kind === 'invoice' ? 'invoice' : 'christmas', o.raw)));
+    if (contact.children.length) det.append(contact);
     const acts = actionsFor(o);
-    if (acts.length) { const row = E('div', null, 'ao-actions ao-status'); row.append(...acts); a.append(row); }
+    if (acts.length) { const r = E('div', null, 'ao-actions ao-status'); r.append(...acts); det.append(r); }
+    a.append(det);
     return a;
+  }
+
+  // ---------- several orders at once ----------
+  function drawBulk() {
+    const sel = orders.filter((o) => picked.has(key(o)));
+    bulk.hidden = !sel.length;
+    if (!sel.length) { bulk.replaceChildren(); return; }
+    bulk.replaceChildren(E('strong', sel.length + ' selected'),
+      button('📦 Print packing slips', 'primary', () => { if (!printSlips(sel.filter((o) => o.kind !== 'register'))) status.textContent = 'Allow pop-ups for this site to print packing slips.'; }),
+      button('🖨 Making', 'ghost', () => bulkMove(sel, 'making')), button('✅ Ready', 'ghost', () => bulkMove(sel, 'ready')), button('🎉 Done', 'ghost', () => bulkMove(sel, 'done')),
+      button('Clear', 'ghost', () => { picked.clear(); draw(); }));
+  }
+  // What one bulk step means for each kind. Christmas orders and shipped register orders need their own screens (payment, tracking).
+  function stepFor(o, step) {
+    if (o.kind === 'website' || o.kind === 'manual') return { table: o.kind === 'website' ? 'customer_orders' : 'manual_business_orders', status: { making: 'In production', ready: 'Ready for pickup', done: 'Completed' }[step] };
+    if (o.kind === 'invoice') return { stage: { making: 'printing', ready: 'ready', done: o.ship === 'Ship' ? 'shipped' : 'picked_up' }[step] };
+    if (o.kind === 'regorder' && o.raw.status !== 'cancelled') {
+      if (step === 'ready' && o.raw.status === 'received') return { reg: 'ready' };
+      if (step === 'done' && o.raw.fulfillment !== 'shipping' && ['received', 'ready'].includes(o.raw.status)) return { reg: 'picked_up' };
+    }
+    return null;
+  }
+  async function bulkMove(sel, step) {
+    if (busy) return;
+    const can = sel.filter((o) => stepFor(o, step)), skip = sel.length - can.length;
+    const word = { making: 'Making', ready: 'Ready', done: 'Done' }[step];
+    if (!can.length) { status.textContent = 'None of the selected orders can be moved to ' + word + ' from here. Christmas orders and shipping need their own buttons.'; return; }
+    if (!window.confirm('Move ' + can.length + ' order' + (can.length === 1 ? '' : 's') + ' to ' + word + '?' + (skip ? ' (' + skip + ' skipped: Christmas orders, shipping and in-person sales use their own buttons.)' : ''))) return;
+    busy = true; status.textContent = 'Saving…';
+    let ok = 0; const bad = [];
+    for (const o of can) {
+      const s = stepFor(o, step);
+      try {
+        if (s.reg) { const saved = await regOrders('update', { id: o.raw.id, status: s.reg }); if (!saved || saved.id !== o.raw.id) throw Error('not confirmed'); }
+        else {
+          const q = s.stage ? PA.db.from('business_invoices').update({ production_stage: s.stage }).eq('id', o.id) : PA.db.from(s.table).update({ status: s.status }).eq('id', o.id);
+          const { data, error } = await q.select('id'); if (error) throw error; if (!data || data.length !== 1) throw Error('not confirmed');
+        }
+        if (s.stage) { const inv = (window.PersenCC?.data?.().invoices || []).find((x) => x.id === o.id); if (inv) inv.production_stage = s.stage; }
+        ok++; picked.delete(key(o));
+      } catch (e) { bad.push(o.number + ' (' + (e.message || 'error') + ')'); }
+    }
+    busy = false; await load();
+    status.textContent = 'Saved ' + ok + '.' + (bad.length ? ' Not saved: ' + bad.join(', ') + '.' : '') + ' ' + status.textContent;
+  }
+
+  async function setStage(o, stage) {
+    if (busy || !uuid.test(o.id) || !['approved', 'printing', 'ready', 'picked_up', 'shipped'].includes(stage)) return;
+    busy = true; status.textContent = 'Saving…';
+    try {
+      const { data, error } = await PA.db.from('business_invoices').update({ production_stage: stage }).eq('id', o.id).select('id');
+      if (error) throw error; if (!data || data.length !== 1) throw Error('The change was not confirmed.');
+      const inv = (window.PersenCC?.data?.().invoices || []).find((x) => x.id === o.id); if (inv) inv.production_stage = stage;
+      busy = false; await load(); status.textContent = 'Saved. ' + status.textContent;
+    } catch (e) { busy = false; status.textContent = 'Not saved: ' + (e.message || 'error') + '. Refresh to check.'; }
   }
 
   function actionsFor(o) {
     if (o.kind === 'register') return [];
+    if (o.kind === 'invoice') {
+      const st = o.raw.production_stage || 'approved', out = [];
+      if (st === 'approved') out.push(button('🖨 Start making', 'primary', () => setStage(o, 'printing')));
+      if (st === 'printing') out.push(button('📦 Ready', 'primary', () => setStage(o, 'ready')));
+      if (st === 'ready') out.push(button('🎉 Picked up', 'primary', () => setStage(o, 'picked_up')), button('🚚 Shipped', 'primary', () => setStage(o, 'shipped')));
+      if (st !== 'approved') out.push(button('↩ Back a step', 'ghost', () => setStage(o, { printing: 'approved', ready: 'printing', picked_up: 'ready', shipped: 'ready' }[st])));
+      const page = o.raw.document_type === 'Estimate' ? 'estimates' : 'invoices';
+      if (o.pay === 'unpaid' || o.pay === 'partial') out.push(button('💵 Record payment', 'ghost', () => window.PersenCC?.go(page)));
+      out.push(button('📄 Open ' + (page === 'estimates' ? 'estimate' : 'invoice'), 'ghost', () => window.PersenCC?.go(page)));
+      return out;
+    }
     if (o.kind === 'regorder') {
       const r = o.raw, ship = r.fulfillment === 'shipping', out = [];
       if (r.status === 'received') out.push(button(ship ? '📦 Packed, ready to ship' : '📦 Ready for pickup', 'primary', () => regUpdate(o, { status: 'ready' }, ship ? 'Mark ' + r.order_number + ' packed and ready to ship?' : 'Mark ' + r.order_number + ' ready for pickup?')));
@@ -274,7 +492,7 @@ function mount() {
 
   async function setStatus(o, table, next) {
     if (busy || !STATUSES.includes(next)) return;
-    if (!window.confirm('Change ' + (o.name || 'this order') + ' to "' + next + '"?')) return;
+    if (next === 'Cancelled' && !window.confirm('Cancel the order for ' + (o.name || 'this customer') + '?')) return;
     busy = true; status.textContent = 'Saving…';
     try {
       const { data, error } = await PA.db.from(table).update({ status: next }).eq('id', o.id).select('id');
@@ -371,9 +589,15 @@ function mount() {
 
   addBtn.addEventListener('click', () => openForm(null));
   refresh.addEventListener('click', () => load());
+  layoutBtn.addEventListener('click', () => { layout = layout === 'details' ? 'compact' : 'details'; try { localStorage.setItem('pa_orders_view', layout); } catch {} draw(); });
   search.addEventListener('input', () => { query = search.value; draw(); });
-  chips.addEventListener('click', (e) => { const b = e.target.closest('[data-filter]'); if (!b) return; filter = b.dataset.filter; draw(); });
+  chan.addEventListener('change', () => { channel = chan.value; draw(); });
+  const pickFilter = (e) => { const b = e.target.closest('[data-filter]'); if (!b) return; filter = b.dataset.filter; draw(); };
+  tabs.addEventListener('click', pickFilter); work.addEventListener('click', pickFilter);
   load();
+  if (startCreate) openForm(null);
 }
-window.PersenAllOrders = { salesTotals, mount, parseNotes, buildNotes };
+// Open the Orders page on one tab (used by Home).
+function show(filter, channel, create) { preset = { filter: FILTER_TEST[filter] ? filter : 'active', channel: channel || 'any', create: !!create }; window.PersenCC?.go('all-orders'); }
+window.PersenAllOrders = { salesTotals, mount, parseNotes, buildNotes, loadAll, workCounts, show, slipHtml, fromInvoice, finish };
 })();
