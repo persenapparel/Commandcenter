@@ -74,3 +74,34 @@
 .wf-bd-orders{margin:8px 0 0;padding-left:18px}
 .wf-bad{color:#b91c1c}
 @media (max-width:700px){.wf-item-row{grid-template-columns:1fr 1fr}.wf-item-row [data-x="name"]{grid-column:1/-1}.wf-use{grid-template-columns:18px 1fr 80px}.wf-use .wf-use-cost{grid-column:2}}
+/* 🛒 Log supplies */
+.wf-dialog.wf-wide{width:min(900px,96vw)}
+.wf-sup-top{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.wf-sup{border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin:10px 0;display:grid;gap:8px;min-width:0}
+.wf-sup legend{font-weight:800;color:#0c2547;padding:0 6px}
+.wf-sup-rows{display:grid;gap:10px}
+.wf-sup-row{border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:8px;display:grid;gap:8px}
+.wf-sup-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.wf-sup-line select[data-x="garment"]{flex:2 1 220px}
+.wf-sup-line .wf-sup-color,.wf-sup-line [data-x="gname"],.wf-sup-line [data-x="tname"]{flex:1 1 120px}
+.wf-sizes{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+.wf-sizes label,.wf-unit-costs label,.wf-inline{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:700;color:#475569;text-align:center}
+.wf-sizes input{text-align:center;padding:6px 2px;min-width:0}
+.wf-unit-costs{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.wf-unit-costs input,.wf-inline input{width:90px}
+.wf-row-sum{margin-left:auto;color:#0c2547}
+.wf-sup-sum{margin:0;font-weight:700;color:#0c2547}
+.wf-sup-sum:empty{display:none}
+.wf-fees{max-width:280px}
+.wf-sizes [hidden],.wf-unit-costs [hidden],.wf-sup-line [hidden]{display:none!important}
+.mn-head-btns{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:640px){.wf-sizes{grid-template-columns:repeat(5,minmax(0,1fr))}.wf-sup-top{grid-template-columns:1fr}}
+.wf-sup-line .field{width:auto}
+.wf-sup-line select[data-x="ttype"]{flex:1 1 200px}
+.wf-sup-line select[data-x="ft"]{flex:0 0 96px}
+.wf-sup > .ao-field:first-of-type .field{max-width:320px}
+.wf-sup-row,.wf-sizes,.wf-sizes label{min-width:0}
+.wf-sizes input{width:100%;box-sizing:border-box}
+@media (max-width:640px){.wf-dialog{padding:14px}.wf-sizes{grid-template-columns:repeat(4,minmax(0,1fr))}.wf-unit-costs input,.wf-inline input{width:72px}.wf-sup{padding:8px}.wf-sup-row{padding:6px}.wf-sup-sum{font-size:14px}}
+.wf-sup,.wf-sup-rows,.wf-sup-row{grid-template-columns:minmax(0,1fr)}
+.wf-sup-line select,.wf-sup-line input{min-width:0;max-width:100%}

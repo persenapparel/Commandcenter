@@ -2,6 +2,15 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-14 (late): Simpler Command Center, Log supplies
+- **Fix:** tapping an order on Drafts & approvals or the Production board opened the Invoices page. It now opens the order screen. Invoices and estimates that are not signed yet are in Orders under **✍️ Waiting**, so every order opens the same way.
+- **Fix:** Home could show nothing but "More numbers and alerts" until you switched pages. It now draws as soon as the page loads.
+- **Shorter menu:** one line per section (Home, Orders, Customers, Money, Products, Website, Reports & apps). A section's pages show when you are in it. Drafts & approvals and Website orders left the menu: Orders → Waiting and the order screen cover them, and both pages still open from links.
+- **Orders page:** the six count tiles are gone; the tabs carry the counts (Open, Waiting, Unpaid, Done, All; Rush and Late only when there are some). Details view removed (tap an order instead). Sales totals fold away. Turnaround and Refresh are small ⚙ and ↻ buttons.
+- **Order screen:** the checklist sits under "What to make"; Priority & dates, Update the customer, Notes and Costs & profit fold away with a one-line summary (they stay as you left them).
+- **🛒 Log supplies** (Orders, Home, Money, and on each order): pick the garment and type how many of each size; costs fill in from Pricing (S–XL, 2XL, 3XL+), change any that differ. Add gang sheets by length (price from your Ninja rates) or other transfers. Type the shipping and tax from each receipt. It saves one expense per receipt (blanks, transfers) with every line, and when it is for an order, the exact cost goes to that order.
+- No database changes.
+
 ## 2026-12-14 (night): Order screen and exact expense breakdown
 - **Tap an order** to open its own screen: everything in the order, a **progress bar**, counters for each piece (− / + / ✓ All), a **checklist** of steps (in-house or outsourced steps, add your own), priority and dates, **notes**, and **📣 Send the customer an update** (text, email or copy; each send is logged in the notes). It also shows what the order cost and its profit.
 - Orders in the list show a small progress bar once work has started.

@@ -45,7 +45,7 @@ function stageOf(kind, status) {
   if (status === 'Cancelled') return 'cancelled';
   return 'new';
 }
-const STAGE_LABEL = { new: 'To make', making: 'Making', ready: 'Ready', done: 'Done', cancelled: 'Cancelled' };
+const STAGE_LABEL = { waiting: '✍️ Waiting for approval', new: 'To make', making: 'Making', ready: 'Ready', done: 'Done', cancelled: 'Cancelled' };
 const KIND_LABEL = { christmas: '🎄 Christmas shop', website: '🌐 Website', manual: '✍️ Added by you', register: '🧾 In person', regorder: '📦 Register order' };
 
 function fromChristmas(o) {
@@ -91,7 +91,7 @@ function fromRegisterOrder(o) {
 
 // Signed invoices and estimates are orders too: their production step lives in production_stage.
 const INV_STAGE = { approved: 'new', printing: 'making', ready: 'ready', picked_up: 'done', shipped: 'done' };
-function fromInvoice(inv, payments) {
+function fromInvoice(inv, payments, waiting) {
   const est = inv.document_type === 'Estimate', total = Number(inv.total || 0);
   const paid = Math.round((payments || []).filter((p) => p.invoice_id === inv.id).reduce((n, p) => n + Number(p.amount || 0), 0) * 100) / 100;
   const st = inv.production_stage || 'approved';
@@ -100,7 +100,7 @@ function fromInvoice(inv, payments) {
     what: lines.map((l) => l.name + ' ×' + l.qty).join(', ') || (est ? 'Estimate' : 'Invoice'), total: total || null,
     paidText: est ? 'Estimate (signed)' : paid >= total && total > 0 ? 'Paid' : paid > 0 ? 'Paid ' + usd(paid) + ' of ' + usd(total) : 'Not paid yet',
     pay: est ? '' : paid >= total && total > 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid', owed: est ? 0 : Math.max(0, total - paid),
-    fulfillment: inv.due_date ? 'Due ' + inv.due_date : '', status: st === 'shipped' ? 'Shipped' : st === 'picked_up' ? 'Picked up' : '', stage: INV_STAGE[st] || 'new',
+    fulfillment: inv.due_date ? 'Due ' + inv.due_date : '', status: waiting ? (inv.status === 'Draft' ? 'Draft' : 'Not signed yet') : st === 'shipped' ? 'Shipped' : st === 'picked_up' ? 'Picked up' : '', stage: waiting ? 'waiting' : INV_STAGE[st] || 'new',
     notes: '', received: 0, lines, raw: inv };
 }
 // The same few facts for every kind of order, so one list can show them side by side.
@@ -204,7 +204,7 @@ async function saveMeta(o, patch) {
 async function trackStages(orders) {
   if (!metaState.ready) return;
   const now = new Date().toISOString();
-  const rowsToSave = orders.filter((o) => o.kind !== 'register' && (o.meta.stage ? o.meta.stage !== o.stage : ['making', 'ready'].includes(o.stage)))
+  const rowsToSave = orders.filter((o) => o.kind !== 'register' && o.stage !== 'waiting' && (o.meta.stage ? o.meta.stage !== o.stage : ['making', 'ready'].includes(o.stage)))
     .map((o) => ({ order_kind: o.kind, order_ref: String(o.id), stage: o.stage, stage_at: now, updated_at: now })).slice(0, 200);
   if (!rowsToSave.length) return;
   try {
@@ -271,7 +271,7 @@ async function loadAll(force) {
     for (const inv of d.invoices || []) {
       if (inv.status === 'Void') continue;
       const a = (d.agreements || []).find((x) => x.invoice_id === inv.id && x.status !== 'Voided');
-      if (signedDoc(a)) next.push(fromInvoice(inv, d.payments));
+      next.push(fromInvoice(inv, d.payments, !signedDoc(a))); // not signed yet = Waiting for approval
     }
     const orders = next.map(finish).map(applyMeta).sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
     await trackStages(orders); orders.forEach(applyMeta);
@@ -283,11 +283,12 @@ async function loadAll(force) {
 // Counts for Home and the top of the Orders page.
 function workCounts(orders) {
   const open = orders.filter((o) => ['new', 'making', 'ready'].includes(o.stage));
-  const owed = orders.filter((o) => o.stage !== 'cancelled' && (o.pay === 'unpaid' || o.pay === 'partial'));
+  const owed = orders.filter((o) => o.stage !== 'cancelled' && o.stage !== 'waiting' && (o.pay === 'unpaid' || o.pay === 'partial'));
   return { make: open.filter((o) => o.stage === 'new').length, making: open.filter((o) => o.stage === 'making').length,
     pickup: open.filter((o) => o.stage === 'ready' && o.ship !== 'Ship').length, ship: open.filter((o) => o.stage === 'ready' && o.ship === 'Ship').length,
     unpaid: owed.length, owed: Math.round(owed.reduce((n, o) => n + (Number(o.owed) || 0), 0) * 100) / 100,
-    late: open.filter((o) => o.eta && (o.eta.late || o.eta.risk)).length, rush: open.filter((o) => o.meta?.priority === 'rush').length };
+    late: open.filter((o) => o.eta && (o.eta.late || o.eta.risk)).length, rush: open.filter((o) => o.meta?.priority === 'rush').length,
+    waiting: orders.filter((o) => o.stage === 'waiting').length, open: open.length };
 }
 
 // ---------- packing slips (one page per order, items with tick boxes; private notes never printed) ----------
@@ -336,7 +337,7 @@ function salesTotals(orders, now = new Date()) {
 const FILTER_TEST = {
   active: (o) => ['new', 'making', 'ready'].includes(o.stage), make: (o) => o.stage === 'new', making: (o) => o.stage === 'making',
   ready: (o) => o.stage === 'ready', pickup: (o) => o.stage === 'ready' && o.ship !== 'Ship', ship: (o) => o.stage === 'ready' && o.ship === 'Ship',
-  unpaid: (o) => o.stage !== 'cancelled' && (o.pay === 'unpaid' || o.pay === 'partial'), done: (o) => o.stage === 'done', all: () => true,
+  unpaid: (o) => o.stage !== 'cancelled' && o.stage !== 'waiting' && (o.pay === 'unpaid' || o.pay === 'partial'), waiting: (o) => o.stage === 'waiting', done: (o) => o.stage === 'done', all: () => true,
   late: (o) => ['new', 'making', 'ready'].includes(o.stage) && !!o.eta && (o.eta.late || o.eta.risk),
   rush: (o) => ['new', 'making', 'ready'].includes(o.stage) && o.meta?.priority === 'rush',
 };
@@ -368,7 +369,7 @@ function updateText(o, p) {
   const made = p && p.total && p.done ? ' (' + p.done + ' of ' + p.total + ' pieces done)' : '';
   return 'Hi ' + first + ', a quick update on your Persen Apparel order ' + o.number + ': it is ' + (o.stage === 'making' ? 'being made now' + made : 'in line to be made') + ' and ' + d + '. Thank you!';
 }
-let preset = null;
+let preset = null, api = null;
 function readView() { try { const v = localStorage.getItem('pa_orders_view'); return v === 'details' || v === 'board' ? v : 'compact'; } catch { return 'compact'; } }
 
 function mount() {
@@ -377,24 +378,25 @@ function mount() {
   root.dataset.mounted = 'true';
   const PA = window.PA;
   let orders = [], problems = [], planReady = false, filter = preset?.filter || 'active', channel = preset?.channel || 'any', query = '', busy = false, layout = readView();
-  const startCreate = !!preset?.create; preset = null;
+  const startCreate = !!preset?.create;
   const picked = new Set();
   const key = (o) => o.kind + ':' + o.id;
   const pending = new Map(); // Christmas actions keep their request id until the result is certain
 
-  const status = E('p', 'Loading orders…', 'owner-flag'); status.setAttribute('role', 'status');
+  const status = E('p', 'Loading orders…', 'ao-status-line'); status.setAttribute('role', 'status');
   const head = E('div', null, 'ao-head');
-  const title = E('h2', 'Orders');
-  const addBtn = E('button', '+ Create order', 'btn primary'); addBtn.type = 'button';
+  const title = E('h2', 'Orders'); title.className = 'ao-title sr-only';
+  const addBtn = E('button', '+ Create order', 'btn primary sm'); addBtn.type = 'button';
+  const supBtn = E('button', '🛒 Log supplies', 'btn ghost sm'); supBtn.type = 'button'; supBtn.title = 'Blanks and transfers you bought: sizes, how many, cost. The app works out the cost per order.';
   const views = E('div', null, 'ao-views'); views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'View');
-  for (const [k, label] of [['compact', '☰ List'], ['details', '▤ Details'], ['board', '▦ Board']]) { const b = E('button', label, 'ao-view'); b.type = 'button'; b.dataset.aoLayout = k; views.append(b); }
-  const turnBtn = E('button', '⚙ Turnaround', 'btn ghost sm'); turnBtn.type = 'button';
-  const refresh = E('button', 'Refresh', 'btn ghost sm'); refresh.type = 'button';
-  head.append(title, addBtn, views, turnBtn, refresh);
-  const work = E('div', null, 'ao-work'); work.setAttribute('aria-label', 'What to do');
+  for (const [k, label] of [['compact', '☰ List'], ['board', '▦ Board']]) { const b = E('button', label, 'ao-view'); b.type = 'button'; b.dataset.aoLayout = k; views.append(b); }
+  const turnBtn = E('button', '⚙', 'btn ghost sm'); turnBtn.type = 'button'; turnBtn.setAttribute('aria-label', 'Turnaround times'); turnBtn.title = 'Turnaround times';
+  const refresh = E('button', '↻', 'btn ghost sm'); refresh.type = 'button'; refresh.setAttribute('aria-label', 'Refresh'); refresh.title = 'Refresh';
+  head.append(title, addBtn, supBtn, views, turnBtn, refresh);
+  const work = E('div'); work.hidden = true; // (older layout: tiles; the tabs below carry the counts now)
   const tabs = E('div', null, 'ao-chips'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Show');
-  const TABS = [['active', 'Open'], ['rush', '🔥 Rush'], ['late', '⚠ Late'], ['make', 'To make'], ['making', 'Making'], ['ready', 'Ready'], ['unpaid', 'Unpaid'], ['done', 'Done'], ['all', 'All']];
-  for (const [k, label] of TABS) { const b = E('button', label, 'ao-chip'); b.type = 'button'; b.dataset.filter = k; tabs.append(b); }
+  const TABS = [['active', 'Open'], ['waiting', '✍️ Waiting'], ['rush', '🔥 Rush'], ['late', '⚠ Late'], ['unpaid', '💵 Unpaid'], ['done', 'Done'], ['all', 'All']];
+  const MORE_TABS = { make: '🧵 To make', making: '🖨 Making', ready: '📦 Ready', pickup: '🛍 Ready for pickup', ship: '📦 To ship' };
   const tools = E('div', null, 'ao-tools');
   const search = E('input'); search.type = 'search'; search.className = 'field ao-search'; search.placeholder = 'Search name, phone, item or order #'; search.setAttribute('aria-label', 'Search orders');
   const chan = E('select'); chan.className = 'field ao-channel'; chan.setAttribute('aria-label', 'Where the order came from');
@@ -403,10 +405,13 @@ function mount() {
   tools.append(search, chan);
   const bulk = E('div', null, 'ao-bulk'); bulk.hidden = true; bulk.setAttribute('role', 'region'); bulk.setAttribute('aria-label', 'Selected orders');
   const sales = E('section', null, 'ao-sales'); sales.setAttribute('aria-label', 'Sales totals');
+  const salesBox = E('details', null, 'ao-sales-box'); salesBox.append(E('summary', '📈 Sales totals'), sales);
   const formBox = E('div'); formBox.hidden = true;
   const list = E('div', null, 'ao-list');
-  root.replaceChildren(head, work, tabs, tools, bulk, status, formBox, list, E('h3', 'Sales', 'ao-sales-title'), sales);
+  root.replaceChildren(head, tabs, tools, bulk, status, formBox, list, salesBox);
   queueMicrotask(() => root.append(sheet));
+  let pendingOpen = preset?.open || null; preset = null;
+  api = { open: (k) => { const o = orders.find((x) => key(x) === k); if (o) openSheet(o); return !!o; } };
 
   async function load() {
     if (busy) return; busy = true; status.textContent = 'Loading orders…';
@@ -415,6 +420,7 @@ function mount() {
     orders = got.orders; problems = got.problems; planReady = !!got.planReady;
     const keys = new Set(orders.map(key)); for (const k of [...picked]) if (!keys.has(k)) picked.delete(k);
     busy = false; draw(); drawSheet();
+    if (pendingOpen) { const k = pendingOpen; pendingOpen = null; if (!api.open(k)) status.textContent = 'That order is not here any more. Tap ↻ to refresh.'; }
   }
 
   function visible() {
@@ -430,16 +436,14 @@ function mount() {
   }
 
   function draw() {
-    for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
-    for (const b of views.children) b.setAttribute('aria-pressed', String(b.dataset.aoLayout === layout));
+    const c = workCounts(orders), cnt = { active: c.open, waiting: c.waiting, rush: c.rush, late: c.late, unpaid: c.unpaid };
+    const tabList = TABS.filter(([k]) => !['rush', 'late'].includes(k) || cnt[k] || filter === k);
+    if (MORE_TABS[filter]) tabList.splice(1, 0, [filter, MORE_TABS[filter]]);
+    tabs.replaceChildren(...tabList.map(([k, label]) => { const b = E('button', label + (cnt[k] != null ? ' ' + cnt[k] : ''), 'ao-chip' + ((k === 'rush' || k === 'late') && cnt[k] ? ' ao-chip-bad' : '')); b.type = 'button'; b.dataset.filter = k; b.setAttribute('aria-pressed', String(k === filter)); return b; }));
+    for (const b of views.children) b.setAttribute('aria-pressed', String(b.dataset.aoLayout === (layout === 'board' ? 'board' : 'compact')));
     tabs.hidden = layout === 'board';
-    const shown = visible(), c = workCounts(orders);
+    const shown = visible();
     title.textContent = 'Orders (' + orders.length + ')';
-    const w = (f, label, n, sub, tone) => { const b = E('button', null, 'ao-work-tile' + (tone && n ? ' ' + tone : '') + (filter === f ? ' active' : '')); b.type = 'button'; b.dataset.filter = f; b.append(E('span', label), E('strong', n), E('small', sub)); return b; };
-    work.replaceChildren(w('make', '🧵 To make', String(c.make), 'not started', 'warn'), w('making', '🖨 Making', String(c.making), 'in progress'),
-      w('pickup', '🛍 Ready for pickup', String(c.pickup), 'waiting for the customer', 'good'), w('ship', '📦 To ship', String(c.ship), 'packed, needs shipping', 'warn'),
-      w('late', '⚠ Late', String(c.late), 'past the estimate or needed-by', 'bad'),
-      w('unpaid', '💵 Unpaid', usd(c.owed), c.unpaid + ' order' + (c.unpaid === 1 ? '' : 's'), 'bad'));
     const tot = salesTotals(orders);
     const tile = (label, x) => { const d = E('div', null, 'ao-tile'); d.append(E('span', label, 'ao-tile-label'), E('strong', usd(x.amount), 'ao-tile-amount'), E('span', x.count + ' paid order' + (x.count === 1 ? '' : 's'), 'ao-tile-sub')); return d; };
     sales.replaceChildren(tile('Today', tot.today), tile('Last 7 days', tot.week), tile('This month', tot.month), tile('🎄 Christmas shop (all)', tot.christmas),
@@ -454,7 +458,7 @@ function mount() {
         col.append(E('h3', label + ' (' + inCol.length + ')'), ...(inCol.length ? inCol.map(card) : [E('p', 'Nothing here.', 'owner-mini')]));
         return col;
       }));
-    } else list.replaceChildren(...(shown.length ? shown.map(card) : [E('div', filter === 'active' ? 'Nothing to do right now. Tap "All" to see every order.' : 'No orders match.', 'owner-empty')]));
+    } else list.replaceChildren(...(shown.length ? shown.map(card) : [E('div', filter === 'active' ? 'Nothing to do right now. Tap "All" to see every order.' : filter === 'waiting' ? 'Nothing waiting for approval.' : 'No orders match.', 'owner-empty')]));
     drawBulk();
   }
 
@@ -530,6 +534,7 @@ function mount() {
   }
   // What one bulk step means for each kind. Christmas orders and shipped register orders need their own screens (payment, tracking).
   function stepFor(o, step) {
+    if (o.stage === 'waiting') return null; // not signed yet: approve it first
     if (o.kind === 'website' || o.kind === 'manual') return { table: o.kind === 'website' ? 'customer_orders' : 'manual_business_orders', status: { making: 'In production', ready: 'Ready for pickup', done: 'Completed' }[step] };
     if (o.kind === 'invoice') return { stage: { making: 'printing', ready: 'ready', done: o.ship === 'Ship' ? 'shipped' : 'picked_up' }[step] };
     if (o.kind === 'regorder' && o.raw.status !== 'cancelled') {
@@ -569,6 +574,14 @@ function mount() {
   sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
   function openSheet(o) { sheetKey = key(o); drawSheet(); if (!sheet.open) { if (typeof sheet.showModal === 'function') sheet.showModal(); else sheet.setAttribute('open', ''); } }
   function section(title, ...kids) { const s = E('section', null, 'ao-sec'); s.append(E('h3', title), ...kids); return s; }
+  // A section that folds away; it stays open or closed as you left it.
+  const folds = (() => { try { return new Set(JSON.parse(localStorage.getItem('pa_order_folds') || '[]')); } catch { return new Set(); } })();
+  function fold(id, title, sub, ...kids) {
+    const d = E('details', null, 'ao-sec ao-fold'); d.dataset.fold = id; d.open = folds.has(id);
+    const sm = E('summary'); sm.append(E('strong', title)); if (sub) sm.append(E('small', sub, 'ao-fold-sub')); d.append(sm, ...kids);
+    d.addEventListener('toggle', () => { if (d.open) folds.add(id); else folds.delete(id); try { localStorage.setItem('pa_order_folds', JSON.stringify([...folds])); } catch {} });
+    return d;
+  }
   // Change progress or notes right away on screen, then save in the background (in order).
   function keep(o, patch, msg) {
     o.meta = { ...o.meta, ...patch }; o.eta = etaOf(o, o.meta, metaState.turn);
@@ -607,6 +620,12 @@ function mount() {
     // Next step buttons
     const acts = actionsFor(o);
     if (acts.length) { const r = E('div', null, 'ao-actions ao-status'); r.append(...acts); body.append(r); }
+    const ph = goodPhone(o.phone), em = goodEmail(o.email);
+    const contact = E('div', null, 'ao-actions ao-mini-acts');
+    if (ph) { const c = E('a', '📞 Call', 'btn ghost sm'); c.href = 'tel:' + ph; contact.append(c); }
+    if (o.kind !== 'register') contact.append(button('📦 Packing slip', 'ghost', () => { if (!printSlips([o])) setSheetNote('Allow pop-ups for this site to print packing slips.'); }));
+    if (window.PersenReceiptPrint && o.kind !== 'register') contact.append(button('🧾 Print', 'ghost', () => window.PersenReceiptPrint.open(o.kind === 'website' ? 'order' : o.kind === 'manual' ? 'manual-order' : o.kind === 'invoice' ? 'invoice' : 'christmas', o.raw)));
+    if (contact.children.length) body.append(contact);
     // What's in the order: pieces with counters
     const pd = { ...(o.meta?.progress?.pieces || {}) };
     const list = E('div', null, 'ao-pieces');
@@ -631,6 +650,7 @@ function mount() {
     if (facts.length) what.append(E('p', facts.join(' · '), 'ao-facts'));
     if (o.notes) what.append(E('p', o.notes, 'ao-notes'));
     body.append(what);
+    if (o.stage === 'waiting') what.append(E('p', 'Not signed yet. Once you and the customer have both signed, it moves to "To make" and you can check things off.', 'ao-hint'));
     // Checklist
     if (open) {
       const steps = stepsOf(o).map((x) => ({ ...x }));
@@ -646,11 +666,11 @@ function mount() {
       const add = E('form', null, 'ao-add'); const inp = E('input'); inp.className = 'field'; inp.maxLength = 80; inp.placeholder = 'Add a step, e.g. Sleeve print'; inp.setAttribute('aria-label', 'New step'); inp.disabled = !can;
       const ab = E('button', '+ Add step', 'btn ghost sm'); ab.type = 'submit'; ab.disabled = !can; add.append(inp, ab);
       add.addEventListener('submit', (e) => { e.preventDefault(); const t = inp.value.trim(); if (!t) return; steps.push({ t, done: false }); keep(o, { progress: { ...(o.meta.progress || {}), steps } }); });
-      body.append(section('✅ Checklist', ul, add));
-      body.append(section('📌 Priority & dates', planBox(o)));
+      what.append(E('h4', '✅ Steps', 'ao-subhead'), ul, add);
+      const pri = PRIORITY[o.meta?.priority]?.label || 'Normal';
+      body.append(fold('plan', '📌 Priority & dates', [pri, o.meta?.outsourced ? '🏭 Outsourced' : '', o.eta ? etaText(o.eta) : ''].filter(Boolean).join(' · '), planBox(o)));
     }
     // Send the customer an update
-    const ph = goodPhone(o.phone), em = goodEmail(o.email);
     if (o.kind !== 'register') {
       const p = progressOf(o);
       const msgBox = E('textarea'); msgBox.className = 'textarea'; msgBox.rows = 3; msgBox.maxLength = 600; msgBox.setAttribute('aria-label', 'Message to the customer');
@@ -663,7 +683,8 @@ function mount() {
       if (ph) { smsA.addEventListener('click', () => logIt('Texted')); row.append(smsA); }
       if (em) { mailA.addEventListener('click', () => logIt('Emailed')); row.append(mailA); }
       row.append(button('📋 Copy', 'ghost', async () => { try { await navigator.clipboard.writeText(msgBox.value); logIt('Copied'); } catch (_) { msgBox.select(); } }));
-      body.append(section('📣 Send the customer an update', ...(ph || em ? [] : [E('p', 'No phone or email on this order. Copy the message and send it yourself.', 'owner-mini')]), msgBox, row));
+      const lastUp = (o.meta?.notes || []).find((n) => n.kind === 'update');
+      body.append(fold('update', '📣 Update the customer', lastUp ? 'Last sent ' + noteTime(lastUp.at) : ph ? 'Text' + (em ? ' or email' : '') : em ? 'Email' : 'Copy and send', ...(ph || em ? [] : [E('p', 'No phone or email on this order. Copy the message and send it yourself.', 'owner-mini')]), msgBox, row));
     }
     // Notes
     const notes = Array.isArray(o.meta?.notes) ? o.meta.notes : [];
@@ -672,26 +693,22 @@ function mount() {
     nf.addEventListener('submit', (e) => { e.preventDefault(); const t = nt.value.trim(); if (!t) return; keep(o, { notes: [{ at: new Date().toISOString(), kind: 'note', text: t }, ...notes].slice(0, 300) }, 'Note saved ✓'); });
     const nl = E('ul', null, 'ao-notes-list');
     for (const n of notes.slice(0, 50)) { const li = E('li', null, n.kind === 'update' ? 'ao-note-update' : ''); li.append(E('small', (n.kind === 'update' ? '📣 ' : '📝 ') + noteTime(n.at)), E('span', n.text)); nl.append(li); }
-    body.append(section('📝 Notes', nf, nl));
+    body.append(fold('notes', '📝 Notes', notes.length ? notes.length + ' · ' + String(notes[0].text).slice(0, 40) : 'None yet', nf, nl));
     // Costs & profit (from expense breakdowns)
     const costBox = E('div', null, 'ao-costs'); costBox.append(E('p', 'Loading costs…', 'owner-mini'));
-    const addCost = button('+ Add a cost (Money page)', 'ghost', () => { sheet.close(); window.PersenCC?.go('money'); });
-    body.append(section('💵 Costs & profit', costBox, addCost));
+    const addCost = button('🛒 Add blanks & transfers for this order', 'primary', () => window.PersenWorkflow?.suppliesDialog?.({ order: { kind: o.kind, id: o.id }, after: () => drawSheet() }));
+    const costFold = fold('costs', '💵 Costs & profit', '', costBox, addCost); body.append(costFold);
+    const costSub = (t) => { const sm = costFold.querySelector('summary'); sm.querySelector('.ao-fold-sub')?.remove(); sm.append(E('small', t, 'ao-fold-sub')); };
     (async () => {
       const W = window.PersenWorkflow; if (!W?.orderCosts) { costBox.replaceChildren(E('p', 'Costs did not load.', 'owner-mini')); return; }
       await W.ensureExtra();
       const c = W.orderCosts(o.kind, o.id);
-      if (!c.lines.length) { costBox.replaceChildren(E('p', 'No costs linked yet. On the Money page, open an expense and tap 🔗 Orders to say which orders used it.', 'owner-mini')); return; }
+      if (!c.lines.length) { costSub('No costs yet'); costBox.replaceChildren(E('p', 'No costs yet. Tap the button below and enter the blanks and transfers you bought for this order; the app works out the cost.', 'owner-mini')); return; }
       const ul = E('ul', null, 'ao-cost-lines'); for (const l of c.lines) ul.append(E('li', l.name + ' ×' + l.qty + ' — ' + usd(l.cost)));
       const profit = o.total != null ? Math.round((o.total - c.total) * 100) / 100 : null;
+      costSub('Cost ' + usd(c.total) + (profit != null ? ' · Profit ' + usd(profit) : ''));
       costBox.replaceChildren(ul, E('p', 'Cost ' + usd(c.total) + (profit != null ? ' · Profit ' + usd(profit) + (o.total > 0 ? ' (' + Math.round((profit / o.total) * 100) + '%)' : '') : ''), 'ao-profit' + (profit != null && profit < 0 ? ' ao-eta-late' : '')));
     })().catch(() => costBox.replaceChildren(E('p', 'Costs did not load.', 'owner-mini')));
-    // Contact & print
-    const contact = E('div', null, 'ao-actions');
-    if (ph) { const c = E('a', '📞 Call', 'btn ghost sm'); c.href = 'tel:' + ph; contact.append(c); }
-    if (o.kind !== 'register') contact.append(button('📦 Packing slip', 'ghost', () => { if (!printSlips([o])) setSheetNote('Allow pop-ups for this site to print packing slips.'); }));
-    if (window.PersenReceiptPrint && o.kind !== 'register') contact.append(button('🧾 Print', 'ghost', () => window.PersenReceiptPrint.open(o.kind === 'website' ? 'order' : o.kind === 'manual' ? 'manual-order' : o.kind === 'invoice' ? 'invoice' : 'christmas', o.raw)));
-    if (contact.children.length) body.append(section('More', contact));
     sheet.replaceChildren(body);
     sheet.scrollTop = scroll;
   }
@@ -767,14 +784,16 @@ function mount() {
   function actionsFor(o) {
     if (o.kind === 'register') return [];
     if (o.kind === 'invoice') {
+      const docPage = o.raw.document_type === 'Estimate' ? 'estimates' : 'invoices';
+      if (o.stage === 'waiting') return [button('✍️ Open ' + (docPage === 'estimates' ? 'estimate' : 'invoice') + ' to send, sign or approve', 'primary', () => { sheet.close(); window.PersenCC?.go(docPage); })];
       const st = o.raw.production_stage || 'approved', out = [];
       if (st === 'approved') out.push(button('🖨 Start making', 'primary', () => setStage(o, 'printing')));
       if (st === 'printing') out.push(button('📦 Ready', 'primary', () => setStage(o, 'ready')));
       if (st === 'ready') out.push(button('🎉 Picked up', 'primary', () => setStage(o, 'picked_up')), button('🚚 Shipped', 'primary', () => setStage(o, 'shipped')));
       if (st !== 'approved') out.push(button('↩ Back a step', 'ghost', () => setStage(o, { printing: 'approved', ready: 'printing', picked_up: 'ready', shipped: 'ready' }[st])));
-      const page = o.raw.document_type === 'Estimate' ? 'estimates' : 'invoices';
-      if (o.pay === 'unpaid' || o.pay === 'partial') out.push(button('💵 Record payment', 'ghost', () => window.PersenCC?.go(page)));
-      out.push(button('📄 Open ' + (page === 'estimates' ? 'estimate' : 'invoice'), 'ghost', () => window.PersenCC?.go(page)));
+      const page = docPage;
+      if (o.pay === 'unpaid' || o.pay === 'partial') out.push(button('💵 Record payment', 'ghost', () => { sheet.close(); window.PersenCC?.go(page); }));
+      out.push(button('📄 Open ' + (page === 'estimates' ? 'estimate' : 'invoice'), 'ghost', () => { sheet.close(); window.PersenCC?.go(page); }));
       return out;
     }
     if (o.kind === 'regorder') {
@@ -808,7 +827,7 @@ function mount() {
       if (r.status === 'reserved' && (r.method !== 'venmo' || r.paid === r.total)) out.push(button('👍 Confirm order', 'primary', () => christmas(o, { action: 'confirm', order: r.id }, 'Confirm this order?')));
       if (r.status === 'confirmed') out.push(button('📦 Ready', 'primary', () => christmas(o, { action: 'ready', order: r.id }, 'Mark this order ready for ' + (r.fulfillment === 'shipping' ? 'shipping' : 'pickup') + '?')));
       if (r.status === 'ready' && r.paid === r.total && r.refunded === 0 && r.total > 0) {
-        if (r.fulfillment === 'shipping') out.push(button('🚚 Add tracking (Christmas Store)', 'ghost', () => { document.querySelector('.owner-nav button[data-id="seasonal-tracker"]')?.click(); }));
+        if (r.fulfillment === 'shipping') out.push(button('🚚 Add tracking (Christmas Store)', 'ghost', () => { sheet.close(); window.PersenCC?.go('seasonal-tracker'); }));
         else out.push(button('🎉 Picked up', 'primary', () => christmas(o, { action: 'fulfill', order: r.id }, 'Mark this order picked up?')));
       }
       if (r.paid === 0) out.push(button('✖ Cancel order', 'ghost', () => christmas(o, { action: 'cancel', order: r.id }, 'Cancel this unpaid order and put its items back in stock?')));
@@ -820,7 +839,7 @@ function mount() {
     const out = steps.filter(([, s]) => s !== o.status && !(o.stage === 'cancelled' && s !== 'Received')).map(([label, s]) => button(label, s === 'Cancelled' ? 'ghost' : 'primary', () => setStatus(o, table, s)));
     if (o.stage === 'cancelled' || o.stage === 'done') out.push(button('↩ Reopen', 'ghost', () => setStatus(o, table, 'Received')));
     if (o.kind === 'manual') out.push(button('✏️ Edit', 'ghost', () => openForm(o)));
-    if (o.kind === 'website') out.push(button('💵 Payments (Orders page)', 'ghost', () => document.querySelector('.owner-nav button[data-id="orders"]')?.click()));
+    if (o.kind === 'website') out.push(button('💵 Payments (Website orders)', 'ghost', () => { sheet.close(); window.PersenCC?.go('orders'); }));
     return out;
   }
 
@@ -939,11 +958,18 @@ function mount() {
   search.addEventListener('input', () => { query = search.value; draw(); });
   chan.addEventListener('change', () => { channel = chan.value; draw(); });
   const pickFilter = (e) => { const b = e.target.closest('[data-filter]'); if (!b) return; filter = b.dataset.filter; draw(); };
-  tabs.addEventListener('click', pickFilter); work.addEventListener('click', pickFilter);
+  tabs.addEventListener('click', pickFilter);
+  supBtn.addEventListener('click', () => window.PersenWorkflow?.suppliesDialog?.({ after: () => load() }));
   load();
   if (startCreate) openForm(null);
 }
 // Open the Orders page on one tab (used by Home).
 function show(filter, channel, create) { preset = { filter: FILTER_TEST[filter] ? filter : 'active', channel: channel || 'any', create: !!create }; window.PersenCC?.go('all-orders'); }
-window.PersenAllOrders = { progressOf, stepsOf, salesTotals, mount, parseNotes, buildNotes, loadAll, workCounts, show, slipHtml, fromInvoice, finish, etaOf, addBiz, normTurn, updateText, workSort };
+// Open one order's screen from anywhere (Home, Customers, approvals, transactions).
+function open(kind, id) {
+  const k = kind + ':' + id, root = document.getElementById('all-orders-root');
+  if (root?.dataset.mounted && root.isConnected && api?.open(k)) return;
+  preset = { filter: 'all', channel: 'any', open: k }; window.PersenCC?.go('all-orders');
+}
+window.PersenAllOrders = { open, progressOf, stepsOf, salesTotals, mount, parseNotes, buildNotes, loadAll, workCounts, show, slipHtml, fromInvoice, finish, etaOf, addBiz, normTurn, updateText, workSort };
 })();

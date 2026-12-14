@@ -209,6 +209,7 @@ test('Orders: set Rush, needed-by and outsourced; Board view; turnaround saves',
     const ann = t.page.locator('#all-orders-root .ao-list .ao-card', { hasText: 'Insta Ann' });
     assert.match(await ann.innerText(), /Ready ~|Late/);
     await ann.locator('.ao-open').click();
+    await t.page.click('#all-orders-root .ao-sheet [data-fold="plan"] > summary');
     await t.page.locator('#all-orders-root .ao-sheet .ao-seg button[data-pri="rush"]').click();
     await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root > [role=status]')?.textContent || ''));
     let ups = (await t.writes('upsert', 'cc_order_meta')).filter((c) => !Array.isArray(c.payload));
@@ -223,7 +224,7 @@ test('Orders: set Rush, needed-by and outsourced; Board view; turnaround saves',
     await t.page.click('#all-orders-root [data-ao-layout="board"]');
     const cols = await t.page.$$eval('#all-orders-root .ao-col h3', (h) => h.map((x) => x.textContent));
     assert.deepEqual(cols.map((c) => c.replace(/ \(\d+\)$/, '')), ['🧵 To make', '🖨 Making', '📦 Ready', '🎉 Done (last 2 weeks)']);
-    await t.page.click('#all-orders-root button:has-text("Turnaround")');
+    await t.page.click('#all-orders-root button[aria-label="Turnaround times"]');
     await t.page.fill('#all-orders-root .ao-form [name="out_making"]', '10');
     await t.page.click('#all-orders-root .ao-form button[type="submit"]');
     await t.page.waitForFunction(() => /Turnaround saved/.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
@@ -273,6 +274,7 @@ test('Order screen: count pieces, tick steps, add a note and log a customer upda
     assert.match(await t.page.innerText(sh + ' .ao-progress'), /2 of 3 pieces · 1 of 5 steps/);
     // progress bar on the list row too
     assert.match(await t.page.innerText('#all-orders-root .ao-list .ao-card:has-text("Insta Ann")'), /\d+% · 2\/3 pcs/);
+    await t.page.click(sh + ' [data-fold="notes"] > summary'); await t.page.click(sh + ' [data-fold="update"] > summary');
     await t.page.fill(sh + ' textarea[aria-label="New note"]', 'Left sleeve logo smaller');
     await t.page.click(sh + ' button:has-text("+ Add note")');
     await t.page.waitForFunction(() => /Note saved/.test(document.querySelector('.ao-sheet .ao-sheet-status')?.textContent || ''));
@@ -335,6 +337,93 @@ test('Expense breakdown: list items, give pieces to orders, saves exact costs', 
     assert.equal(links[0].payload.length, 1);
     assert.equal(links[0].payload[0].cost, 37.5); assert.equal(links[0].payload[0].quantity, 3);
     assert.equal(links[0].payload[0].order_kind, 'manual'); assert.equal(links[0].payload[0].item_id, items[0].payload.length && 'new-1');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+// ---- Condensed: Waiting tab, order screen from anywhere, Log supplies ----
+test('supplyLines/supplyTotals: sizes priced by tier, shipping added once', () => {
+  const sec = { kind: 'blanks', fees: '6.20', rows: [{ name: 'Gildan 18500', color: 'Black', sizes: { M: '2', L: '1', '2XL': '1', '4XL': '1' }, c1: 12.45, c2: 15.45, c3: 17.55 }] };
+  const t = WF.supplyTotals(sec);
+  assert.deepEqual(JSON.parse(JSON.stringify(t.lines.map((l) => [l.name, l.qty, l.unit]))), [['Gildan 18500 · Black · M', 2, 12.45], ['Gildan 18500 · Black · L', 1, 12.45], ['Gildan 18500 · Black · 2XL', 1, 15.45], ['Gildan 18500 · Black · 4XL', 1, 17.55]]);
+  assert.equal(t.items, 70.35); assert.equal(t.fees, 6.2); assert.equal(t.total, 76.55); assert.equal(t.pieces, 5);
+  const tr = WF.supplyTotals({ kind: 'transfers', fees: '', rows: [{ name: 'Gang sheet 22" × 5 ft', qty: '2', unit: 43.56 }, { name: 'x', qty: '0', unit: 5 }] });
+  assert.equal(tr.total, 87.12); assert.equal(tr.lines.length, 1);
+});
+
+test('Unsigned invoices are in Orders under Waiting, and Open from approvals shows the order screen', async () => {
+  const d = withOrders();
+  d.business_invoices.push({ id: '33333333-3333-4333-8333-333333333333', invoice_number: 'PA-2026-000000077', document_type: 'Invoice', status: 'Draft', total: 120, customer_name: 'Wait Wendy', line_items: [{ description: 'Black tee', size: 'L', quantity: 4, unit_price: 30 }], created_at: '2026-12-12T10:00:00Z' });
+  const t = await harness.open({ tables: d });
+  try {
+    await stubOrderApis(t);
+    await t.go('all-orders');
+    await t.page.waitForSelector('#all-orders-root .ao-card');
+    assert.equal(await t.page.locator('#all-orders-root .ao-list .ao-card', { hasText: 'Wait Wendy' }).count(), 0, 'not in Open until signed');
+    await t.page.click('#all-orders-root .ao-chip[data-filter="waiting"]');
+    await t.page.locator('#all-orders-root .ao-list .ao-card', { hasText: 'Wait Wendy' }).locator('.ao-open').click();
+    const sh = '#all-orders-root .ao-sheet';
+    await t.page.waitForSelector(sh + '[open]');
+    const text = await t.page.innerText(sh);
+    assert.match(text, /Waiting for approval/); assert.match(text, /Black tee Size L ×4/); assert.match(text, /Not signed yet/);
+    assert.equal(await t.page.locator(sh + ' .ao-piece-ctl').count(), 0, 'nothing to check off before it is signed');
+    await t.page.click(sh + ' .ao-sheet-close');
+    // From the approvals page, Open shows the same order screen (not the Invoices page)
+    await t.go('approvals'); await t.page.waitForSelector('[data-wf="order"][data-ref="33333333-3333-4333-8333-333333333333"]');
+    await t.page.click('[data-wf="order"][data-ref="33333333-3333-4333-8333-333333333333"]');
+    await t.page.waitForSelector(sh + '[open]');
+    assert.match(await t.page.innerText(sh + ' h2'), /PA-2026-000000077 · Wait Wendy/);
+    assert.equal(await t.page.textContent('.cc-page-head h1'), 'Orders');
+    // Bulk moves skip it
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Log supplies from an order: sizes and a gang sheet, priced from Pricing, exact cost to the order', async () => {
+  const d = withOrders(); d.cc_order_meta = []; d.cc_expense_items = [];
+  const t = await harness.open({ tables: d });
+  try {
+    await stubOrderApis(t);
+    await t.go('all-orders');
+    await t.page.waitForSelector('#all-orders-root .ao-card');
+    await t.page.locator('#all-orders-root .ao-list .ao-card', { hasText: 'Insta Ann' }).locator('.ao-open').click();
+    await t.page.click('.ao-sheet [data-fold="costs"] > summary');
+    await t.page.click('.ao-sheet button:has-text("Add blanks & transfers")');
+    const dl = '#wf-dialog';
+    await t.page.waitForSelector(dl + ' .wf-sup-row');
+    assert.match(await t.page.inputValue(dl + ' select[name="order"]'), /^manual:22222222/);
+    await t.page.selectOption(dl + ' [data-x="garment"]', 'g18500');
+    assert.equal(await t.page.inputValue(dl + ' [data-x="c1"]'), '12.45', 'cost filled from Pricing');
+    await t.page.fill(dl + ' [data-x="color"]', 'Red');
+    await t.page.fill(dl + ' [data-size="M"]', '2'); await t.page.fill(dl + ' [data-size="2XL"]', '1');
+    await t.page.fill(dl + ' [name="bfees"]', '4.65');
+    assert.match(await t.page.innerText(dl + ' [data-sec="blanks"] .wf-sup-sum'), /3 pieces · \$40\.35 \+ \$4\.65 shipping\/tax = \$45\.00/);
+    await t.page.click(dl + ' [data-x="add-transfer"]');
+    await t.page.selectOption(dl + ' [data-x="ft"]', '2');
+    await t.page.fill(dl + ' [data-x="tunit"]', '18');
+    assert.match(await t.page.innerText(dl + ' .wf-bd-sum'), /Total spent\s*\$63\.00/);
+    await t.page.click(dl + ' button[type=submit]');
+    await t.page.waitForFunction(() => window.__fake.calls.filter((c) => c.op === 'insert' && c.table === 'cc_expense_links').length === 2);
+    const ex = await t.writes('insert', 'cc_expenses');
+    assert.deepEqual(ex.map((c) => [c.payload.category, c.payload.amount, c.payload.vendor]), [['blanks', 45, 'S&S Activewear'], ['transfers', 18, 'Ninja Transfers']]);
+    const items = await t.writes('insert', 'cc_expense_items');
+    assert.deepEqual(items[0].payload.map((x) => [x.name, x.quantity, x.unit_cost]), [['Gildan 18500 Heavy Blend Hoodie · Red · M', 2, 12.45], ['Gildan 18500 Heavy Blend Hoodie · Red · 2XL', 1, 15.45]]);
+    const links = await t.writes('insert', 'cc_expense_links');
+    assert.equal(Math.round(links[0].payload.reduce((n, l) => n + l.cost, 0) * 100), 4500, 'every cent of the blanks receipt goes to the order');
+    assert.ok(links.every((c) => c.payload.every((l) => l.order_kind === 'manual' && l.order_ref === '22222222-2222-4222-8222-222222222222')));
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Menu is one line per section; a section shows its pages when you are in it', async () => {
+  const t = await harness.open({ tables: withOrders() });
+  try {
+    const tops = await t.page.$$eval('.cc-side .cc-top', (b) => b.map((x) => x.textContent.trim()));
+    assert.deepEqual(tops, ['🏠 Home', '📦 Orders', '👥 Customers', '💵 Money', '👕 Products', '🏬 Website', '📈 Reports & apps']);
+    assert.equal(await t.page.isVisible('.cc-side button[data-id="invoices"]'), false);
+    await t.page.click('.cc-side .cc-group-btn[data-to="all-orders"]');
+    assert.equal(await t.page.textContent('.cc-page-head h1'), 'Orders');
+    assert.ok(await t.page.isVisible('.cc-side button[data-id="invoices"]'), 'Orders section open');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });

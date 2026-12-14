@@ -162,3 +162,30 @@
 #all-orders-root .ao-cost-lines{margin:0;padding-left:18px}
 #all-orders-root .ao-profit{font-weight:800;color:#065f46;margin:0}
 @media (max-width:640px){#all-orders-root .ao-sheet{width:100vw}#all-orders-root .ao-add{flex-direction:column;align-items:stretch}}
+/* Dec 14 condensed layout */
+#all-orders-root .ao-head{gap:8px}
+#all-orders-root .ao-head .ao-title{font-size:1.15rem;margin:0;flex:1 1 auto}
+#all-orders-root .ao-status-line{margin:2px 0 8px;font-size:.85rem;color:#64748b}
+#all-orders-root .ao-status-line:empty{display:none}
+#all-orders-root .ao-chip-bad{border-color:#ef4444;color:#b91c1c}
+#all-orders-root .ao-card.ao-waiting{border-left-color:#a855f7}
+#all-orders-root .ao-pill-waiting{background:#f3e8ff;color:#6b21a8}
+#all-orders-root .ao-sales-box{margin-top:16px;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;background:#fff}
+#all-orders-root .ao-sales-box>summary{cursor:pointer;font-weight:700;color:#0c2547;min-height:32px;display:flex;align-items:center}
+#all-orders-root .ao-fold{display:block;padding:0}
+#all-orders-root .ao-fold>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:12px 14px;min-height:44px;box-sizing:border-box}
+#all-orders-root .ao-fold>summary::-webkit-details-marker{display:none}
+#all-orders-root .ao-fold>summary::after{content:'›';margin-left:auto;font-size:20px;color:#94a3b8;transition:transform .15s}
+#all-orders-root .ao-fold[open]>summary::after{transform:rotate(90deg)}
+#all-orders-root .ao-fold>summary strong{color:#0c2547;font-size:15px}
+#all-orders-root .ao-fold-sub{color:#64748b;font-size:13px}
+#all-orders-root .ao-fold[open]{padding-bottom:12px}
+#all-orders-root .ao-fold[open]>:not(summary){margin:0 14px 8px}
+#all-orders-root .ao-subhead{margin:6px 0 0;font-size:14px;color:#0c2547}
+#all-orders-root .ao-mini-acts .btn{padding:6px 10px}
+#all-orders-root .ao-sheet-status:empty{display:none}
+#all-orders-root .ao-sheet-body > .ao-badges{justify-content:flex-start;margin-top:-4px}
+#all-orders-root .ao-step-row{min-height:36px}
+#all-orders-root .ao-step-row .btn{min-height:32px;padding:4px 10px;border-color:transparent;color:#94a3b8;background:transparent}
+#all-orders-root .ao-steps{gap:2px}
+@media (max-width:640px){#all-orders-root .ao-head .ao-views{width:auto;flex:1 1 auto}#all-orders-root .ao-head .btn{flex:0 0 auto}}

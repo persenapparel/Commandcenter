@@ -139,7 +139,9 @@ export async function startHarness() {
       close: () => context.close(),
       go: async (view) => {
         const btn = page.locator(`.owner-nav button[data-id="${view}"]`);
-        if (!(await btn.isVisible())) await page.click('.cc-more'); // phone layout: open the menu first
+        if (!(await btn.count())) { await page.evaluate((v) => window.PersenCC.go(v), view); await page.waitForTimeout(250); return; } // pages reached from links, not the menu
+        if (!(await btn.isVisible()) && await page.isVisible('.cc-more')) await page.click('.cc-more'); // phone layout: open the menu first
+        if (!(await btn.isVisible())) await page.evaluate((v) => document.querySelector(`.owner-nav button[data-id="${v}"]`)?.closest('.cc-group')?.classList.add('open'), view); // open its section
         await btn.click(); await page.waitForTimeout(250);
       },
       mainText: () => page.evaluate(() => document.querySelector('.owner-main')?.innerText || ''),

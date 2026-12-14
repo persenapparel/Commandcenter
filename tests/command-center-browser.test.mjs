@@ -6,7 +6,8 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'all-orders', 'approvals', 'invoices', 'estimates', 'quotes', 'orders', 'products', 'stock', 'pricing', 'contacts', 'messages', 'tasks', 'money', 'transactions', 'receipts', 'analytics', 'intelligence', 'marketing', 'content', 'studio', 'seasonal', 'seasonal-tracker', 'tools'];
+const VIEWS = ['overview', 'all-orders', 'invoices', 'estimates', 'quotes', 'contacts', 'messages', 'tasks', 'money', 'transactions', 'receipts', 'products', 'stock', 'pricing', 'content', 'studio', 'seasonal', 'seasonal-tracker', 'marketing', 'analytics', 'intelligence', 'tools'];
+const LINKED_VIEWS = ['approvals', 'orders']; // still open from links, no longer in the menu
 
 let harness;
 before(async () => { harness = await startHarness(); });
@@ -43,7 +44,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
     try {
       const nav = await t.page.$$eval('.owner-nav button[data-id]', (b) => b.map((x) => x.dataset.id));
       assert.deepEqual(nav, VIEWS, 'navigation sections changed; update VIEWS in this test');
-      for (const view of VIEWS) {
+      for (const view of [...VIEWS, ...LINKED_VIEWS]) {
         await t.go(view);
         const overflow = await t.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         assert.ok(overflow <= 1, `${view}: page is ${overflow}px wider than the screen`);
@@ -75,16 +76,20 @@ test('Phone layout: bottom bar and More menu reach every section', async () => {
     assert.equal(await t.page.isVisible('#cc-menu'), false, 'menu starts closed on a phone');
     for (const id of ['overview', 'all-orders', 'contacts', 'money']) assert.ok(await t.page.isVisible(`.cc-bottom button[data-id="${id}"]`), id + ' in bottom bar');
     await t.page.click('.cc-bottom button[data-id="all-orders"]');
-    await t.page.waitForSelector('#all-orders-root .ao-work');
+    await t.page.waitForSelector('#all-orders-root .ao-list');
     assert.equal(await t.page.textContent('.cc-page-head h1'), 'Orders');
     await t.page.click('.cc-more');
     assert.equal(await t.page.getAttribute('.cc-more', 'aria-expanded'), 'true');
-    assert.ok(await t.page.isVisible('#cc-menu button[data-id="seasonal-tracker"]'));
+    assert.equal(await t.page.isVisible('#cc-menu button[data-id="seasonal-tracker"]'), false, 'pages inside a section stay folded');
+    await t.page.click('#cc-menu .cc-group-btn[data-to="content"]');
+    assert.ok(await t.page.isVisible('#cc-menu button[data-id="seasonal-tracker"]'), 'tapping a section shows its pages');
     await t.page.keyboard.press('Escape');
     assert.equal(await t.page.isVisible('#cc-menu'), false, 'Escape closes the menu');
     await t.page.click('.cc-more'); await t.page.click('#cc-menu .cc-close');
     assert.equal(await t.page.isVisible('#cc-menu'), false, 'X closes the menu');
-    await t.page.click('.cc-more'); await t.page.click('#cc-menu button[data-id="seasonal-tracker"]');
+    await t.page.click('.cc-more');
+    if (!(await t.page.isVisible('#cc-menu button[data-id="seasonal-tracker"]'))) await t.page.click('#cc-menu .cc-group-btn[data-to="content"]');
+    await t.page.click('#cc-menu button[data-id="seasonal-tracker"]');
     assert.equal(await t.page.isVisible('#cc-menu'), false, 'choosing a screen closes the menu');
     assert.equal(await t.page.textContent('.cc-page-head h1'), 'Christmas store');
     const bar = await t.page.$eval('.cc-bottom', (b) => b.getBoundingClientRect().bottom);
@@ -570,10 +575,10 @@ async function openAllOrders(t, { dashboard = xmasDashboard(), dashStatus = 200,
     return route.fulfill({ status: dashStatus, contentType: 'application/json', body: JSON.stringify(dashStatus === 200 ? dashboard : { error: 'Store service unavailable.' }) });
   });
   if (manual.length) await t.page.evaluate((m) => { window.__fake.tables.manual_business_orders = m; }, manual);
+  await t.page.evaluate((d) => localStorage.setItem('pa_orders_view', d ? 'details' : 'compact'), details); // every order open, all buttons showing
   await t.go('all-orders');
   await t.page.waitForSelector('#all-orders-root .ao-list');
   await t.page.waitForFunction(() => /order\(s\) to do/.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
-  if (details) await t.page.click('#all-orders-root [data-ao-layout="details"]'); // "Show details": every order open, all buttons showing
   return manage;
 }
 const cardTexts = (t) => t.page.$$eval('#all-orders-root .ao-card', (cs) => cs.map((c) => c.innerText));
@@ -582,7 +587,7 @@ test('All Orders shows Christmas, website, added-by-you and in-person orders in 
   const t = await harness.open();
   try {
     await openAllOrders(t, { manual: [{ id: 'm1', customer_name: 'Insta Ann', title: '2 red hoodies', quantity: 2, status: 'Received', due_date: '2026-12-20', internal_notes: 'Phone: 631-555-0111\nPrice: $90.00\nPaid: No\nwants gift wrap', created_at: '2026-12-09T18:00:00Z', contact_id: null }] });
-    assert.match(await t.page.textContent('#all-orders-root h2'), /^Orders \(5\)/);
+    assert.match(await t.page.textContent('#all-orders-root h2'), /^Orders \(6\)/); // 5 orders + 1 invoice waiting for signatures
     let cards = await cardTexts(t);           // "Open" view: active ones only, soonest due first
     assert.equal(cards.length, 3);
     const by = (re) => cards.find((c) => re.test(c)) || '';
@@ -594,7 +599,7 @@ test('All Orders shows Christmas, website, added-by-you and in-person orders in 
     assert.match(all[0], /Insta Ann/, 'All is newest first');
     await t.page.click('#all-orders-root [data-filter="all"]');
     cards = await cardTexts(t);
-    assert.equal(cards.length, 5);
+    assert.equal(cards.length, 6); // includes the invoice waiting for signatures
     assert.ok(cards.some((c) => /Walk-in customer — \$45\.00/.test(c) && /In person/.test(c)));
     assert.ok(cards.some((c) => /Lee/.test(c) && /Expired/.test(c)));
     await t.page.fill('#all-orders-root .ao-search', '5550199');
@@ -736,6 +741,7 @@ test('All Orders: sales totals count only money received, by day placed', async 
   try {
     await openAllOrders(t, { manual: [{ id: 'm1', customer_name: 'Ann', title: 'Hoodie', quantity: 1, status: 'Completed', internal_notes: 'Price: $90.00\nPaid: Yes', created_at: new Date().toISOString(), contact_id: null },
       { id: 'm2', customer_name: 'Bo', title: 'Tee', quantity: 1, status: 'Received', internal_notes: 'Price: $20.00\nPaid: No', created_at: new Date().toISOString(), contact_id: null }] });
+    await t.page.click('#all-orders-root .ao-sales-box > summary');
     const tiles = await t.page.$$eval('#all-orders-root .ao-tile', (x) => x.map((n) => n.innerText.replace(/\s+/g, ' ')));
     assert.equal(tiles.length, 4);
     assert.match(tiles[0], /Today \$90\.00 1 paid order$/, 'only the paid added order is today');

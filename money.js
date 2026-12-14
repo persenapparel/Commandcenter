@@ -194,7 +194,7 @@ function mount() {
       </section>
 
       <section class="mn-card" aria-label="Expenses">
-        <div class="mn-head"><h3>What you spent</h3>${expensesReady ? '<button type="button" class="btn primary sm" data-mn="add">+ Add an expense</button>' : ''}</div>
+        <div class="mn-head"><h3>What you spent</h3>${expensesReady ? '<span class="mn-head-btns"><button type="button" class="btn primary sm" data-wf="supplies">🛒 Log supplies</button><button type="button" class="btn ghost sm" data-mn="add">+ Other expense</button></span>' : ''}</div>
         ${expensesReady ? '' : '<p class="owner-flag">The expense log isn\'t set up yet. Money in and your split still work.</p>'}
         <div class="mn-form-box"></div>
         ${Object.keys(s.byCat).length ? `<div class="mn-cats">${Object.entries(s.byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="mn-cat">${esc(CAT_LABEL[k] || k)} <strong>${usd(v)}</strong></span>`).join('')}</div>` : ''}
