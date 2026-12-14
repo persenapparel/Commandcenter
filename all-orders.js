@@ -131,7 +131,7 @@ function shipOf(o) {
 function finish(o) {
   o.lines = linesOf(o); o.pay = payOf(o); o.ship = shipOf(o);
   if (o.owed === undefined) o.owed = o.pay === 'paid' || !o.total ? 0 : Math.max(0, Number(o.total) - (Number(o.received) || 0));
-  if (!o.number) o.number = o.kind === 'regorder' && o.raw?.order_number ? o.raw.order_number : '#' + String(o.id).slice(0, 8).toUpperCase();
+  if (!o.number) o.number = o.kind === 'regorder' && o.raw?.order_number ? o.raw.order_number : o.kind === 'manual' && String(o.created || '') >= NEW_NUMBERS ? shortNumber(o.id) : '#' + String(o.id).slice(0, 8).toUpperCase();
   o.pieces = o.lines.reduce((n, l) => n + (Number(l.qty) || 0), 0);
   return o;
 }
@@ -697,14 +697,17 @@ function mount() {
     // Costs & profit (from expense breakdowns)
     const costBox = E('div', null, 'ao-costs'); costBox.append(E('p', 'Loading costs…', 'owner-mini'));
     const addCost = button('🛒 Add blanks & transfers for this order', 'primary', () => window.PersenWorkflow?.suppliesDialog?.({ order: { kind: o.kind, id: o.id }, after: () => drawSheet() }));
-    const costFold = fold('costs', '💵 Costs & profit', '', costBox, addCost); body.append(costFold);
+    const addLeft = button('💵 Charge leftover stock here', 'ghost', () => window.PersenWorkflow?.chargeDialog?.({ order: { kind: o.kind, id: o.id }, after: () => drawSheet() }));
+    addLeft.hidden = true; addLeft.dataset.x = 'charge-left';
+    const costFold = fold('costs', '💵 Costs & profit', '', costBox, addCost, addLeft); body.append(costFold);
     const costSub = (t) => { const sm = costFold.querySelector('summary'); sm.querySelector('.ao-fold-sub')?.remove(); sm.append(E('small', t, 'ao-fold-sub')); };
     (async () => {
       const W = window.PersenWorkflow; if (!W?.orderCosts) { costBox.replaceChildren(E('p', 'Costs did not load.', 'owner-mini')); return; }
       await W.ensureExtra();
       const c = W.orderCosts(o.kind, o.id);
+      addLeft.hidden = !(W.stockLeft?.() > 0);
       if (!c.lines.length) { costSub('No costs yet'); costBox.replaceChildren(E('p', 'No costs yet. Tap the button below and enter the blanks and transfers you bought for this order; the app works out the cost.', 'owner-mini')); return; }
-      const ul = E('ul', null, 'ao-cost-lines'); for (const l of c.lines) ul.append(E('li', l.name + ' ×' + l.qty + ' — ' + usd(l.cost)));
+      const ul = E('ul', null, 'ao-cost-lines'); for (const l of c.lines) { const li = E('li', l.charged ? l.name + ' — ' + usd(l.cost) : l.name + ' ×' + l.qty + ' — ' + usd(l.cost)); if (l.charged) { const rm = button('Remove', 'ghost', () => W.removeCharge(l.id, () => drawSheet())); rm.classList.add('sm'); li.append(' ', rm); } ul.append(li); }
       const profit = o.total != null ? Math.round((o.total - c.total) * 100) / 100 : null;
       costSub('Cost ' + usd(c.total) + (profit != null ? ' · Profit ' + usd(profit) : ''));
       costBox.replaceChildren(ul, E('p', 'Cost ' + usd(c.total) + (profit != null ? ' · Profit ' + usd(profit) + (o.total > 0 ? ' (' + Math.round((profit / o.total) * 100) + '%)' : '') : ''), 'ao-profit' + (profit != null && profit < 0 ? ' ao-eta-late' : '')));
@@ -973,3 +976,7 @@ function open(kind, id) {
 }
 window.PersenAllOrders = { open, progressOf, stepsOf, salesTotals, mount, parseNotes, buildNotes, loadAll, workCounts, show, slipHtml, fromInvoice, finish, etaOf, addBiz, normTurn, updateText, workSort };
 })();
+  // Orders made in the Command Center from Dec 15 2026 get a short number like PA-52608 (fixed for each order).
+  // Older orders, website and Christmas orders keep the reference they already have (it is in the customer's emails).
+  const NEW_NUMBERS = '2026-12-15';
+  const shortNumber = (id) => 'PA-' + (10000 + parseInt(String(id).replace(/-/g, '').slice(0, 8), 16) % 90000);

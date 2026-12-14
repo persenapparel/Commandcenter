@@ -2,6 +2,13 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-14 (night 2): Charge leftover to an order, new numbers
+
+- 📦 Extra stock: "💵 Charge to an order" puts any amount of leftover money on an order's costs. The order screen shows it as "Leftover from …" with a Remove button, and has "💵 Charge leftover stock here".
+- New invoice numbers look like PA-INV-48271, estimates PA-EST-73914 (random 5 digits, never reused). Old numbers stay as they are.
+- Orders made in the Command Center from Dec 15 show a short number like PA-52608. Website and Christmas orders keep the reference that is in the customer's emails.
+- No database changes.
+
 ## 2026-12-14 (night): Gang sheet costs by design, Extra stock
 
 - Log supplies: for a gang sheet, enter its length and price, then each design's width × height (inches), how many and which order. The sheet's cost is shared by the space each design takes (with the 0.5" gap), to the cent.

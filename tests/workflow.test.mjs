@@ -468,3 +468,75 @@ test('supplyTotals: gang sheet shared by design, shipping shared by value, rest 
   assert.ok(t.res.perOrder['manual:a'] > t.res.perOrder['invoice:b']);
   assert.ok(t.res.stock > 0, 'spare designs and empty space are extra stock');
 });
+
+test('Extra stock: charge leftover money to an order, see it on the order, remove it', async () => {
+  const d = withOrders(); d.cc_order_meta = [];
+  d.cc_expenses = [{ id: 'e0000000-0000-4000-8000-000000000001', vendor: 'Ninja Transfers', category: 'transfers', amount: 40, spent_on: '2026-12-10', note: 'Extra stock' }];
+  d.cc_expense_items = [{ id: 'i0000000-0000-4000-8000-000000000001', expense_id: 'e0000000-0000-4000-8000-000000000001', name: 'Empty space on 10 ft sheet', item_type: 'transfers', quantity: 1, unit_cost: 40, sort: 0 }];
+  d.cc_expense_links = [];
+  const t = await harness.open({ tables: d });
+  try {
+    await stubOrderApis(t);
+    await t.go('money');
+    await t.page.waitForSelector('.wf-stock');
+    await t.page.click('.wf-stock > summary');
+    await t.page.click('.wf-stock [data-wf="charge"]');
+    const dl = '#wf-dialog';
+    await t.page.waitForSelector(dl + ' select[name="ref"]');
+    assert.equal(await t.page.inputValue(dl + ' [name="amt"]'), '40.00');
+    await t.page.fill(dl + ' [name="amt"]', '50');
+    const ref = await t.page.$eval(dl + ' select[name="ref"]', (s) => [...s.options].find((o) => o.value.startsWith('manual:22222222')).value);
+    await t.page.selectOption(dl + ' select[name="ref"]', ref);
+    await t.page.click(dl + ' button[type=submit]');
+    assert.match(await t.page.innerText(dl + ' .wf-error'), /Only \$40\.00 is left over/);
+    await t.page.fill(dl + ' [name="amt"]', '12.5');
+    await t.page.click(dl + ' button[type=submit]');
+    await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'insert' && c.table === 'cc_expense_links'));
+    const link = (await t.writes('insert', 'cc_expense_links'))[0].payload;
+    assert.equal(link.cost, 12.5); assert.equal(link.order_kind, 'manual'); assert.equal(link.quantity, 1);
+    assert.ok(!('item_id' in link), 'no item: it is a leftover charge');
+  } finally { await t.close(); }
+});
+
+test('Order screen: leftover charge shows with Remove; "Charge leftover stock here" picks this order', async () => {
+  const d = withOrders(); d.cc_order_meta = [];
+  const E1 = 'e0000000-0000-4000-8000-000000000001';
+  d.cc_expenses = [{ id: E1, vendor: 'Ninja Transfers', category: 'transfers', amount: 40, spent_on: '2026-12-10' }];
+  d.cc_expense_items = [{ id: 'i0000000-0000-4000-8000-000000000001', expense_id: E1, name: 'Empty space', item_type: 'transfers', quantity: 1, unit_cost: 40, sort: 0 }];
+  d.cc_expense_links = [{ id: 'l0000000-0000-4000-8000-000000000001', expense_id: E1, item_id: null, order_kind: 'manual', order_ref: '22222222-2222-4222-8222-222222222222', order_label: 'Insta Ann', item_type: 'transfers', quantity: 1, cost: 12.5 }];
+  const t = await harness.open({ tables: d });
+  try {
+    await stubOrderApis(t);
+    await t.go('all-orders');
+    await t.page.waitForSelector('#all-orders-root .ao-card');
+    await t.page.locator('#all-orders-root .ao-list .ao-card', { hasText: 'Insta Ann' }).locator('.ao-open').click();
+    await t.page.click('.ao-sheet [data-fold="costs"] > summary');
+    await t.page.waitForSelector('.ao-sheet .ao-cost-lines li');
+    assert.match(await t.page.innerText('.ao-sheet .ao-cost-lines'), /Leftover from Ninja Transfers — \$12\.50/);
+    assert.equal(await t.page.isVisible('.ao-sheet [data-x="charge-left"]'), true, '$27.50 still in stock, so the button shows');
+    await t.page.click('.ao-sheet [data-x="charge-left"]');
+    await t.page.waitForSelector('#wf-dialog select[name="ref"]');
+    assert.match(await t.page.inputValue('#wf-dialog select[name="ref"]'), /^manual:22222222/);
+    assert.equal(await t.page.inputValue('#wf-dialog [name="amt"]'), '27.50');
+    await t.page.click('#wf-dialog [data-wf-cancel]');
+    await t.page.click('.ao-sheet .ao-cost-lines button:has-text("Remove")');
+    await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'delete' && c.table === 'cc_expense_links'));
+  } finally { await t.close(); }
+});
+
+test('Orders made from Dec 15 get a short PA-12345 number; older ones keep theirs', async () => {
+  const d = withOrders();
+  d.manual_business_orders = [...d.manual_business_orders, { id: 'abcdef12-0000-4000-8000-000000000009', customer_name: 'New Nina', title: 'Hoodies', quantity: 5, status: 'Received', internal_notes: 'Price: $100.00', created_at: '2026-12-15T15:00:00Z' }];
+  const t = await harness.open({ tables: d });
+  try {
+    await stubOrderApis(t);
+    await t.go('all-orders');
+    await t.page.waitForSelector('#all-orders-root .ao-card');
+    const card = async (name) => t.page.locator('#all-orders-root .ao-list .ao-card', { hasText: name }).innerText();
+    const n = 'PA-' + (10000 + parseInt('abcdef12', 16) % 90000);
+    assert.match(await card('New Nina'), new RegExp(n));
+    assert.match(await card('Insta Ann'), /#22222222/);
+    await t.page.fill('#all-orders-root input[type="search"]', n.toLowerCase());
+    assert.match(await t.page.innerText('#all-orders-root .ao-list'), /New Nina/);
+  } finally { await t.close(); }
+});

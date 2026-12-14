@@ -957,20 +957,21 @@ test('no follow-up panel noise when the tasks source fails', async () => {
   } finally { await t.close(); }
 });
 
-test('invoice numbers fall back to the old format until the database function exists', async () => {
+test('new invoice numbers are short random PA-INV-12345, never one already used (old numbers stay)', async () => {
   const t = await harness.open({ tables: estimateTables() });
   try {
     const n = await convertEstimate(t);
-    assert.match(n, /^PA-\d{4}-\d{9}$/);
-    assert.deepEqual((await t.writes('rpc', 'next_invoice_number')).map(({ op, table }) => ({ op, table })), [{ op: 'rpc', table: 'next_invoice_number' }]);
+    assert.match(n, /^PA-INV-\d{5}$/);
+    assert.equal((await t.writes('rpc', 'next_invoice_number')).length, 0, 'no longer counts up');
   } finally { await t.close(); }
 });
 
-test('invoice numbers come from next_invoice_number() when it answers', async () => {
-  const t = await harness.open({ tables: estimateTables() });
+test('a new estimate gets PA-EST-12345; a random number already in use is skipped', async () => {
+  const d = estimateTables(); d.business_invoices = [...d.business_invoices, { id: 'x1', invoice_number: 'PA-INV-10000', document_type: 'Invoice', status: 'Draft', total: 1, customer_name: 'Old', line_items: [], created_at: '2026-12-01T10:00:00Z' }];
+  const t = await harness.open({ tables: d });
   try {
-    await t.page.evaluate(() => { window.PA.db.rpc = async (name) => (name === 'next_invoice_number' ? { data: 'PA-2026-0007', error: null } : { data: null, error: null }); });
-    assert.equal(await convertEstimate(t), 'PA-2026-0007');
+    await t.page.evaluate(() => { let k = 0; crypto.getRandomValues = (arr) => { arr[0] = [0, 0, 7][Math.min(k++, 2)]; return arr; }; });
+    assert.equal(await convertEstimate(t), 'PA-INV-10007', 'PA-INV-10000 is taken, so it picks again');
   } finally { await t.close(); }
 });
 

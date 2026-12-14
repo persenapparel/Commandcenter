@@ -373,7 +373,11 @@ window.PersenWorkflow = (() => {
     let orders = [];
     try { orders = (await window.PersenAllOrders?.loadAll(false))?.orders || []; } catch (_) { orders = []; }
     const recent = Date.now() - 120 * 864e5;
-    const oldItems = itemsFor(e.id), oldLinks = extra.links.filter((l) => l.expense_id === e.id);
+    const oldItems = itemsFor(e.id), allLinks = extra.links.filter((l) => l.expense_id === e.id);
+    // Leftover money charged straight to an order (no item) stays when the receipt is re-saved.
+    const charged = oldItems.length ? allLinks.filter((l) => !l.item_id) : [];
+    const oldLinks = allLinks.filter((l) => !charged.includes(l));
+    const chargedSum = r2(charged.reduce((n, l) => n + num(l.cost), 0)), amountLeft = r2(num(e.amount) - chargedSum);
     const linkedRefs = new Set(oldLinks.map((l) => l.order_kind + ':' + l.order_ref));
     const choices = orders.filter((o) => o.kind !== 'register' && o.stage !== 'cancelled' && (o.stage !== 'done' || Date.parse(o.created) >= recent || linkedRefs.has(o.kind + ':' + o.id)))
       .map((o) => ({ ref: o.kind + ':' + o.id, label: [o.number, o.name, o.what].filter(Boolean).join(' · ').slice(0, 90) }));
@@ -405,15 +409,15 @@ window.PersenWorkflow = (() => {
       <p class="owner-mini">List what you bought (type the cost each <em>or</em> the line total). Then say which orders used how many. Tax, shipping and fees are shared out for you, and anything not used stays as stock. The app does all the math.</p>
       <div class="wf-items"></div>
       <button type="button" class="btn ghost sm" data-x="add-item">+ Add another item</button>
-      <div class="wf-bd-sum" aria-live="polite"></div>${buttons('Save breakdown')}`, async (f) => {
-      const st = gather(f), res = breakdown(e.amount, st);
+      <div class="wf-bd-sum" aria-live="polite"></div>${charged.length ? `<p class="owner-mini">Also ${usd(chargedSum)} of leftover money is charged to: ${charged.map((l) => esc(l.order_label) + ' ' + usd(l.cost)).join(', ')}. To undo, use "Remove" on the order screen's costs.</p>` : ''}${buttons('Save breakdown')}`, async (f) => {
+      const st = gather(f), res = breakdown(amountLeft, st);
       if (!st.length) return 'Add at least one item.';
       for (const it of st) {
         if (!(it.qty >= 1)) return 'Enter how many for every item.';
         if (!(it.unit >= 0) || it.unitRaw === '') return 'Enter the cost (each or total) for every item.';
         for (const u of it.uses) { if (!u.ref) return 'Choose the order on every "used for" line, or remove it.'; if (!(u.qty >= 1)) return 'Enter how many each order used.'; }
       }
-      if (res.over) return 'The items add up to ' + usd(res.itemsTotal) + ', more than the ' + usd(e.amount) + ' receipt. Check the numbers (or fix the receipt total on the Money page).';
+      if (res.over) return 'The items add up to ' + usd(res.itemsTotal) + ', more than the ' + usd(amountLeft) + (chargedSum ? ' left after the leftover you charged to orders' : ' receipt') + '. Check the numbers (or fix the receipt total on the Money page).';
       const overItem = res.lines.findIndex((l) => l.over); if (overItem >= 0) return 'More pieces are given to orders than you bought for "' + (st[overItem].name || 'item ' + (overItem + 1)) + '".';
       const db = window.PA.db;
       const rowsIn = st.map((it, i) => ({ expense_id: e.id, name: (it.name || ITEM_TYPES.find((t) => t[0] === it.type)?.[1] || 'Item').slice(0, 200), item_type: it.type, quantity: it.qty, unit_cost: Math.round(it.unit * 10000) / 10000, sort: i }));
@@ -436,7 +440,7 @@ window.PersenWorkflow = (() => {
       });
     }
     function paint() {
-      const st = gather(form), res = breakdown(e.amount, st);
+      const st = gather(form), res = breakdown(amountLeft, st);
       [...form.querySelectorAll('.wf-item')].forEach((el, i) => {
         const l = res.lines[i];
         [...el.querySelectorAll('.wf-use')].forEach((u, j) => { u.querySelector('.wf-use-cost').textContent = l.uses[j] ? usd(l.uses[j].cost) : ''; });
@@ -722,6 +726,47 @@ window.PersenWorkflow = (() => {
   }
 
   // ---------- 📦 Extra stock: what you bought that is not on an order ----------
+  // Charge leftover money from a receipt to an order (a cost line with no item).
+  async function chargeDialog(opts = {}) {
+    if (!extra.ready) await loadExtra();
+    const stock = stockList(); if (!stock.length) return CC().toast('No leftover money in Extra stock right now.');
+    const pick = opts.expenseId ? stock.filter((x) => x.e.id === opts.expenseId) : stock;
+    if (!pick.length) return CC().toast('Nothing is left over on that receipt.');
+    let orders = [];
+    try { orders = (await window.PersenAllOrders?.loadAll(false))?.orders || []; } catch (_) { orders = []; }
+    const recent = Date.now() - 120 * 864e5, preset = opts.order ? opts.order.kind + ':' + opts.order.id : '';
+    const choices = orders.filter((o) => o.kind !== 'register' && o.stage !== 'cancelled' && (o.stage !== 'done' || Date.parse(o.created) >= recent || o.kind + ':' + o.id === preset))
+      .map((o) => ({ ref: o.kind + ':' + o.id, label: [o.number, o.name, o.what].filter(Boolean).join(' · ').slice(0, 90) }));
+    if (!choices.length) return CC().toast('No open orders to charge it to.');
+    const recLabel = (x) => usd(x.left) + ' left · ' + (x.e.vendor || x.e.category) + ' · ' + day(x.e.spent_on) + (x.lines.length ? ' · ' + x.lines.slice(0, 2).join(', ') : '');
+    const dlg = dialog(`<h2>💵 Charge leftover to an order</h2>
+      ${pick.length === 1 ? `<p><strong>${esc(recLabel(pick[0]))}</strong></p><input type="hidden" name="exp" value="${esc(pick[0].e.id)}">`
+        : `<label class="ao-field"><span class="form-label">From which receipt</span><select class="field" name="exp">${pick.map((x) => `<option value="${esc(x.e.id)}">${esc(recLabel(x).slice(0, 110))}</option>`).join('')}</select></label>`}
+      <label class="ao-field"><span class="form-label">Which order</span><select class="field" name="ref" required><option value="">Choose an order…</option>${choices.map((c) => `<option value="${esc(c.ref)}"${preset === c.ref ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>
+      <label class="ao-field"><span class="form-label">How much ($)</span><input class="field" name="amt" type="number" min="0.01" step="0.01" inputmode="decimal" value="${pick[0].left.toFixed(2)}" required></label>
+      <p class="owner-mini">This adds to that order's cost, so its profit is right. Anything you don't charge stays in Extra stock.</p>${buttons('Charge it')}`, async (f) => {
+      const x = pick.find((y) => y.e.id === f.elements.exp.value), ref = f.elements.ref.value, amt = r2(num(f.elements.amt.value));
+      if (!x) return 'Choose the receipt.';
+      if (!ref) return 'Choose the order.';
+      if (!(amt >= 0.01)) return 'Enter how much to charge.';
+      if (amt > x.left + 0.001) return 'Only ' + usd(x.left) + ' is left over on that receipt.';
+      const [kind, ...rest] = ref.split(':');
+      const label = (choices.find((c) => c.ref === ref)?.label || 'Order').slice(0, 200);
+      const typ = ['blanks', 'transfers', 'supplies', 'shipping'].includes(x.e.category) ? x.e.category : 'other';
+      const { error } = await window.PA.db.from('cc_expense_links').insert({ expense_id: x.e.id, order_kind: kind, order_ref: rest.join(':'), order_label: label, item_type: typ, quantity: 1, cost: amt });
+      if (error) throw Error(error.message);
+      await after(usd(amt) + ' charged to ' + label.split(' · ')[0] + '.'); opts.after?.(); return true;
+    });
+    const sel = dlg.querySelector('select[name="exp"]');
+    sel?.addEventListener('change', () => { const x = pick.find((y) => y.e.id === sel.value); if (x) dlg.querySelector('[name="amt"]').value = x.left.toFixed(2); });
+  }
+  async function removeCharge(linkId, done) {
+    const l = extra.links.find((x) => x.id === linkId && !x.item_id); if (!l) return;
+    if (!confirm('Take this ' + usd(l.cost) + ' off the order? It goes back to Extra stock.')) return;
+    const { error } = await window.PA.db.from('cc_expense_links').delete().eq('id', linkId);
+    if (error) return CC().toast('Not removed: ' + error.message);
+    await after(usd(l.cost) + ' moved back to Extra stock.'); done?.();
+  }
   function stockList() {
     const out = [];
     for (const e of extra.expenses) {
@@ -738,8 +783,8 @@ window.PersenWorkflow = (() => {
     const draw = () => {
       const list = stockList(), total = r2(list.reduce((n, x) => n + x.left, 0));
       el.innerHTML = `<details class="wf-stock"><summary><strong>📦 Extra stock</strong> <small>${list.length ? usd(total) + ' bought but not on an order' : 'Nothing extra right now'}</small></summary>
-        ${list.length ? `<ul class="wf-stock-list">${list.slice(0, 60).map((x) => `<li><div><strong>${usd(x.left)}</strong> · ${esc(x.e.vendor || x.e.category)} · ${esc(day(x.e.spent_on))}<small>${esc(x.lines.slice(0, 6).join(' · ') || 'Shipping, tax or empty space')}</small></div><button type="button" class="btn ghost sm" data-wf="link" data-ref="${esc(x.e.id)}">Use on an order</button></li>`).join('')}</ul>` : '<p class="owner-mini">When you log supplies that are not for an order, or a gang sheet has empty space you keep as stock, it shows here.</p>'}
-        <p class="owner-mini">"Use on an order" opens the receipt so you can give the leftover pieces to an order; the cost moves with them.</p></details>`;
+        ${list.length ? `<ul class="wf-stock-list">${list.slice(0, 60).map((x) => `<li><div><strong>${usd(x.left)}</strong> · ${esc(x.e.vendor || x.e.category)} · ${esc(day(x.e.spent_on))}<small>${esc(x.lines.slice(0, 6).join(' · ') || 'Shipping, tax or empty space')}</small></div><span class="wf-stock-btns"><button type="button" class="btn primary sm" data-wf="charge" data-ref="${esc(x.e.id)}">💵 Charge to an order</button><button type="button" class="btn ghost sm" data-wf="link" data-ref="${esc(x.e.id)}">Give pieces</button></span></li>`).join('')}</ul>` : '<p class="owner-mini">When you log supplies that are not for an order, or a gang sheet has empty space you keep as stock, it shows here.</p>'}
+        <p class="owner-mini">"Charge to an order" puts leftover money (any amount) on an order's costs. "Give pieces" moves leftover shirts or transfers to an order, with their cost.</p></details>`;
     };
     draw(); if (!extra.ready) loadExtra().then(draw);
   }
@@ -748,7 +793,8 @@ window.PersenWorkflow = (() => {
   function orderCosts(kind, ref) {
     const list = extra.links.filter((l) => l.order_kind === kind && l.order_ref === String(ref));
     const items = new Map((extra.items || []).map((x) => [x.id, x]));
-    const lines = list.map((l) => ({ name: items.get(l.item_id)?.name || (ITEM_TYPES.find((t) => t[0] === l.item_type)?.[1] || l.item_type), type: l.item_type, qty: num(l.quantity), cost: r2(l.cost), expenseId: l.expense_id }));
+    const charged = (l) => !l.item_id && itemsFor(l.expense_id).length > 0;
+    const lines = list.map((l) => ({ id: l.id, charged: charged(l), name: charged(l) ? 'Leftover from ' + (extra.expenses.find((e) => e.id === l.expense_id)?.vendor || ITEM_TYPES.find((t) => t[0] === l.item_type)?.[1] || 'a receipt') : items.get(l.item_id)?.name || (ITEM_TYPES.find((t) => t[0] === l.item_type)?.[1] || l.item_type), type: l.item_type, qty: num(l.quantity), cost: r2(l.cost), expenseId: l.expense_id }));
     return { lines, total: r2(lines.reduce((n, l) => n + l.cost, 0)) };
   }
 
@@ -798,6 +844,7 @@ window.PersenWorkflow = (() => {
     else if (a === 'restore') restoreDialog(b.dataset.ref, b.dataset.label || 'this');
     else if (a === 'edit-pay') editPaymentDialog(b.dataset.kind, b.dataset.ref);
     else if (a === 'link') linkExpense(b.dataset.ref);
+    else if (a === 'charge') chargeDialog({ expenseId: b.dataset.ref });
     else if (a === 'order') window.PersenAllOrders?.open(b.dataset.kind, b.dataset.ref);
     else if (a === 'supplies') suppliesDialog();
     else if (a === 'filter') { filter = b.dataset.to; draw(); }
@@ -809,6 +856,6 @@ window.PersenWorkflow = (() => {
   // Exact breakdown when the items table is there; otherwise the older quick split.
   async function linkExpense(id) { if (!extra.ready) await loadExtra(); return extra.itemsReady ? breakdownDialog(id) : linkDialog(id); }
   async function ensureExtra() { if (!extra.ready) await loadExtra(); return extra; }
-  return Object.freeze({ view, mount, mountSummary, dashboardSummary, linkExpense, ensureExtra, orderCosts, suppliesDialog, paintStock, reload: async () => { await loadExtra(); draw(); drawSummary(); },
+  return Object.freeze({ view, mount, mountSummary, dashboardSummary, linkExpense, ensureExtra, orderCosts, suppliesDialog, paintStock, chargeDialog, removeCharge, stockLeft: () => r2(stockList().reduce((n, x) => n + x.left, 0)), reload: async () => { await loadExtra(); draw(); drawSummary(); },
     _test: { splitCosts, orderStage, STAGES, breakdown, supplyLines, supplyTotals, supplyItems, gangSplit } });
 })();

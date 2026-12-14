@@ -125,3 +125,4 @@
 .wf-stock-list li{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;background:#fff}
 .wf-stock-list small{display:block;color:#64748b}
 @media (max-width:600px){.wf-design > span[aria-hidden]{display:none}}
+.wf-stock-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}

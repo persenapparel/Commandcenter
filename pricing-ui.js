@@ -215,7 +215,7 @@ window.PersenPricingUI=(()=>{
   if(!name)return CC().toast('Pick a customer or type their name.');
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return CC().toast('Check the email address.');
   const dq=discountsFor(s,li),items=li.items.map((x,i)=>({...x,unit_price:dq.lines[i].unit}));
-  const inv={document_type:kind,contact_id:c?.id||null,invoice_number:await CC().nextInvoiceNumber(),customer_name:name,customer_email:email,customer_organization:String(c?.organization||'').slice(0,160),line_items:items,subtotal:dq.listSubtotal,shipping:0,tax_amount:0,...dq.invoice,total:dq.total,due_date:null,public_notes:dq.note,status:'Draft'};
+  const inv={document_type:kind,contact_id:c?.id||null,invoice_number:await CC().nextInvoiceNumber(kind),customer_name:name,customer_email:email,customer_organization:String(c?.organization||'').slice(0,160),line_items:items,subtotal:dq.listSubtotal,shipping:0,tax_amount:0,...dq.invoice,total:dq.total,due_date:null,public_notes:dq.note,status:'Draft'};
   const {data:row,error}=await PA.db.from('business_invoices').insert(inv).select('id').single();
   if(error)throw error;
   if(row?.id){state.jobCosts={...state.jobCosts,[row.id]:li.cost};try{await save('job_costs',state.jobCosts)}catch(_){CC().toast('Created, but the job cost could not be saved.')}}
