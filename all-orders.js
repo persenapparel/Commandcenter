@@ -341,12 +341,32 @@ const FILTER_TEST = {
   rush: (o) => ['new', 'making', 'ready'].includes(o.stage) && o.meta?.priority === 'rush',
 };
 const PAY_LABEL = { paid: 'Paid', partial: 'Partly paid', unpaid: 'Unpaid' };
+// ---------- work progress (pieces made, checklist) ----------
+function defaultSteps(o) {
+  return (o.meta?.outsourced ? ['Blanks ready', 'Art sent to the supplier', 'Back from the supplier', 'Checked for quality', 'Packed']
+    : ['Blanks ready', 'Transfers / artwork ready', 'Pressed / printed', 'Checked for quality', 'Packed']).map((t) => ({ t, done: false }));
+}
+function stepsOf(o) { const s = o.meta?.progress?.steps; return Array.isArray(s) && s.length ? s : defaultSteps(o); }
+const pieceKey = (l, i) => i + ':' + String(l.name || '').slice(0, 60);
+function progressOf(o) {
+  const pd = o.meta?.progress?.pieces || {};
+  const total = (o.lines || []).reduce((n, l) => n + (Number(l.qty) || 0), 0);
+  const done = (o.lines || []).reduce((n, l, i) => n + Math.min(Number(l.qty) || 0, Math.max(0, Number(pd[pieceKey(l, i)]) || 0)), 0);
+  const st = stepsOf(o), sd = st.filter((x) => x.done).length;
+  const parts = []; if (total) parts.push(done / total); if (st.length) parts.push(sd / st.length);
+  const pct = parts.length ? Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 100) : 0;
+  return { total, done, steps: st.length, stepsDone: sd, pct, any: done > 0 || sd > 0, complete: pct === 100 };
+}
+const noteTime = (v) => { const t = Date.parse(v); return Number.isFinite(t) ? new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; };
+
 // Text for "Send update": where the order is and the estimated date.
-function updateText(o) {
+function updateText(o, p) {
   const first = String(o.name || '').trim().split(/\s+/)[0] || 'there';
+  if (o.stage === 'done') return 'Hi ' + first + ', thank you for your Persen Apparel order ' + o.number + '! Let us know if you need anything.';
   if (o.stage === 'ready') return 'Hi ' + first + ', your Persen Apparel order ' + o.number + ' is ' + (o.ship === 'Ship' ? 'packed and shipping out soon' : 'ready for pickup') + '! Thank you!';
   const e = o.eta, d = e ? (e.arrives ? 'should arrive around ' + shortDay(e.arrives) : 'should be ready around ' + shortDay(e.late ? addBiz(new Date(), 1) : e.ready)) : 'will be ready soon';
-  return 'Hi ' + first + ', a quick update on your Persen Apparel order ' + o.number + ': it is ' + (o.stage === 'making' ? 'being made now' : 'in line to be made') + ' and ' + d + '. Thank you!';
+  const made = p && p.total && p.done ? ' (' + p.done + ' of ' + p.total + ' pieces done)' : '';
+  return 'Hi ' + first + ', a quick update on your Persen Apparel order ' + o.number + ': it is ' + (o.stage === 'making' ? 'being made now' + made : 'in line to be made') + ' and ' + d + '. Thank you!';
 }
 let preset = null;
 function readView() { try { const v = localStorage.getItem('pa_orders_view'); return v === 'details' || v === 'board' ? v : 'compact'; } catch { return 'compact'; } }
@@ -358,7 +378,7 @@ function mount() {
   const PA = window.PA;
   let orders = [], problems = [], planReady = false, filter = preset?.filter || 'active', channel = preset?.channel || 'any', query = '', busy = false, layout = readView();
   const startCreate = !!preset?.create; preset = null;
-  const picked = new Set(), opened = new Set();
+  const picked = new Set();
   const key = (o) => o.kind + ':' + o.id;
   const pending = new Map(); // Christmas actions keep their request id until the result is certain
 
@@ -386,6 +406,7 @@ function mount() {
   const formBox = E('div'); formBox.hidden = true;
   const list = E('div', null, 'ao-list');
   root.replaceChildren(head, work, tabs, tools, bulk, status, formBox, list, E('h3', 'Sales', 'ao-sales-title'), sales);
+  queueMicrotask(() => root.append(sheet));
 
   async function load() {
     if (busy) return; busy = true; status.textContent = 'Loading orders…';
@@ -393,7 +414,7 @@ function mount() {
     if (!root.isConnected) return;
     orders = got.orders; problems = got.problems; planReady = !!got.planReady;
     const keys = new Set(orders.map(key)); for (const k of [...picked]) if (!keys.has(k)) picked.delete(k);
-    busy = false; draw();
+    busy = false; draw(); drawSheet();
   }
 
   function visible() {
@@ -444,24 +465,32 @@ function mount() {
     return STAGE_LABEL[o.stage];
   }
 
-  function card(o) {
-    const k = key(o), open = layout === 'details' || opened.has(k);
-    const a = E('article', null, 'ao-card ao-' + o.stage + (o.meta?.priority === 'rush' && ['new', 'making', 'ready'].includes(o.stage) ? ' ao-rush' : '')); a.dataset.key = k;
-    const row = E('div', null, 'ao-rowmain');
-    const pick = E('input'); pick.type = 'checkbox'; pick.className = 'ao-pick'; pick.checked = picked.has(k); pick.setAttribute('aria-label', 'Select order ' + o.number);
-    pick.addEventListener('change', () => { if (pick.checked) picked.add(k); else picked.delete(k); drawBulk(); });
-    const sum = E('button', null, 'ao-open'); sum.type = 'button'; sum.setAttribute('aria-expanded', String(open));
-    const num = E('span', null, 'ao-num'); num.append(E('strong', o.number), E('small', kindLabel(o) + (o.created ? ' · ' + when(o.created) : '')));
-    const who = E('span', null, 'ao-cust'); who.append(E('strong', (o.name || 'Customer') + (o.total != null ? ' — ' + usd(o.total) : ''), 'ao-name'), E('small', o.what, 'ao-what'));
-    if (o.eta) who.append(E('small', etaText(o.eta), 'ao-eta' + (o.eta.late || o.eta.risk ? ' ao-eta-late' : '')));
-    if (o.meta?.outsourced) who.append(E('small', '🏭 Outsourced' + (o.meta.outsource_note ? ' · ' + o.meta.outsource_note : ''), 'ao-eta'));
+  function badgesFor(o) {
     const badges = E('span', null, 'ao-badges');
     if (o.meta && o.meta.priority !== 'normal' && PRIORITY[o.meta.priority]) badges.append(E('span', PRIORITY[o.meta.priority].label, 'ao-pill ao-pri-' + o.meta.priority));
     if (o.pay) badges.append(E('span', PAY_LABEL[o.pay], 'ao-pill ao-pay-' + o.pay));
     badges.append(E('span', stageText(o) + (o.status && !['Ready', 'Received', STAGE_LABEL[o.stage]].includes(o.status) && o.stage !== 'ready' ? ' · ' + o.status : ''), 'ao-pill ao-pill-' + o.stage));
     if (o.ship) badges.append(E('span', o.ship === 'Ship' ? '🚚 Ship' : o.ship === 'Delivery' ? '🚗 Delivery' : '🛍 Pickup', 'ao-pill ao-ship'));
-    sum.append(num, who, badges);
-    sum.addEventListener('click', () => { if (layout === 'details') return; if (opened.has(k)) opened.delete(k); else opened.add(k); const fresh = card(o); a.replaceWith(fresh); });
+    return badges;
+  }
+  function card(o) {
+    const k = key(o), open = layout === 'details';
+    const a = E('article', null, 'ao-card ao-' + o.stage + (o.meta?.priority === 'rush' && ['new', 'making', 'ready'].includes(o.stage) ? ' ao-rush' : '')); a.dataset.key = k;
+    const row = E('div', null, 'ao-rowmain');
+    const pick = E('input'); pick.type = 'checkbox'; pick.className = 'ao-pick'; pick.checked = picked.has(k); pick.setAttribute('aria-label', 'Select order ' + o.number);
+    pick.addEventListener('change', () => { if (pick.checked) picked.add(k); else picked.delete(k); drawBulk(); });
+    const sum = E('button', null, 'ao-open'); sum.type = 'button'; sum.setAttribute('aria-label', 'Open order ' + o.number + ' · ' + (o.name || 'Customer'));
+    const num = E('span', null, 'ao-num'); num.append(E('strong', o.number), E('small', kindLabel(o) + (o.created ? ' · ' + when(o.created) : '')));
+    const who = E('span', null, 'ao-cust'); who.append(E('strong', (o.name || 'Customer') + (o.total != null ? ' — ' + usd(o.total) : ''), 'ao-name'), E('small', o.what, 'ao-what'));
+    if (o.eta) who.append(E('small', etaText(o.eta), 'ao-eta' + (o.eta.late || o.eta.risk ? ' ao-eta-late' : '')));
+    if (o.meta?.outsourced) who.append(E('small', '🏭 Outsourced' + (o.meta.outsource_note ? ' · ' + o.meta.outsource_note : ''), 'ao-eta'));
+    const p = progressOf(o);
+    if (['new', 'making', 'ready'].includes(o.stage) && o.kind !== 'register' && p.any) {
+      const pr = E('span', null, 'ao-prog'); const bar = E('span', null, 'ao-bar ao-bar-sm'); const fill = E('i'); fill.style.width = p.pct + '%'; bar.append(fill);
+      pr.append(bar, E('small', p.pct + '%' + (p.total ? ' · ' + p.done + '/' + p.total + ' pcs' : ''))); who.append(pr);
+    }
+    sum.append(num, who, badgesFor(o));
+    sum.addEventListener('click', () => openSheet(o));
     const quick = E('div', null, 'ao-quick');
     const first = open ? null : actionsFor(o).find((b) => b.classList.contains('primary'));
     if (first) quick.append(first);
@@ -531,6 +560,140 @@ function mount() {
     }
     busy = false; await load();
     status.textContent = 'Saved ' + ok + '.' + (bad.length ? ' Not saved: ' + bad.join(', ') + '.' : '') + ' ' + status.textContent;
+  }
+
+  // ---------- order screen: everything about one order, check things off as you make them ----------
+  const sheet = E('dialog', null, 'ao-sheet'); sheet.setAttribute('aria-label', 'Order');
+  let sheetKey = null, saving = Promise.resolve();
+  sheet.addEventListener('close', () => { sheetKey = null; });
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
+  function openSheet(o) { sheetKey = key(o); drawSheet(); if (!sheet.open) { if (typeof sheet.showModal === 'function') sheet.showModal(); else sheet.setAttribute('open', ''); } }
+  function section(title, ...kids) { const s = E('section', null, 'ao-sec'); s.append(E('h3', title), ...kids); return s; }
+  // Change progress or notes right away on screen, then save in the background (in order).
+  function keep(o, patch, msg) {
+    o.meta = { ...o.meta, ...patch }; o.eta = etaOf(o, o.meta, metaState.turn);
+    draw(); drawSheet();
+    if (!planReady) { setSheetNote('⚠ Not saved: progress and notes are not switched on yet (needs a one-time database update).'); return; }
+    setSheetNote('Saving…');
+    saving = saving.then(() => saveMeta(o, patch)).then(() => setSheetNote(msg || 'Saved ✓'), (e) => setSheetNote('⚠ Not saved: ' + (e.message || 'error') + '. Tap Refresh to check.'));
+  }
+  function setSheetNote(t) { const n = sheet.querySelector('.ao-sheet-status'); if (n) n.textContent = t; }
+  function drawSheet() {
+    if (!sheetKey) return;
+    const o = orders.find((x) => key(x) === sheetKey);
+    if (!o) { sheet.close(); return; }
+    const scroll = sheet.scrollTop, prevNote = sheet.querySelector('.ao-sheet-status')?.textContent || '';
+    const body = E('div', null, 'ao-card ao-sheet-body ao-' + o.stage);
+    const top = E('div', null, 'ao-sheet-top');
+    const head = E('div'); head.append(E('h2', o.number + ' · ' + (o.name || 'Customer')), E('p', kindLabel(o) + (o.created ? ' · ' + when(o.created) : '') + (o.total != null ? ' · ' + usd(o.total) : ''), 'ao-sub'));
+    const close = E('button', '✕', 'btn ghost sm ao-sheet-close'); close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.addEventListener('click', () => sheet.close());
+    top.append(head, close);
+    body.append(top, badgesFor(o));
+    const status = E('p', prevNote, 'ao-sheet-status owner-mini'); status.setAttribute('role', 'status'); body.append(status);
+    const open = ['new', 'making', 'ready'].includes(o.stage) && o.kind !== 'register';
+    const can = planReady;
+    // Progress
+    if (open) {
+      const p = progressOf(o), bar = E('div', null, 'ao-bar'); const fill = E('i'); fill.style.width = p.pct + '%'; bar.append(fill);
+      bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-valuenow', String(p.pct)); bar.setAttribute('aria-label', 'Progress');
+      const txt = [p.pct + '% done', p.total ? p.done + ' of ' + p.total + ' pieces' : '', p.steps ? p.stepsDone + ' of ' + p.steps + ' steps' : ''].filter(Boolean).join(' · ');
+      const prog = E('div', null, 'ao-progress'); prog.append(E('strong', txt), bar);
+      if (o.eta) prog.append(E('p', '📅 ' + etaText(o.eta), 'ao-eta' + (o.eta.late || o.eta.risk ? ' ao-eta-late' : '')));
+      if (p.complete && o.stage !== 'ready') prog.append(E('p', '✅ Everything is checked off. Tap the Ready button below.', 'ao-hint'));
+      else if (p.any && o.stage === 'new') prog.append(E('p', 'Started? Tap "Making" below so the dates count from today.', 'ao-hint'));
+      if (!can) prog.append(E('p', 'Checking things off needs a one-time database update before it saves.', 'owner-mini'));
+      body.append(prog);
+    }
+    // Next step buttons
+    const acts = actionsFor(o);
+    if (acts.length) { const r = E('div', null, 'ao-actions ao-status'); r.append(...acts); body.append(r); }
+    // What's in the order: pieces with counters
+    const pd = { ...(o.meta?.progress?.pieces || {}) };
+    const list = E('div', null, 'ao-pieces');
+    (o.lines.length ? o.lines : [{ name: o.what, qty: 0 }]).forEach((l, i) => {
+      const k = pieceKey(l, i), qty = Number(l.qty) || 0, done = Math.min(qty, Math.max(0, Number(pd[k]) || 0));
+      const row = E('div', null, 'ao-piece' + (qty && done >= qty ? ' ao-piece-done' : ''));
+      row.append(E('span', l.name + (qty ? ' ×' + qty : ''), 'ao-piece-name'));
+      if (open && qty) {
+        const set = (n) => keep(o, { progress: { ...(o.meta.progress || {}), pieces: { ...(o.meta.progress?.pieces || {}), [k]: Math.max(0, Math.min(qty, n)) } } });
+        const minus = button('−', 'ghost', () => set(done - 1)); minus.setAttribute('aria-label', 'One less done: ' + l.name);
+        const plus = button('+', 'ghost', () => set(done + 1)); plus.setAttribute('aria-label', 'One more done: ' + l.name);
+        const all = button(done >= qty ? '✓ Done' : '✓ All', done >= qty ? 'primary' : 'ghost', () => set(done >= qty ? 0 : qty)); all.setAttribute('aria-label', (done >= qty ? 'Undo all: ' : 'All done: ') + l.name);
+        const count = E('strong', done + ' / ' + qty, 'ao-piece-count'); count.setAttribute('aria-live', 'polite');
+        const ctl = E('span', null, 'ao-piece-ctl'); ctl.append(minus, count, plus, all);
+        if (!can) for (const b of [minus, plus, all]) b.disabled = true;
+        row.append(ctl);
+      }
+      list.append(row);
+    });
+    const facts = [o.paidText, o.fulfillment, o.raw?.address && o.ship === 'Ship' ? 'Ship to ' + o.raw.address : ''].filter(Boolean);
+    const what = section('🧵 What to make', list);
+    if (facts.length) what.append(E('p', facts.join(' · '), 'ao-facts'));
+    if (o.notes) what.append(E('p', o.notes, 'ao-notes'));
+    body.append(what);
+    // Checklist
+    if (open) {
+      const steps = stepsOf(o).map((x) => ({ ...x }));
+      const ul = E('div', null, 'ao-steps');
+      steps.forEach((st, i) => {
+        const lab = E('label', null, 'ao-check ao-step' + (st.done ? ' ao-step-done' : ''));
+        const cb = E('input'); cb.type = 'checkbox'; cb.checked = !!st.done; cb.disabled = !can;
+        cb.addEventListener('change', () => { steps[i] = { ...steps[i], done: cb.checked, at: cb.checked ? new Date().toISOString() : null }; keep(o, { progress: { ...(o.meta.progress || {}), steps } }); });
+        const rm = button('✕', 'ghost', () => { steps.splice(i, 1); keep(o, { progress: { ...(o.meta.progress || {}), steps } }); }); rm.setAttribute('aria-label', 'Remove step: ' + st.t); rm.disabled = !can;
+        lab.append(cb, document.createTextNode(' ' + st.t + (st.done && st.at ? ' · ' + noteTime(st.at) : '')));
+        const r = E('div', null, 'ao-step-row'); r.append(lab, rm); ul.append(r);
+      });
+      const add = E('form', null, 'ao-add'); const inp = E('input'); inp.className = 'field'; inp.maxLength = 80; inp.placeholder = 'Add a step, e.g. Sleeve print'; inp.setAttribute('aria-label', 'New step'); inp.disabled = !can;
+      const ab = E('button', '+ Add step', 'btn ghost sm'); ab.type = 'submit'; ab.disabled = !can; add.append(inp, ab);
+      add.addEventListener('submit', (e) => { e.preventDefault(); const t = inp.value.trim(); if (!t) return; steps.push({ t, done: false }); keep(o, { progress: { ...(o.meta.progress || {}), steps } }); });
+      body.append(section('✅ Checklist', ul, add));
+      body.append(section('📌 Priority & dates', planBox(o)));
+    }
+    // Send the customer an update
+    const ph = goodPhone(o.phone), em = goodEmail(o.email);
+    if (o.kind !== 'register') {
+      const p = progressOf(o);
+      const msgBox = E('textarea'); msgBox.className = 'textarea'; msgBox.rows = 3; msgBox.maxLength = 600; msgBox.setAttribute('aria-label', 'Message to the customer');
+      msgBox.value = updateText(o, p);
+      const row = E('div', null, 'ao-actions');
+      const logIt = (how) => { if (planReady) keep(o, { notes: [{ at: new Date().toISOString(), kind: 'update', text: how + ': ' + msgBox.value.trim() }, ...(o.meta.notes || [])].slice(0, 300) }, 'Update logged in the notes ✓'); };
+      const smsA = E('a', '💬 Text it', 'btn primary sm'), mailA = E('a', '✉️ Email it', 'btn ghost sm');
+      const refreshLinks = () => { if (ph) smsA.href = 'sms:' + ph + '?&body=' + encodeURIComponent(msgBox.value); if (em) mailA.href = 'mailto:' + em + '?subject=' + encodeURIComponent('Your Persen Apparel order ' + o.number) + '&body=' + encodeURIComponent(msgBox.value); };
+      msgBox.addEventListener('input', refreshLinks); refreshLinks();
+      if (ph) { smsA.addEventListener('click', () => logIt('Texted')); row.append(smsA); }
+      if (em) { mailA.addEventListener('click', () => logIt('Emailed')); row.append(mailA); }
+      row.append(button('📋 Copy', 'ghost', async () => { try { await navigator.clipboard.writeText(msgBox.value); logIt('Copied'); } catch (_) { msgBox.select(); } }));
+      body.append(section('📣 Send the customer an update', ...(ph || em ? [] : [E('p', 'No phone or email on this order. Copy the message and send it yourself.', 'owner-mini')]), msgBox, row));
+    }
+    // Notes
+    const notes = Array.isArray(o.meta?.notes) ? o.meta.notes : [];
+    const nf = E('form', null, 'ao-add'); const nt = E('textarea'); nt.className = 'textarea'; nt.rows = 2; nt.maxLength = 1000; nt.placeholder = 'Add a note (only you see this)'; nt.setAttribute('aria-label', 'New note'); nt.disabled = !planReady;
+    const nb = E('button', '+ Add note', 'btn ghost sm'); nb.type = 'submit'; nb.disabled = !planReady; nf.append(nt, nb);
+    nf.addEventListener('submit', (e) => { e.preventDefault(); const t = nt.value.trim(); if (!t) return; keep(o, { notes: [{ at: new Date().toISOString(), kind: 'note', text: t }, ...notes].slice(0, 300) }, 'Note saved ✓'); });
+    const nl = E('ul', null, 'ao-notes-list');
+    for (const n of notes.slice(0, 50)) { const li = E('li', null, n.kind === 'update' ? 'ao-note-update' : ''); li.append(E('small', (n.kind === 'update' ? '📣 ' : '📝 ') + noteTime(n.at)), E('span', n.text)); nl.append(li); }
+    body.append(section('📝 Notes', nf, nl));
+    // Costs & profit (from expense breakdowns)
+    const costBox = E('div', null, 'ao-costs'); costBox.append(E('p', 'Loading costs…', 'owner-mini'));
+    const addCost = button('+ Add a cost (Money page)', 'ghost', () => { sheet.close(); window.PersenCC?.go('money'); });
+    body.append(section('💵 Costs & profit', costBox, addCost));
+    (async () => {
+      const W = window.PersenWorkflow; if (!W?.orderCosts) { costBox.replaceChildren(E('p', 'Costs did not load.', 'owner-mini')); return; }
+      await W.ensureExtra();
+      const c = W.orderCosts(o.kind, o.id);
+      if (!c.lines.length) { costBox.replaceChildren(E('p', 'No costs linked yet. On the Money page, open an expense and tap 🔗 Orders to say which orders used it.', 'owner-mini')); return; }
+      const ul = E('ul', null, 'ao-cost-lines'); for (const l of c.lines) ul.append(E('li', l.name + ' ×' + l.qty + ' — ' + usd(l.cost)));
+      const profit = o.total != null ? Math.round((o.total - c.total) * 100) / 100 : null;
+      costBox.replaceChildren(ul, E('p', 'Cost ' + usd(c.total) + (profit != null ? ' · Profit ' + usd(profit) + (o.total > 0 ? ' (' + Math.round((profit / o.total) * 100) + '%)' : '') : ''), 'ao-profit' + (profit != null && profit < 0 ? ' ao-eta-late' : '')));
+    })().catch(() => costBox.replaceChildren(E('p', 'Costs did not load.', 'owner-mini')));
+    // Contact & print
+    const contact = E('div', null, 'ao-actions');
+    if (ph) { const c = E('a', '📞 Call', 'btn ghost sm'); c.href = 'tel:' + ph; contact.append(c); }
+    if (o.kind !== 'register') contact.append(button('📦 Packing slip', 'ghost', () => { if (!printSlips([o])) setSheetNote('Allow pop-ups for this site to print packing slips.'); }));
+    if (window.PersenReceiptPrint && o.kind !== 'register') contact.append(button('🧾 Print', 'ghost', () => window.PersenReceiptPrint.open(o.kind === 'website' ? 'order' : o.kind === 'manual' ? 'manual-order' : o.kind === 'invoice' ? 'invoice' : 'christmas', o.raw)));
+    if (contact.children.length) body.append(section('More', contact));
+    sheet.replaceChildren(body);
+    sheet.scrollTop = scroll;
   }
 
   // ---------- plan: priority, needed-by, outsourced ----------
@@ -782,5 +945,5 @@ function mount() {
 }
 // Open the Orders page on one tab (used by Home).
 function show(filter, channel, create) { preset = { filter: FILTER_TEST[filter] ? filter : 'active', channel: channel || 'any', create: !!create }; window.PersenCC?.go('all-orders'); }
-window.PersenAllOrders = { salesTotals, mount, parseNotes, buildNotes, loadAll, workCounts, show, slipHtml, fromInvoice, finish, etaOf, addBiz, normTurn, updateText, workSort };
+window.PersenAllOrders = { progressOf, stepsOf, salesTotals, mount, parseNotes, buildNotes, loadAll, workCounts, show, slipHtml, fromInvoice, finish, etaOf, addBiz, normTurn, updateText, workSort };
 })();

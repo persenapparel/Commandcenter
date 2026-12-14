@@ -27,7 +27,7 @@
 .wf-tile.warn{border-color:#f0c27a;background:#fffaf1}
 .wf-tile:focus-visible,.wf-chip:focus-visible{outline:3px solid #83b5ff;outline-offset:2px}
 .linklike{background:none;border:0;padding:0;color:#1457c7;text-decoration:underline;font:inherit;cursor:pointer}
-.wf-dialog{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:0;border-radius:18px;padding:20px;box-shadow:0 24px 60px #0b214440}
+.wf-dialog{width:min(820px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:0;border-radius:18px;padding:20px;box-shadow:0 24px 60px #0b214440}
 .wf-dialog::backdrop{background:#0b214466}
 .wf-dialog h2{margin:0 0 8px;font-size:20px}
 .wf-error{color:#a12121;font-weight:700;min-height:1.2em;margin:6px 0}
@@ -58,3 +58,19 @@
 @media (max-width:640px){.wf-quick .btn{flex:1 1 calc(50% - 8px)}}
 .wf-more{margin-top:6px}
 .wf-more>summary{cursor:pointer;font-weight:700;color:#0c2547;padding:12px 4px;min-height:44px;list-style-position:inside}
+/* Exact expense breakdown */
+.wf-items{display:grid;gap:10px;margin:8px 0}
+.wf-item{border:1px solid #dbe4f0;border-radius:12px;padding:10px;display:grid;gap:6px;background:#fff}
+.wf-item.wf-bad-item{border-color:#ef4444;background:#fef2f2}
+.wf-item-row{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.2fr) 90px 100px 100px 44px;gap:6px}
+.wf-item-row .field,.wf-use .field{min-height:44px;font-size:16px;min-width:0}
+.wf-uses{display:grid;gap:6px}
+.wf-use{display:grid;grid-template-columns:18px minmax(0,1fr) 90px 90px 44px;gap:6px;align-items:center}
+.wf-use-cost{text-align:right}
+.wf-item-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.wf-item-foot .btn,.wf-items .btn{min-height:44px}
+.wf-bd-sum{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin:10px 0}
+.wf-bd-grid{display:grid;grid-template-columns:1fr auto;gap:4px 12px}
+.wf-bd-orders{margin:8px 0 0;padding-left:18px}
+.wf-bad{color:#b91c1c}
+@media (max-width:700px){.wf-item-row{grid-template-columns:1fr 1fr}.wf-item-row [data-x="name"]{grid-column:1/-1}.wf-use{grid-template-columns:18px 1fr 80px}.wf-use .wf-use-cost{grid-column:2}}

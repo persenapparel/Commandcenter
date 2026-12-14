@@ -5,7 +5,8 @@
    - All transactions: every payment, expense, order and document in one list, with Edit and Delete.
      Delete moves it to the Recycle bin (cc_trash); Restore puts it back (cc_restore). Both need the owner PIN,
      which the database checks; the PIN is never stored in the browser.
-   - Expense links: say which orders an expense (blanks, transfers...) was used for; cost splits by quantity.
+   - Expense breakdown: list what is on a receipt (how many, cost each), say which orders used how many;
+     tax/shipping/fees are shared by value, leftovers stay as stock, and every cent adds up to the receipt.
    Data: window.PersenCC.data() plus cc_expenses, cc_expense_links and cc_recycle_bin read here.
    All text is escaped before it reaches the page. */
 window.PersenWorkflow = (() => {
@@ -21,7 +22,7 @@ window.PersenWorkflow = (() => {
   const METHODS = ['Cash', 'Check', 'Bank transfer', 'Card (external)', 'Other'];
   const ITEM_TYPES = [['blanks', 'Blanks'], ['transfers', 'Transfers / DTF'], ['supplies', 'Supplies'], ['shipping', 'Shipping'], ['other', 'Other']];
   const CLOSED_QUOTE = ['Closed', 'Won', 'Lost', 'Converted', 'Declined', 'Cancelled', 'Completed', 'Archived'];
-  let extra = { expenses: [], links: [], bin: [], ready: false, problem: '' };
+  let extra = { expenses: [], links: [], items: [], itemsReady: false, bin: [], ready: false, problem: '' };
   let filter = 'all', search = '', busy = false;
 
   const data = () => CC()?.data?.() || {};
@@ -34,13 +35,14 @@ window.PersenWorkflow = (() => {
 
   async function loadExtra() {
     const db = window.PA?.db; if (!db) { extra.problem = 'Not connected.'; return; }
-    const [ex, ln, bin] = await Promise.allSettled([
+    const [ex, ln, it, bin] = await Promise.allSettled([
       db.from('cc_expenses').select('*').order('spent_on', { ascending: false }).limit(2000),
       db.from('cc_expense_links').select('*').limit(5000),
+      db.from('cc_expense_items').select('*').limit(10000),
       db.from('cc_recycle_bin').select('id,kind,record_id,label,amount,deleted_at,restored_at').is('restored_at', null).order('deleted_at', { ascending: false }).limit(300)
     ]);
     const ok = (r) => r.status === 'fulfilled' && !r.value.error ? r.value.data || [] : null;
-    extra = { expenses: ok(ex) || [], links: ok(ln) || [], bin: ok(bin) || [], ready: true,
+    extra = { expenses: ok(ex) || [], links: ok(ln) || [], items: ok(it) || [], itemsReady: !!ok(it), bin: ok(bin) || [], ready: true,
       problem: [ok(ex) ? '' : 'expenses', ok(ln) ? '' : 'expense links', ok(bin) ? '' : 'Recycle bin'].filter(Boolean).join(', ') };
   }
 
@@ -333,6 +335,147 @@ window.PersenWorkflow = (() => {
     resplit();
   }
 
+  // ---------- exact expense breakdown ----------
+  // What is on the receipt (each item: how many, cost each) and which orders used how many of each.
+  // Tax, shipping and card fees = receipt total − items; they are shared by each item's value.
+  // Every cent is accounted for: cost to orders + kept as stock = receipt total.
+  function breakdown(total, list) {
+    const T = r2(total);
+    const vals = list.map((it) => r2(Math.max(0, num(it.qty)) * Math.max(0, num(it.unit))));
+    const itemsTotal = r2(vals.reduce((a, b) => a + b, 0));
+    const fees = r2(T - itemsTotal);
+    const feeCents = Math.round(fees * 100);
+    let fee = vals.map(() => 0);
+    if (itemsTotal > 0 && feeCents > 0) {
+      const raw = vals.map((v) => (feeCents * v) / itemsTotal);
+      fee = raw.map(Math.floor);
+      let left = feeCents - fee.reduce((a, b) => a + b, 0);
+      raw.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { fee[i]++; left--; } });
+    }
+    const lines = list.map((it, i) => {
+      const q = Math.max(0, Math.round(num(it.qty))), withFees = r2(vals[i] + fee[i] / 100);
+      let given = 0; const usedQty = (it.uses || []).reduce((n, u) => n + Math.max(0, Math.round(num(u.qty))), 0);
+      const uses = (it.uses || []).map((u) => { const c = q > 0 ? r2((withFees * Math.max(0, Math.round(num(u.qty)))) / q) : 0; given = r2(given + c); return { ...u, cost: c }; });
+      if (q > 0 && usedQty === q && uses.length && given !== withFees) { const last = uses[uses.length - 1]; last.cost = r2(last.cost + withFees - given); given = withFees; }
+      return { lineTotal: vals[i], withFees, unitWithFees: q > 0 ? withFees / q : 0, uses, usedQty, leftoverQty: q - usedQty, leftoverCost: r2(withFees - given), over: usedQty > q };
+    });
+    const toOrders = r2(lines.reduce((n, l) => n + l.uses.reduce((m, u) => m + u.cost, 0), 0));
+    const perOrder = {};
+    lines.forEach((l) => l.uses.forEach((u) => { if (u.ref) perOrder[u.ref] = r2((perOrder[u.ref] || 0) + u.cost); }));
+    return { total: T, itemsTotal, fees, lines, toOrders, stock: r2(T - toOrders), perOrder, over: fees < 0 };
+  }
+  const itemsFor = (expenseId) => (extra.items || []).filter((x) => x.expense_id === expenseId).sort((a, b) => num(a.sort) - num(b.sort));
+  async function breakdownDialog(expenseId) {
+    const e = extra.expenses.find((x) => x.id === expenseId); if (!e) return CC().toast('That expense is no longer here. Refresh.');
+    let orders = [];
+    try { orders = (await window.PersenAllOrders?.loadAll(false))?.orders || []; } catch (_) { orders = []; }
+    const recent = Date.now() - 120 * 864e5;
+    const oldItems = itemsFor(e.id), oldLinks = extra.links.filter((l) => l.expense_id === e.id);
+    const linkedRefs = new Set(oldLinks.map((l) => l.order_kind + ':' + l.order_ref));
+    const choices = orders.filter((o) => o.kind !== 'register' && o.stage !== 'cancelled' && (o.stage !== 'done' || Date.parse(o.created) >= recent || linkedRefs.has(o.kind + ':' + o.id)))
+      .map((o) => ({ ref: o.kind + ':' + o.id, label: [o.number, o.name, o.what].filter(Boolean).join(' · ').slice(0, 90) }));
+    for (const l of oldLinks) { const r = l.order_kind + ':' + l.order_ref; if (!choices.some((c) => c.ref === r)) choices.push({ ref: r, label: l.order_label || 'Order' }); }
+    const defType = ['blanks', 'transfers', 'supplies', 'shipping'].includes(e.category) ? e.category : 'other';
+    let state = oldItems.length ? oldItems.map((it) => ({ name: it.name, type: it.item_type, qty: it.quantity, unit: num(it.unit_cost),
+      uses: oldLinks.filter((l) => l.item_id === it.id).map((l) => ({ ref: l.order_kind + ':' + l.order_ref, qty: l.quantity })) }))
+      : [{ name: '', type: defType, qty: '', unit: '', uses: [] }];
+    const typeOpts = (sel) => ITEM_TYPES.map(([k, t]) => `<option value="${k}"${sel === k ? ' selected' : ''}>${esc(t)}</option>`).join('');
+    const orderOpts = (sel) => '<option value="">Choose an order…</option>' + choices.map((c) => `<option value="${esc(c.ref)}"${sel === c.ref ? ' selected' : ''}>${esc(c.label)}</option>`).join('');
+    const itemHtml = (it, i) => `<div class="wf-item" data-i="${i}">
+      <div class="wf-item-row">
+        <input class="field" data-x="name" maxlength="200" placeholder="What, e.g. Gildan 5000 black L" aria-label="Item" value="${esc(it.name)}">
+        <select class="field" data-x="type" aria-label="Type">${typeOpts(it.type)}</select>
+        <input class="field" data-x="qty" type="number" min="1" max="100000" step="1" inputmode="numeric" placeholder="How many" aria-label="How many" value="${esc(it.qty)}">
+        <input class="field" data-x="unit" type="number" min="0" step="0.0001" inputmode="decimal" placeholder="$ each" aria-label="Cost each ($)" value="${it.unit === '' ? '' : esc(+num(it.unit).toFixed(4))}">
+        <input class="field" data-x="line" type="number" min="0" step="0.01" inputmode="decimal" placeholder="$ total" aria-label="Line total ($)" value="${it.unit === '' || it.qty === '' ? '' : esc(r2(num(it.qty) * num(it.unit)).toFixed(2))}">
+        <button type="button" class="btn ghost sm" data-x="del-item" aria-label="Remove this item">🗑</button>
+      </div>
+      <div class="wf-uses">${(it.uses || []).map((u, j) => `<div class="wf-use" data-j="${j}"><span aria-hidden="true">↳</span>
+        <select class="field" data-x="ref" aria-label="Used for order">${orderOpts(u.ref)}</select>
+        <input class="field" data-x="uqty" type="number" min="1" step="1" inputmode="numeric" placeholder="How many" aria-label="How many for this order" value="${esc(u.qty)}">
+        <strong class="wf-use-cost" aria-live="polite"></strong>
+        <button type="button" class="btn ghost sm" data-x="del-use" aria-label="Remove this order">✕</button></div>`).join('')}</div>
+      <div class="wf-item-foot"><button type="button" class="btn ghost sm" data-x="add-use">+ Used for an order</button><span class="wf-item-sum owner-mini" aria-live="polite"></span></div>
+    </div>`;
+    const dlg = dialog(`<h2>Break down this expense</h2>
+      <p><strong>${usd(e.amount)}</strong> receipt total · ${esc(e.category)}${e.vendor ? ' · ' + esc(e.vendor) : ''} · ${esc(day(e.spent_on))}</p>
+      <p class="owner-mini">List what you bought (type the cost each <em>or</em> the line total). Then say which orders used how many. Tax, shipping and fees are shared out for you, and anything not used stays as stock. The app does all the math.</p>
+      <div class="wf-items"></div>
+      <button type="button" class="btn ghost sm" data-x="add-item">+ Add another item</button>
+      <div class="wf-bd-sum" aria-live="polite"></div>${buttons('Save breakdown')}`, async (f) => {
+      const st = gather(f), res = breakdown(e.amount, st);
+      if (!st.length) return 'Add at least one item.';
+      for (const it of st) {
+        if (!(it.qty >= 1)) return 'Enter how many for every item.';
+        if (!(it.unit >= 0) || it.unitRaw === '') return 'Enter the cost (each or total) for every item.';
+        for (const u of it.uses) { if (!u.ref) return 'Choose the order on every "used for" line, or remove it.'; if (!(u.qty >= 1)) return 'Enter how many each order used.'; }
+      }
+      if (res.over) return 'The items add up to ' + usd(res.itemsTotal) + ', more than the ' + usd(e.amount) + ' receipt. Check the numbers (or fix the receipt total on the Money page).';
+      const overItem = res.lines.findIndex((l) => l.over); if (overItem >= 0) return 'More pieces are given to orders than you bought for "' + (st[overItem].name || 'item ' + (overItem + 1)) + '".';
+      const db = window.PA.db;
+      const rowsIn = st.map((it, i) => ({ expense_id: e.id, name: (it.name || ITEM_TYPES.find((t) => t[0] === it.type)?.[1] || 'Item').slice(0, 200), item_type: it.type, quantity: it.qty, unit_cost: Math.round(it.unit * 10000) / 10000, sort: i }));
+      const { data: made, error: e1 } = await db.from('cc_expense_items').insert(rowsIn).select('id');
+      if (e1) throw Error(e1.message); if (!Array.isArray(made) || made.length !== rowsIn.length) throw Error('The items were not confirmed. Refresh and check.');
+      const label = (ref) => (choices.find((c) => c.ref === ref)?.label || 'Order').slice(0, 200);
+      const links = [];
+      res.lines.forEach((l, i) => l.uses.forEach((u) => { const [kind, ...rest] = u.ref.split(':'); links.push({ expense_id: e.id, item_id: made[i].id, order_kind: kind, order_ref: rest.join(':'), order_label: label(u.ref), item_type: st[i].type, quantity: Math.round(u.qty), cost: u.cost }); }));
+      if (links.length) { const { error: e2 } = await db.from('cc_expense_links').insert(links); if (e2) { await db.from('cc_expense_items').delete().in('id', made.map((m) => m.id)); throw Error(e2.message); } }
+      if (oldLinks.length) { const { error } = await db.from('cc_expense_links').delete().in('id', oldLinks.map((l) => l.id)); if (error) throw Error('Saved, but the old links could not be cleared: ' + error.message); }
+      if (oldItems.length) { const { error } = await db.from('cc_expense_items').delete().in('id', oldItems.map((x) => x.id)); if (error) throw Error('Saved, but the old items could not be cleared: ' + error.message); }
+      await after('Expense saved: ' + usd(res.toOrders) + ' to ' + Object.keys(res.perOrder).length + ' order(s), ' + usd(res.stock) + ' kept as stock.'); return true;
+    });
+    const form = dlg.querySelector('form'), box = form.querySelector('.wf-items');
+    function gather(f) {
+      return [...f.querySelectorAll('.wf-item')].map((el) => {
+        const v = (x) => el.querySelector(`[data-x="${x}"]`).value;
+        return { name: v('name').trim(), type: v('type'), qty: v('qty') === '' ? '' : Math.round(num(v('qty'))), unit: v('unit') === '' ? '' : num(v('unit')), unitRaw: v('unit'),
+          uses: [...el.querySelectorAll('.wf-use')].map((u) => ({ ref: u.querySelector('[data-x="ref"]').value, qty: u.querySelector('[data-x="uqty"]').value === '' ? '' : Math.round(num(u.querySelector('[data-x="uqty"]').value)) })) };
+      });
+    }
+    function paint() {
+      const st = gather(form), res = breakdown(e.amount, st);
+      [...form.querySelectorAll('.wf-item')].forEach((el, i) => {
+        const l = res.lines[i];
+        [...el.querySelectorAll('.wf-use')].forEach((u, j) => { u.querySelector('.wf-use-cost').textContent = l.uses[j] ? usd(l.uses[j].cost) : ''; });
+        el.querySelector('.wf-item-sum').textContent = st[i].qty && st[i].unit !== '' ? `${usd(l.lineTotal)}${res.fees > 0 ? ' + ' + usd(r2(l.withFees - l.lineTotal)) + ' fees = ' + usd(l.withFees) + ' (' + usd(l.unitWithFees) + ' each)' : ''} · ${l.over ? '⚠ more given out than bought' : l.leftoverQty > 0 ? l.leftoverQty + ' left as stock (' + usd(l.leftoverCost) + ')' : 'all used'}` : '';
+        el.classList.toggle('wf-bad-item', l.over);
+      });
+      const per = Object.entries(res.perOrder).map(([ref, c]) => `<li>${esc((choices.find((x) => x.ref === ref)?.label || ref).slice(0, 60))} <strong>${usd(c)}</strong></li>`).join('');
+      form.querySelector('.wf-bd-sum').innerHTML = `<div class="wf-bd-grid">
+        <span>Items</span><strong>${usd(res.itemsTotal)}</strong>
+        <span>Tax, shipping &amp; fees</span><strong class="${res.over ? 'wf-bad' : ''}">${res.over ? '⚠ items are ' + usd(-res.fees) + ' more than the receipt' : usd(res.fees)}</strong>
+        <span>Receipt total</span><strong>${usd(res.total)}</strong>
+        <span>Cost to orders</span><strong>${usd(res.toOrders)}</strong>
+        <span>Kept as stock</span><strong>${usd(res.stock)}</strong></div>${per ? `<ul class="wf-bd-orders">${per}</ul>` : ''}`;
+    }
+    function redraw() { box.innerHTML = state.map(itemHtml).join(''); paint(); }
+    form.addEventListener('input', (ev) => {
+      const t = ev.target, el = t.closest('.wf-item'); if (!el) return;
+      const qty = num(el.querySelector('[data-x="qty"]').value);
+      if (t.dataset.x === 'line' && qty > 0) el.querySelector('[data-x="unit"]').value = t.value === '' ? '' : String(Math.round((num(t.value) / qty) * 10000) / 10000);
+      if ((t.dataset.x === 'unit' || t.dataset.x === 'qty') && el.querySelector('[data-x="unit"]').value !== '' && qty > 0) el.querySelector('[data-x="line"]').value = r2(qty * num(el.querySelector('[data-x="unit"]').value)).toFixed(2);
+      paint();
+    });
+    form.addEventListener('change', () => paint());
+    form.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-x]'); if (!b || b.tagName !== 'BUTTON') return;
+      state = gather(form); const i = Number(b.closest('.wf-item')?.dataset.i);
+      if (b.dataset.x === 'add-item') state.push({ name: '', type: defType, qty: '', unit: '', uses: [] });
+      if (b.dataset.x === 'del-item') state.splice(i, 1);
+      if (b.dataset.x === 'add-use') { const used = state[i].uses.reduce((n, u) => n + num(u.qty), 0); state[i].uses.push({ ref: '', qty: num(state[i].qty) > used ? num(state[i].qty) - used : '' }); }
+      if (b.dataset.x === 'del-use') state[i].uses.splice(Number(b.closest('.wf-use').dataset.j), 1);
+      redraw();
+    });
+    redraw();
+  }
+  // Costs for one order, from expense breakdowns (used on the order screen).
+  function orderCosts(kind, ref) {
+    const list = extra.links.filter((l) => l.order_kind === kind && l.order_ref === String(ref));
+    const items = new Map((extra.items || []).map((x) => [x.id, x]));
+    const lines = list.map((l) => ({ name: items.get(l.item_id)?.name || (ITEM_TYPES.find((t) => t[0] === l.item_type)?.[1] || l.item_type), type: l.item_type, qty: num(l.quantity), cost: r2(l.cost), expenseId: l.expense_id }));
+    return { lines, total: r2(lines.reduce((n, l) => n + l.cost, 0)) };
+  }
+
   // ---------- stage moves ----------
   const ORDER_STATUS = { approved: 'Received', printing: 'In production', ready: 'Ready for pickup', done: 'Completed' };
   async function move(kind, ref, to) {
@@ -378,12 +521,15 @@ window.PersenWorkflow = (() => {
     else if (a === 'trash') trashDialog(b.dataset.kind, b.dataset.ref, b.dataset.label || 'this');
     else if (a === 'restore') restoreDialog(b.dataset.ref, b.dataset.label || 'this');
     else if (a === 'edit-pay') editPaymentDialog(b.dataset.kind, b.dataset.ref);
-    else if (a === 'link') { if (extra.ready) linkDialog(b.dataset.ref); else loadExtra().then(() => linkDialog(b.dataset.ref)); }
+    else if (a === 'link') linkExpense(b.dataset.ref);
     else if (a === 'filter') { filter = b.dataset.to; draw(); }
   });
   document.addEventListener('toggle', (e) => { if (e.target.matches?.('details.wf-more')) { try { sessionStorage.setItem('pa_home_more', e.target.open ? '1' : '0'); } catch (_) {} } }, true);
   document.addEventListener('input', (e) => { if (e.target.matches?.('[data-wf-search]')) { search = e.target.value.slice(0, 80); draw(); } });
 
-  return Object.freeze({ view, mount, mountSummary, dashboardSummary, linkExpense: (id) => (extra.ready ? linkDialog(id) : loadExtra().then(() => linkDialog(id))), reload: async () => { await loadExtra(); draw(); drawSummary(); },
-    _test: { splitCosts, orderStage, STAGES } });
+  // Exact breakdown when the items table is there; otherwise the older quick split.
+  async function linkExpense(id) { if (!extra.ready) await loadExtra(); return extra.itemsReady ? breakdownDialog(id) : linkDialog(id); }
+  async function ensureExtra() { if (!extra.ready) await loadExtra(); return extra; }
+  return Object.freeze({ view, mount, mountSummary, dashboardSummary, linkExpense, ensureExtra, orderCosts, reload: async () => { await loadExtra(); draw(); drawSummary(); },
+    _test: { splitCosts, orderStage, STAGES, breakdown } });
 })();

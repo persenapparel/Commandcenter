@@ -2,6 +2,12 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-14 (night): Order screen and exact expense breakdown
+- **Tap an order** to open its own screen: everything in the order, a **progress bar**, counters for each piece (− / + / ✓ All), a **checklist** of steps (in-house or outsourced steps, add your own), priority and dates, **notes**, and **📣 Send the customer an update** (text, email or copy; each send is logged in the notes). It also shows what the order cost and its profit.
+- Orders in the list show a small progress bar once work has started.
+- **Exact expenses:** 🔗 Orders on an expense now opens **Break down this expense**. List each item on the receipt (name, type, how many, cost each or line total), then say how many of each went to which order. Tax, shipping and fees are shared out by item value to the cent; anything not used is shown as stock. The quick split by quantity is still used until the database update is applied.
+- **Database (needs owner approval):** the same migration `20261214020000_order_priority_eta.sql` now also adds `progress` and `notes` to `cc_order_meta`, a new owner-only table `cc_expense_items`, and `item_id` on `cc_expense_links`. Additive only; rollback inside.
+
 ## 2026-12-14 (evening): Priority, estimated dates, outsourced jobs, Board view
 - **Priority** on every order: Normal, ⬆ High, 🔥 Rush (one tap in the order, or for several selected orders). Rush orders go to the top and get a red edge.
 - **Estimated dates:** each open order shows "Ready ~date" and, when shipped, "Arrives ~date", counted in working days from the day it reached its current step. **Outsourced** orders (tick the box, say who makes it) use longer times. Times are set under **⚙ Turnaround** (defaults: in-house 3 + 2 days, outsourced 7 + 7, shipping 4).

@@ -82,8 +82,8 @@ test('Production line, approvals, transactions and recycle bin render; delete an
   } finally { await t.close(); }
 });
 
-test('Expense link dialog splits the cost by quantity and saves links', async () => {
-  const t = await harness.open({ tables: withWork() });
+test('Without the expense items table, the quick split by quantity still works', async () => {
+  const t = await harness.open({ tables: withWork(), fail: { cc_expense_items: { message: 'relation "cc_expense_items" does not exist', code: '42P01' } } });
   try {
     await t.go('transactions');
     await t.page.waitForSelector('[data-wf="link"][data-ref="e1"]');
@@ -206,20 +206,20 @@ test('Orders: set Rush, needed-by and outsourced; Board view; turnaround saves',
     await stubOrderApis(t);
     await t.go('all-orders');
     await t.page.waitForSelector('#all-orders-root .ao-card');
-    const ann = t.page.locator('#all-orders-root .ao-card', { hasText: 'Insta Ann' });
+    const ann = t.page.locator('#all-orders-root .ao-list .ao-card', { hasText: 'Insta Ann' });
     assert.match(await ann.innerText(), /Ready ~|Late/);
     await ann.locator('.ao-open').click();
-    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Insta Ann' }).locator('.ao-seg button[data-pri="rush"]').click();
-    await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    await t.page.locator('#all-orders-root .ao-sheet .ao-seg button[data-pri="rush"]').click();
+    await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root > [role=status]')?.textContent || ''));
     let ups = (await t.writes('upsert', 'cc_order_meta')).filter((c) => !Array.isArray(c.payload));
     assert.equal(ups.at(-1).payload.priority, 'rush'); assert.equal(ups.at(-1).payload.order_kind, 'manual');
     assert.match(await t.page.innerText('#all-orders-root .ao-list .ao-card:first-child'), /Insta Ann[\s\S]*🔥 Rush/, 'rush goes to the top');
-    const card = t.page.locator('#all-orders-root .ao-card', { hasText: 'Insta Ann' });
-    await card.locator('input[name="outsourced"]').check();
-    await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root [role=status]')?.textContent || ''));
+    await t.page.locator('#all-orders-root .ao-sheet input[name="outsourced"]').check();
+    await t.page.waitForFunction(() => /Saved\./.test(document.querySelector('#all-orders-root > [role=status]')?.textContent || ''));
     ups = (await t.writes('upsert', 'cc_order_meta')).filter((c) => !Array.isArray(c.payload));
     assert.equal(ups.at(-1).payload.outsourced, true);
-    assert.match(await t.page.innerText('#all-orders-root .ao-card:has-text("Insta Ann")'), /Outsourced/);
+    await t.page.click('#all-orders-root .ao-sheet .ao-sheet-close');
+    assert.match(await t.page.innerText('#all-orders-root .ao-list .ao-card:has-text("Insta Ann")'), /Outsourced/);
     await t.page.click('#all-orders-root [data-ao-layout="board"]');
     const cols = await t.page.$$eval('#all-orders-root .ao-col h3', (h) => h.map((x) => x.textContent));
     assert.deepEqual(cols.map((c) => c.replace(/ \(\d+\)$/, '')), ['🧵 To make', '🖨 Making', '📦 Ready', '🎉 Done (last 2 weeks)']);
@@ -240,9 +240,101 @@ test('Orders: if the priority table is not there yet, everything else still work
     await stubOrderApis(t);
     await t.go('all-orders');
     await t.page.waitForSelector('#all-orders-root .ao-card');
-    await t.page.locator('#all-orders-root .ao-card', { hasText: 'Insta Ann' }).locator('.ao-open').click();
-    assert.match(await t.page.innerText('#all-orders-root .ao-card:has-text("Insta Ann")'), /not switched on yet/);
-    assert.match(await t.page.innerText('#all-orders-root .ao-card:has-text("Insta Ann")'), /Ready ~|Late/, 'estimates still show with default times');
+    await t.page.locator('#all-orders-root .ao-list .ao-card', { hasText: 'Insta Ann' }).locator('.ao-open').click();
+    const text = await t.page.innerText('#all-orders-root .ao-sheet');
+    assert.match(text, /needs a one-time database update/);
+    assert.match(text, /Ready ~|Late/, 'estimates still show with default times');
+    assert.equal(await t.page.isDisabled('#all-orders-root .ao-sheet .ao-piece-ctl button >> nth=0'), true, 'counters are off until it can save');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+// ---- Order screen: pieces, checklist, notes, customer update ----
+test('Order screen: count pieces, tick steps, add a note and log a customer update', async () => {
+  const d = withOrders(); d.cc_order_meta = []; d.manual_business_orders[0].internal_notes += '\nPhone: (631) 555-0111';
+  const t = await harness.open({ tables: d });
+  try {
+    await stubOrderApis(t);
+    await t.go('all-orders');
+    await t.page.waitForSelector('#all-orders-root .ao-card');
+    await t.page.locator('#all-orders-root .ao-list .ao-card', { hasText: 'Insta Ann' }).locator('.ao-open').click();
+    const sh = '#all-orders-root .ao-sheet';
+    await t.page.waitForSelector(sh + '[open]');
+    assert.match(await t.page.innerText(sh), /Red hoodie ×3/);
+    await t.page.click(sh + ' button[aria-label="One more done: Red hoodie"]');
+    await t.page.click(sh + ' button[aria-label="One more done: Red hoodie"]');
+    assert.match(await t.page.innerText(sh + ' .ao-piece'), /2 \/ 3/);
+    await t.page.locator(sh + ' .ao-step input[type=checkbox]').first().check();
+    await t.page.waitForFunction(() => /Saved ✓/.test(document.querySelector('.ao-sheet .ao-sheet-status')?.textContent || ''));
+    const ups = (await t.writes('upsert', 'cc_order_meta')).filter((c) => !Array.isArray(c.payload));
+    const last = ups.at(-1).payload;
+    assert.equal(last.progress.pieces['0:Red hoodie'], 2);
+    assert.equal(last.progress.steps[0].done, true);
+    assert.match(await t.page.innerText(sh + ' .ao-progress'), /2 of 3 pieces · 1 of 5 steps/);
+    // progress bar on the list row too
+    assert.match(await t.page.innerText('#all-orders-root .ao-list .ao-card:has-text("Insta Ann")'), /\d+% · 2\/3 pcs/);
+    await t.page.fill(sh + ' textarea[aria-label="New note"]', 'Left sleeve logo smaller');
+    await t.page.click(sh + ' button:has-text("+ Add note")');
+    await t.page.waitForFunction(() => /Note saved/.test(document.querySelector('.ao-sheet .ao-sheet-status')?.textContent || ''));
+    assert.match(await t.page.innerText(sh + ' .ao-notes-list'), /Left sleeve logo smaller/);
+    const msg = await t.page.inputValue(sh + ' textarea[aria-label="Message to the customer"]');
+    assert.match(msg, /^Hi Insta, a quick update on your Persen Apparel order/);
+    const href = await t.page.getAttribute(sh + ' a:has-text("Text it")', 'href');
+    assert.match(href, /^sms:6315550111\?&body=Hi%20Insta/);
+    await t.page.evaluate(() => { const a = document.querySelector('.ao-sheet a.btn.primary'); a.addEventListener('click', (e) => e.preventDefault(), { capture: true, once: true }); a.click(); });
+    await t.page.waitForFunction(() => /Update logged/.test(document.querySelector('.ao-sheet .ao-sheet-status')?.textContent || ''));
+    assert.match(await t.page.innerText(sh + ' .ao-notes-list'), /Texted: Hi Insta/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+// ---- Exact expense breakdown ----
+const WF = sandbox.window.PersenWorkflow._test;
+test('breakdown: every cent adds up; fees shared by value; leftovers are stock', () => {
+  // $100 receipt: 10 shirts at $3.50 + 1 gang sheet at $40 = $75 items, $25 tax/shipping.
+  const r = WF.breakdown(100, [{ qty: 10, unit: 3.5, uses: [{ ref: 'a', qty: 6 }, { ref: 'b', qty: 3 }] }, { qty: 1, unit: 40, uses: [{ ref: 'a', qty: 1 }] }]);
+  assert.equal(r.itemsTotal, 75); assert.equal(r.fees, 25);
+  assert.equal(r.lines[0].withFees, 46.67); assert.equal(r.lines[1].withFees, 53.33);
+  assert.equal(r.lines[0].uses[0].cost, 28); assert.equal(r.lines[0].uses[1].cost, 14);
+  assert.equal(r.lines[0].leftoverQty, 1); assert.equal(r.lines[0].leftoverCost, 4.67);
+  assert.equal(r.perOrder.a, 81.33); assert.equal(r.perOrder.b, 14);
+  assert.equal(Math.round((r.toOrders + r.stock) * 100), 10000);
+  const exact = WF.breakdown(10, [{ qty: 3, unit: 3.3333, uses: [{ ref: 'a', qty: 1 }, { ref: 'b', qty: 1 }, { ref: 'c', qty: 1 }] }]);
+  assert.equal(exact.stock, 0, 'all used: nothing left over, pennies go to the last order');
+  assert.equal(Math.round(exact.toOrders * 100), 1000);
+  assert.equal(WF.breakdown(10, [{ qty: 2, unit: 6, uses: [] }]).over, true);
+});
+
+test('Expense breakdown: list items, give pieces to orders, saves exact costs', async () => {
+  const d = withOrders();
+  const t = await harness.open({ tables: d });
+  try {
+    await stubOrderApis(t);
+    await t.go('transactions');
+    await t.page.waitForSelector('[data-wf="link"][data-ref="e1"]');
+    await t.page.click('[data-wf="link"][data-ref="e1"]');
+    const dl = '#wf-dialog';
+    await t.page.waitForSelector(dl + ' .wf-item');
+    assert.match(await t.page.innerText(dl), /Break down this expense/);
+    await t.page.fill(dl + ' .wf-item [data-x="name"]', 'Gildan 18500 black');
+    await t.page.fill(dl + ' .wf-item [data-x="qty"]', '4');
+    await t.page.fill(dl + ' .wf-item [data-x="line"]', '40');
+    assert.equal(await t.page.inputValue(dl + ' .wf-item [data-x="unit"]'), '10');
+    await t.page.click(dl + ' [data-x="add-use"]');
+    { const v = await t.page.$eval(dl + ' .wf-use [data-x="ref"]', (s) => [...s.options].find((o) => /Insta Ann/.test(o.textContent))?.value); await t.page.selectOption(dl + ' .wf-use [data-x="ref"]', v); }
+    await t.page.fill(dl + ' .wf-use [data-x="uqty"]', '3');
+    const sum = await t.page.innerText(dl + ' .wf-bd-sum');
+    assert.match(sum, /Tax, shipping & fees\s*\$10\.00/); // $50 receipt − $40 items
+    assert.match(sum, /Cost to orders\s*\$37\.50/);       // 3 of 4 → $50 × 3/4
+    assert.match(sum, /Kept as stock\s*\$12\.50/);
+    await t.page.click(dl + ' button[type=submit]');
+    await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'insert' && c.table === 'cc_expense_links'));
+    const items = await t.writes('insert', 'cc_expense_items');
+    assert.deepEqual(items[0].payload.map((x) => [x.name, x.quantity, x.unit_cost, x.item_type]), [['Gildan 18500 black', 4, 10, 'blanks']]);
+    const links = await t.writes('insert', 'cc_expense_links');
+    assert.equal(links[0].payload.length, 1);
+    assert.equal(links[0].payload[0].cost, 37.5); assert.equal(links[0].payload[0].quantity, 3);
+    assert.equal(links[0].payload[0].order_kind, 'manual'); assert.equal(links[0].payload[0].item_id, items[0].payload.length && 'new-1');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });

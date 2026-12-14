@@ -118,7 +118,7 @@ test('Money page: add, edit and delete an expense, and save the split', async ()
     assert.equal(ins.length, 1); assert.equal(ins[0].payload.amount, 25.5); assert.equal(ins[0].payload.category, 'transfers');
     // A new transfers expense opens "What was this expense used for?" so it can be linked to orders.
     await t.page.waitForSelector('#wf-dialog[open]');
-    assert.match(await t.page.textContent('#wf-dialog'), /What was this expense used for/);
+    assert.match(await t.page.textContent("#wf-dialog"), /Break down this expense/);
     await t.page.click('#wf-dialog [data-wf-cancel]');
     await t.page.waitForSelector('#wf-dialog[open]', { state: 'detached' }).catch(() => {});
 
