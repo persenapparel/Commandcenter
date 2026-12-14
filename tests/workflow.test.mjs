@@ -401,9 +401,23 @@ test('Log supplies from an order: sizes and a gang sheet, priced from Pricing, e
     await t.page.click(dl + ' [data-x="add-transfer"]');
     await t.page.selectOption(dl + ' [data-x="ft"]', '2');
     await t.page.fill(dl + ' [data-x="tunit"]', '18');
-    assert.match(await t.page.innerText(dl + ' .wf-bd-sum'), /Total spent\s*\$63\.00/);
+    // two designs on the sheet: one for this order, one kept as extra stock; empty space kept as stock
+    await t.page.click(dl + ' [data-x="add-design"]'); await t.page.click(dl + ' [data-x="add-design"]');
+    const d1 = dl + ' .wf-design >> nth=0', d2 = dl + ' .wf-design >> nth=1';
+    await t.page.fill(d1 + ' >> [data-x="dname"]', 'Front'); await t.page.fill(d1 + ' >> [data-x="dw"]', '10'); await t.page.fill(d1 + ' >> [data-x="dh"]', '10'); await t.page.fill(d1 + ' >> [data-x="dq"]', '3');
+    await t.page.fill(d2 + ' >> [data-x="dname"]', 'Spare'); await t.page.fill(d2 + ' >> [data-x="dw"]', '4'); await t.page.fill(d2 + ' >> [data-x="dh"]', '4'); await t.page.fill(d2 + ' >> [data-x="dq"]', '5');
+    await t.page.selectOption(d2 + ' >> [data-x="ref"]', '');
+    await t.page.uncheck(dl + ' [data-x="spread"]');
+    assert.match(await t.page.innerText(dl + ' .wf-gang-sum'), /Designs use about 1\.6 of 2 ft \(\d+%\)\. Empty space \$\d+\.\d\d goes to extra stock/);
+    assert.match(await t.page.innerText(dl + ' .wf-bd-sum'), /Total spent\s*\$63\.00[\s\S]*Extra stock/);
     await t.page.click(dl + ' button[type=submit]');
     await t.page.waitForFunction(() => window.__fake.calls.filter((c) => c.op === 'insert' && c.table === 'cc_expense_links').length === 2);
+    const tItems = (await t.writes('insert', 'cc_expense_items'))[1].payload;
+    assert.deepEqual(tItems.map((x) => x.name.replace(/\(\d+%\)/, '(n%)')), ['Front 10"×10" · 2 ft sheet', 'Spare 4"×4" · 2 ft sheet', 'Empty space on 2 ft sheet (n%)']);
+    const tLinks = (await t.writes('insert', 'cc_expense_links'))[1].payload;
+    assert.equal(tLinks.length, 1, 'only the Front design goes to the order');
+    assert.equal(tLinks[0].quantity, 3);
+    assert.ok(Math.abs(tLinks[0].cost - 18 * (3 * 10.5 * 10.5) / (2 * 12 * 22)) < 0.011, 'its share of the sheet by space');
     const ex = await t.writes('insert', 'cc_expenses');
     assert.deepEqual(ex.map((c) => [c.payload.category, c.payload.amount, c.payload.vendor]), [['blanks', 45, 'S&S Activewear'], ['transfers', 18, 'Ninja Transfers']]);
     const items = await t.writes('insert', 'cc_expense_items');
@@ -426,4 +440,31 @@ test('Menu is one line per section; a section shows its pages when you are in it
     assert.ok(await t.page.isVisible('.cc-side button[data-id="invoices"]'), 'Orders section open');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
+});
+
+test('gangSplit: cost by design space; empty space spread or kept as stock; every cent adds up', () => {
+  // 30 ft sheet, $150. Order A: 25 designs 10"×10"; order B: 40 designs 4"×4". gap 0.5"
+  const area = 30 * 12 * 22, ds = [{ qty: 25, w: 10, h: 10 }, { qty: 40, w: 4, h: 4 }];
+  const keep = WF.gangSplit(150, area, ds, false);
+  const used = 25 * 10.5 * 10.5 + 40 * 4.5 * 4.5; // 2756.25 + 810
+  assert.equal(keep.over, false);
+  assert.equal(Math.round((keep.costs[0] + keep.costs[1] + keep.empty) * 100), 15000);
+  assert.ok(Math.abs(keep.costs[0] - 150 * (25 * 10.5 * 10.5) / area) < 0.011);
+  assert.ok(Math.abs(keep.empty - 150 * (1 - used / area)) < 0.011);
+  const spread = WF.gangSplit(150, area, ds, true);
+  assert.equal(spread.empty, 0);
+  assert.equal(Math.round((spread.costs[0] + spread.costs[1]) * 100), 15000);
+  assert.ok(Math.abs(spread.costs[0] - 150 * 2756.25 / used) < 0.011);
+  assert.equal(WF.gangSplit(10, 2 * 12 * 22, [{ qty: 100, w: 10, h: 10 }], false).over, true);
+});
+
+test('supplyTotals: gang sheet shared by design, shipping shared by value, rest is extra stock', () => {
+  const sec = { kind: 'transfers', fees: '8', rows: [{ gang: true, ft: 30, qty: '1', unit: 150, spread: false, designs: [
+    { name: 'Front', w: 10, h: 10, qty: 25, ref: 'manual:a' }, { name: 'Pocket', w: 4, h: 4, qty: 40, ref: 'invoice:b' }, { name: 'Spare', w: 4, h: 4, qty: 10, ref: '' }] }] };
+  const t = WF.supplyTotals(sec);
+  assert.equal(t.total, 158);
+  assert.equal(t.lines.length, 4, 'three designs + empty space');
+  assert.equal(Math.round((t.res.toOrders + t.res.stock) * 100), 15800);
+  assert.ok(t.res.perOrder['manual:a'] > t.res.perOrder['invoice:b']);
+  assert.ok(t.res.stock > 0, 'spare designs and empty space are extra stock');
 });

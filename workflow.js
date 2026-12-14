@@ -471,7 +471,7 @@ window.PersenWorkflow = (() => {
     });
     redraw();
   }
-  // ---------- 🛒 Log supplies: blanks by size and transfers, priced from Pricing; one receipt per section ----------
+  // ---------- 🛒 Log supplies: blanks by size, gang sheets by design size, each line to an order or extra stock ----------
   const SUP_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'];
   const sizeTier = (z) => (z === '2XL' ? 'c2' : ['3XL', '4XL', '5XL'].includes(z) ? 'c3' : 'c1');
   const GANG_FT = [2, 5, 7, 10, 15, 20, 30, 40];
@@ -485,28 +485,65 @@ window.PersenWorkflow = (() => {
     return orders.filter((o) => o.kind !== 'register' && o.stage !== 'cancelled' && (o.stage !== 'done' || Date.parse(o.created) >= recent || keep?.has(o.kind + ':' + o.id)))
       .map((o) => ({ ref: o.kind + ':' + o.id, pieces: num(o.pieces), label: [o.number, o.name, o.what].filter(Boolean).join(' · ').slice(0, 90) }));
   }
-  // Turn the form into receipt lines. Pure, so the math can be tested.
-  function supplyLines(sec) {
+  // Share one gang sheet's cost by the space each design takes: how many × (width + gap) × (height + gap).
+  // spread: empty space is shared over the designs on the sheet; otherwise it is its own "empty space" line (extra stock).
+  // Works in cents so the parts add up to the sheet cost exactly.
+  function gangSplit(cost, sheetArea, designs, spread, gap = 0.5) {
+    const C = Math.round(num(cost) * 100), area = designs.map((d) => Math.max(0, Math.round(num(d.qty))) * (num(d.w) + gap) * (num(d.h) + gap));
+    const used = area.reduce((a, b) => a + b, 0), over = used > sheetArea + 1e-6;
+    const share = spread || over ? (used > 0 ? C : 0) : Math.round(C * Math.min(1, used / (sheetArea || 1)));
+    const raw = area.map((a) => (used > 0 ? (share * a) / used : 0)), cents = raw.map(Math.floor);
+    let left = share - cents.reduce((a, b) => a + b, 0);
+    raw.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0 && area[i] > 0) { cents[i]++; left--; } });
+    return { costs: cents.map((c) => c / 100), empty: (C - share) / 100, used, usedPct: sheetArea > 0 ? Math.round((used / sheetArea) * 100) : 0, over };
+  }
+  // The form as receipt lines, each going to one order (ref) or to extra stock (ref '').
+  function supplyItems(sec, ninja = { width: 22, gap: 0.5 }) {
     const out = [];
-    if (sec.kind === 'blanks') for (const r of sec.rows) for (const z of Object.keys(r.sizes || {})) { const q = Math.round(num(r.sizes[z])); if (q > 0) out.push({ name: [r.name, r.color, z === 'ONE' ? '' : z].filter(Boolean).join(' · '), type: 'blanks', qty: q, unit: num(r[z === 'ONE' ? 'c1' : sizeTier(z)]) }); }
-    else for (const r of sec.rows) { const q = Math.round(num(r.qty)); if (q > 0) out.push({ name: r.name || 'Transfers', type: 'transfers', qty: q, unit: num(r.unit) }); }
+    if (sec.kind === 'blanks') {
+      for (const r of sec.rows) for (const z of Object.keys(r.sizes || {})) {
+        const q = Math.round(num(r.sizes[z])); if (q > 0) out.push({ name: [r.name, r.color, z === 'ONE' ? '' : z].filter(Boolean).join(' · '), type: 'blanks', qty: q, unit: num(r[z === 'ONE' ? 'c1' : sizeTier(z)]), ref: r.ref || '' });
+      }
+      return out;
+    }
+    for (const r of sec.rows) {
+      const q = Math.round(num(r.qty)); if (!(q > 0)) continue;
+      const designs = (r.designs || []).filter((d) => num(d.qty) > 0 && num(d.w) > 0 && num(d.h) > 0);
+      if (!r.gang || !designs.length) { out.push({ name: r.name || 'Transfers', type: 'transfers', qty: q, unit: num(r.unit), ref: r.ref || '' }); continue; }
+      const sheetCost = r2(q * num(r.unit)), area = q * num(r.ft) * 12 * num(ninja.width || 22);
+      const g = gangSplit(sheetCost, area, designs, r.spread !== false, num(ninja.gap ?? 0.5));
+      designs.forEach((d, i) => { const dq = Math.round(num(d.qty)); out.push({ name: ((d.name || 'Design') + ' ' + num(d.w) + '"×' + num(d.h) + '" · ' + r.ft + ' ft sheet').slice(0, 200), type: 'transfers', qty: dq, unit: Math.round((g.costs[i] / dq) * 10000) / 10000, value: g.costs[i], ref: d.ref || '' }); });
+      if (g.empty > 0) out.push({ name: 'Empty space on ' + r.ft + ' ft sheet (' + (100 - g.usedPct) + '%)', type: 'transfers', qty: 1, unit: g.empty, value: g.empty, ref: '' });
+    }
     return out;
   }
-  function supplyTotals(sec) { const lines = supplyLines(sec), items = r2(lines.reduce((n, l) => n + l.qty * l.unit, 0)), fees = r2(Math.max(0, num(sec.fees))); return { lines, items, fees, total: r2(items + fees), pieces: lines.reduce((n, l) => n + l.qty, 0) }; }
+  // Receipt total = what was typed (sheets, blanks, transfers) + shipping/tax; every cent goes to an order or extra stock.
+  function supplyTotals(sec, ninja) {
+    const items = supplyItems(sec, ninja);
+    const typed = sec.kind === 'blanks' ? items.reduce((n, l) => n + l.qty * l.unit, 0) : (sec.rows || []).reduce((n, r) => n + (num(r.qty) > 0 ? Math.round(num(r.qty)) * num(r.unit) : 0), 0);
+    const itemsTotal = r2(typed), fees = r2(Math.max(0, num(sec.fees))), total = r2(itemsTotal + fees);
+    const res = breakdown(total, items.map((l) => ({ qty: l.qty, unit: l.value != null ? l.value / l.qty : l.unit, uses: l.ref ? [{ ref: l.ref, qty: l.qty }] : [] })));
+    return { lines: items, items: itemsTotal, fees, total, res, pieces: sec.kind === 'blanks' ? items.reduce((n, l) => n + l.qty, 0) : 0 };
+  }
+  // Kept for the older test name.
+  const supplyLines = (sec) => supplyItems(sec);
 
   async function suppliesDialog(opts = {}) {
     if (!extra.ready) await loadExtra();
     if (!extra.itemsReady) return CC().toast('Supplies need the expense items table. Refresh and try again.');
     const [settings, loaded] = await Promise.all([pricingSettings(), (async () => { try { return (await window.PersenAllOrders?.loadAll(false))?.orders || []; } catch (_) { return []; } })()]);
-    const garments = settings?.garments || [], ninja = settings?.ninja || { width: 22, sheets: [], shipping: 0 };
+    const garments = settings?.garments || [], ninja = settings?.ninja || { width: 22, gap: 0.5, sheets: [], shipping: 0 };
     const want = opts.order ? opts.order.kind + ':' + opts.order.id : '';
     const choices = orderChoices(loaded, new Set([want]));
     if (want && !choices.some((c) => c.ref === want)) choices.unshift({ ref: want, pieces: 0, label: 'This order' });
+    const labelOf = (ref) => (choices.find((c) => c.ref === ref)?.label || 'Order').slice(0, 200);
     const gangPrice = (ft) => { const s = (ninja.sheets || []).filter((x) => x.ft <= ft).pop() || (ninja.sheets || [])[0]; return s ? r2(ft * num(ninja.width || 22) * 12 * num(s.rate)) : ''; };
     const cats = [...new Set(garments.map((g) => g.cat))];
-    const gOpts = (sel) => '<option value="">Choose a garment…</option>' + cats.map((c) => `<optgroup label="${esc(c)}">${garments.filter((g) => g.cat === c).map((g) => `<option value="${esc(g.id)}"${sel === g.id ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</optgroup>`).join('') + `<option value="other"${sel === 'other' ? ' selected' : ''}>Other (type it)</option>`;
+    const gOpts = '<option value="">Choose a garment…</option>' + cats.map((c) => `<optgroup label="${esc(c)}">${garments.filter((g) => g.cat === c).map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</optgroup>`).join('') + '<option value="other">Other (type it)</option>';
+    const refOpts = (sel) => `<option value=""${!sel ? ' selected' : ''}>📦 Extra stock</option>` + choices.map((c) => `<option value="${esc(c.ref)}"${sel === c.ref ? ' selected' : ''}>${esc(c.label)}</option>`).join('');
+    const refSel = (label) => `<label class="wf-for"><span>For</span><select class="field" data-x="ref" data-auto="1" aria-label="${esc(label)}">${refOpts(want)}</select></label>`;
     const blankRow = () => `<div class="wf-sup-row" data-kind="blank">
-      <div class="wf-sup-line"><select class="field" data-x="garment" aria-label="Garment">${gOpts('')}</select>
+      <div class="wf-sup-line"><select class="field" data-x="garment" aria-label="Garment">${gOpts}</select>
         <input class="field" data-x="gname" maxlength="120" placeholder="Garment name" aria-label="Garment name" hidden>
         <input class="field wf-sup-color" data-x="color" maxlength="40" placeholder="Color" aria-label="Color">
         <button type="button" class="btn ghost sm" data-x="del-row" aria-label="Remove this garment">✕</button></div>
@@ -516,19 +553,35 @@ window.PersenWorkflow = (() => {
         <label><span>XS–XL</span><input class="field" type="number" min="0" max="1000" step="0.01" inputmode="decimal" data-x="c1" aria-label="Cost each XS to XL"></label>
         <label data-tier="2"><span>2XL</span><input class="field" type="number" min="0" max="1000" step="0.01" inputmode="decimal" data-x="c2" aria-label="Cost each 2XL"></label>
         <label data-tier="3"><span>3XL+</span><input class="field" type="number" min="0" max="1000" step="0.01" inputmode="decimal" data-x="c3" aria-label="Cost each 3XL and up"></label>
+        ${refSel('Which order these blanks are for')}
         <strong class="wf-row-sum" aria-live="polite"></strong></div></div>`;
+    const designRow = () => `<div class="wf-design">
+      <input class="field" data-x="dname" maxlength="80" placeholder="Design, e.g. Front logo" aria-label="Design name">
+      <label class="wf-inline"><span>W (in)</span><input class="field" type="number" min="0.5" max="22" step="0.25" inputmode="decimal" data-x="dw" aria-label="Width in inches"></label>
+      <span aria-hidden="true">×</span>
+      <label class="wf-inline"><span>H (in)</span><input class="field" type="number" min="0.5" max="480" step="0.25" inputmode="decimal" data-x="dh" aria-label="Height in inches"></label>
+      <label class="wf-inline"><span>How many</span><input class="field" type="number" min="1" max="100000" step="1" inputmode="numeric" data-x="dq" aria-label="How many of this design"></label>
+      ${refSel('Which order this design is for')}
+      <small class="wf-design-cost" aria-live="polite"></small>
+      <button type="button" class="btn ghost sm" data-x="del-design" aria-label="Remove this design">✕</button></div>`;
     const transferRow = () => `<div class="wf-sup-row" data-kind="transfer"><div class="wf-sup-line">
       <select class="field" data-x="ttype" aria-label="Kind of transfer"><option value="gang">Gang sheet (22" wide)</option><option value="single">Single transfers / other</option></select>
       <select class="field" data-x="ft" aria-label="Sheet length">${GANG_FT.map((f) => `<option value="${f}"${f === 5 ? ' selected' : ''}>${f} ft</option>`).join('')}</select>
       <input class="field" data-x="tname" maxlength="120" placeholder="What, e.g. Left chest logos" aria-label="What" hidden>
       <label class="wf-inline"><span>How many</span><input class="field" type="number" min="1" max="100000" step="1" inputmode="numeric" data-x="tqty" value="1" aria-label="How many"></label>
       <label class="wf-inline"><span>$ each</span><input class="field" type="number" min="0" max="100000" step="0.01" inputmode="decimal" data-x="tunit" value="${esc(gangPrice(5))}" aria-label="Cost each"></label>
+      <span class="wf-tref">${refSel('Which order these transfers are for')}</span>
       <strong class="wf-row-sum" aria-live="polite"></strong>
-      <button type="button" class="btn ghost sm" data-x="del-row" aria-label="Remove this transfer">✕</button></div></div>`;
+      <button type="button" class="btn ghost sm" data-x="del-row" aria-label="Remove this transfer">✕</button></div>
+      <div class="wf-designs"><p class="owner-mini">Designs on this sheet: size in inches and how many, and which order. The sheet's cost is shared by the space each design takes.</p>
+        <div class="wf-design-list"></div>
+        <button type="button" class="btn ghost sm" data-x="add-design">+ Add a design</button>
+        <label class="ao-check wf-spread"><input type="checkbox" data-x="spread" checked> Spread the empty space over these orders (untick: empty space goes to extra stock)</label>
+        <p class="wf-gang-sum owner-mini" aria-live="polite"></p></div></div>`;
     const today = new Date(), ymd = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
     const dlg = dialog(`<h2>🛒 Log supplies</h2>
-      <p class="owner-mini">Pick the garment and type how many of each size. Costs fill in from Pricing; change any that are different on your receipt. Add the shipping and tax from the receipt and the app does the rest.</p>
-      <div class="wf-sup-top"><label class="ao-field"><span class="form-label">For order</span><select class="field" name="order"><option value="">Not for one order (stock)</option>${choices.map((c) => `<option value="${esc(c.ref)}"${c.ref === want ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>
+      <p class="owner-mini">Enter what is on each receipt. Blanks: garment and how many of each size (costs fill in from Pricing). Gang sheets: the length, then each design's size and how many, and which order it is for. Anything not for an order is extra stock.</p>
+      <div class="wf-sup-top"><label class="ao-field"><span class="form-label">Mostly for</span><select class="field" name="order">${refOpts(want).replace('📦 Extra stock', 'Not for one order (extra stock)')}</select></label>
         <label class="ao-field"><span class="form-label">Date</span><input class="field" type="date" name="date" value="${ymd}" required></label></div>
       <fieldset class="wf-sup" data-sec="blanks"><legend>👕 Blanks</legend>
         <label class="ao-field"><span class="form-label">Bought from</span><input class="field" name="bvendor" maxlength="120" value="S&amp;S Activewear"></label>
@@ -539,83 +592,104 @@ window.PersenWorkflow = (() => {
       <fieldset class="wf-sup" data-sec="transfers"><legend>🎨 Transfers</legend>
         <label class="ao-field"><span class="form-label">Bought from</span><input class="field" name="tvendor" maxlength="120" value="Ninja Transfers"></label>
         <div class="wf-sup-rows"></div>
-        <button type="button" class="btn ghost sm" data-x="add-transfer">+ Add transfers</button>
+        <button type="button" class="btn ghost sm" data-x="add-transfer">+ Add a gang sheet or transfers</button>
         <label class="ao-field wf-fees"><span class="form-label">Shipping + tax on this receipt ($)</span><input class="field" type="number" min="0" max="10000" step="0.01" inputmode="decimal" name="tfees" placeholder="${esc(num(ninja.shipping) ? 'usually ' + num(ninja.shipping).toFixed(2) : '0.00')}"></label>
         <p class="wf-sup-sum" aria-live="polite"></p></fieldset>
       <div class="wf-bd-sum" aria-live="polite"></div>${buttons('Save supplies')}`, async (f) => {
-      const secs = read(f), date = f.elements.date.value, ref = f.elements.order.value;
+      const secs = read(f), date = f.elements.date.value;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Pick the date.';
-      const blankRows = secs.blanks.rows, used = [secs.blanks, secs.transfers].filter((s) => supplyLines(s).length);
-      for (const r of blankRows) {
+      for (const r of secs.blanks.rows) {
         const any = Object.values(r.sizes).some((v) => num(v) > 0);
         if (!any && !r.garment) continue;
         if (!r.name) return 'Choose the garment (or type its name) on every blanks line.';
         if (!any) return 'Type how many of each size for ' + r.name + '.';
         for (const z of Object.keys(r.sizes)) if (num(r.sizes[z]) > 0 && r.raw[z === 'ONE' ? 'c1' : sizeTier(z)] === '') return 'Type the cost each for ' + r.name + ' (' + (z === 'ONE' ? 'each' : z) + ').';
       }
-      for (const r of secs.transfers.rows) if (num(r.qty) > 0 && r.rawUnit === '') return 'Type the cost each for the transfers.';
-      if (!used.length) return 'Add at least one garment with sizes, or one transfer.';
-      const label = (choices.find((c) => c.ref === ref)?.label || 'Order').slice(0, 200);
+      for (const r of secs.transfers.rows) {
+        if (num(r.qty) > 0 && r.rawUnit === '') return 'Type the cost of each sheet or transfer.';
+        for (const d of r.designs || []) if ((d.raw.w || d.raw.h || d.raw.qty) && !(num(d.w) > 0 && num(d.h) > 0 && num(d.qty) > 0)) return 'Give every design a width, height and how many (or remove it).';
+        if (r.gang && r.designs?.length) { const g = gangInfo(r); if (g.over) return 'The designs on the ' + r.ft + ' ft sheet need more space than the sheet has. Pick a longer sheet or check the sizes.'; }
+      }
+      const used = [secs.blanks, secs.transfers].filter((s) => supplyItems(s, ninja).length);
+      if (!used.length) return 'Add at least one garment with sizes, or one gang sheet or transfer.';
       const db = window.PA.db, saved = [];
       for (const sec of used) {
-        const t = supplyTotals(sec);
+        const t = supplyTotals(sec, ninja);
         if (!(t.total > 0) || t.total > 100000) return 'The ' + sec.kind + ' total must be between $0.01 and $100,000.';
-        const { data: ex, error: e0 } = await db.from('cc_expenses').insert({ spent_on: date, amount: t.total, category: sec.kind, vendor: sec.vendor || null, note: (ref ? 'For ' + label : 'Supplies (stock)').slice(0, 500) }).select('id');
+        const refs = [...new Set(t.lines.map((l) => l.ref).filter(Boolean))];
+        const note = refs.length ? 'For ' + refs.map((r) => labelOf(r).split(' · ').slice(0, 2).join(' ')).join(', ') : 'Extra stock';
+        const { data: ex, error: e0 } = await db.from('cc_expenses').insert({ spent_on: date, amount: t.total, category: sec.kind, vendor: sec.vendor || null, note: note.slice(0, 500) }).select('id');
         if (e0) throw Error(e0.message); const expId = ex?.[0]?.id; if (!expId) throw Error('The expense was not confirmed. Refresh and check.');
         try {
           const rowsIn = t.lines.map((l, i) => ({ expense_id: expId, name: l.name.slice(0, 200), item_type: l.type, quantity: l.qty, unit_cost: Math.round(l.unit * 10000) / 10000, sort: i }));
           const { data: made, error: e1 } = await db.from('cc_expense_items').insert(rowsIn).select('id');
           if (e1) throw Error(e1.message); if (!Array.isArray(made) || made.length !== rowsIn.length) throw Error('The items were not confirmed.');
-          if (ref) {
-            const res = breakdown(t.total, t.lines.map((l) => ({ qty: l.qty, unit: l.unit, uses: [{ ref, qty: l.qty }] })));
-            const [kind, ...rest] = ref.split(':');
-            const links = res.lines.map((l, i) => ({ expense_id: expId, item_id: made[i].id, order_kind: kind, order_ref: rest.join(':'), order_label: label, item_type: t.lines[i].type, quantity: t.lines[i].qty, cost: l.uses[0].cost }));
-            const { error: e2 } = await db.from('cc_expense_links').insert(links); if (e2) throw Error(e2.message);
-          }
-          saved.push(sec.kind + ' ' + usd(t.total));
+          const links = [];
+          t.res.lines.forEach((l, i) => l.uses.forEach((u) => { const [kind, ...rest] = u.ref.split(':'); links.push({ expense_id: expId, item_id: made[i].id, order_kind: kind, order_ref: rest.join(':'), order_label: labelOf(u.ref), item_type: t.lines[i].type, quantity: t.lines[i].qty, cost: u.cost }); }));
+          if (links.length) { const { error: e2 } = await db.from('cc_expense_links').insert(links); if (e2) throw Error(e2.message); }
+          saved.push(sec.kind + ' ' + usd(t.total) + (t.res.stock > 0 ? ' (' + usd(t.res.stock) + ' extra stock)' : ''));
         } catch (x) { await db.from('cc_expenses').delete().eq('id', expId); throw Error('Not saved (' + (x.message || 'error') + '). Nothing was kept for ' + sec.kind + '.' + (saved.length ? ' Already saved: ' + saved.join(', ') + '.' : '')); }
       }
-      CC().toast('Saved ' + saved.join(' and ') + (ref ? ' to ' + label : ' as stock') + '.');
+      CC().toast('Saved ' + saved.join(' and ') + '.');
       await loadExtra(); drawSummary();
       if (document.getElementById('money-root') || document.getElementById('wf-root')) await CC().refresh();
-      try { opts.after?.(); } catch (_) { /* the screen will catch up on refresh */ }
+      try { opts.after?.(); } catch (_) { /* the screen catches up on refresh */ }
       return true;
     });
     const form = dlg.querySelector('form');
     dlg.classList.add('wf-wide');
+    const val = (el, x) => el.querySelector(`[data-x="${x}"]`)?.value ?? '';
+    function readTransfer(el) {
+      const gang = val(el, 'ttype') === 'gang';
+      const designs = gang ? [...el.querySelectorAll('.wf-design')].map((d) => ({ name: val(d, 'dname').trim(), w: num(val(d, 'dw')), h: num(val(d, 'dh')), qty: num(val(d, 'dq')), ref: val(d, 'ref'), raw: { w: val(d, 'dw'), h: val(d, 'dh'), qty: val(d, 'dq') } })) : [];
+      return { gang, ft: num(val(el, 'ft')), name: gang ? 'Gang sheet 22" × ' + val(el, 'ft') + ' ft' : val(el, 'tname').trim() || 'Transfers', qty: val(el, 'tqty'), unit: num(val(el, 'tunit')), rawUnit: val(el, 'tunit'), ref: val(el, 'ref'), spread: !!el.querySelector('[data-x="spread"]')?.checked, designs };
+    }
+    function gangInfo(r) {
+      const ds = r.designs.filter((d) => d.qty > 0 && d.w > 0 && d.h > 0), q = Math.max(1, Math.round(num(r.qty)));
+      return { ds, ...gangSplit(r2(q * r.unit), q * r.ft * 12 * num(ninja.width || 22), ds, r.spread, num(ninja.gap ?? 0.5)) };
+    }
     function read(f) {
-      const row = (el, x) => el.querySelector(`[data-x="${x}"]`)?.value ?? '';
       const blanks = [...f.querySelectorAll('[data-sec="blanks"] .wf-sup-row')].map((el) => {
-        const gid = row(el, 'garment'), g = garments.find((x) => x.id === gid);
+        const gid = val(el, 'garment'), g = garments.find((x) => x.id === gid);
         const sizes = {}; for (const i of el.querySelectorAll('[data-size]')) if (!i.closest('[hidden]') && i.value !== '') sizes[i.dataset.size] = i.value;
-        return { garment: gid, name: gid === 'other' ? row(el, 'gname').trim() : g?.name || '', color: row(el, 'color').trim(), sizes, c1: num(row(el, 'c1')), c2: num(row(el, 'c2')), c3: num(row(el, 'c3')), raw: { c1: row(el, 'c1'), c2: row(el, 'c2'), c3: row(el, 'c3') } };
+        return { garment: gid, name: gid === 'other' ? val(el, 'gname').trim() : g?.name || '', color: val(el, 'color').trim(), sizes, ref: val(el, 'ref'), c1: num(val(el, 'c1')), c2: num(val(el, 'c2')), c3: num(val(el, 'c3')), raw: { c1: val(el, 'c1'), c2: val(el, 'c2'), c3: val(el, 'c3') } };
       });
-      const transfers = [...f.querySelectorAll('[data-sec="transfers"] .wf-sup-row')].map((el) => {
-        const gang = row(el, 'ttype') === 'gang';
-        return { name: gang ? 'Gang sheet 22" × ' + row(el, 'ft') + ' ft' : row(el, 'tname').trim() || 'Transfers', qty: row(el, 'tqty'), unit: num(row(el, 'tunit')), rawUnit: row(el, 'tunit') };
-      });
+      const transfers = [...f.querySelectorAll('[data-sec="transfers"] .wf-sup-row')].map(readTransfer);
       return { blanks: { kind: 'blanks', vendor: f.elements.bvendor.value.trim().slice(0, 120), fees: f.elements.bfees.value, rows: blanks },
         transfers: { kind: 'transfers', vendor: f.elements.tvendor.value.trim().slice(0, 120), fees: f.elements.tfees.value, rows: transfers } };
     }
     function paint() {
-      const secs = read(form), ref = form.elements.order.value;
+      const secs = read(form);
       [...form.querySelectorAll('[data-sec="blanks"] .wf-sup-row')].forEach((el, i) => {
-        const t = supplyTotals({ kind: 'blanks', rows: [secs.blanks.rows[i]], fees: 0 });
-        el.querySelector('.wf-row-sum').textContent = t.pieces ? t.pieces + ' pcs · ' + usd(t.items) : '';
+        const t = supplyItems({ kind: 'blanks', rows: [secs.blanks.rows[i]] }), pcs = t.reduce((n, l) => n + l.qty, 0);
+        el.querySelector('.wf-row-sum').textContent = pcs ? pcs + ' pcs · ' + usd(r2(t.reduce((n, l) => n + l.qty * l.unit, 0))) : '';
       });
       [...form.querySelectorAll('[data-sec="transfers"] .wf-sup-row')].forEach((el, i) => {
-        const r = secs.transfers.rows[i]; el.querySelector('.wf-row-sum').textContent = num(r.qty) > 0 && r.rawUnit !== '' ? usd(r2(num(r.qty) * r.unit)) : '';
+        const r = secs.transfers.rows[i], hasD = r.gang && el.querySelectorAll('.wf-design').length > 0;
+        el.querySelector('.wf-row-sum').textContent = num(r.qty) > 0 && r.rawUnit !== '' ? usd(r2(Math.round(num(r.qty)) * r.unit)) : '';
+        el.querySelector('.wf-designs').hidden = !r.gang;
+        el.querySelector('.wf-tref').hidden = hasD;
+        const sum = el.querySelector('.wf-gang-sum'), dEls = [...el.querySelectorAll('.wf-design')];
+        if (!r.gang || !dEls.length) { sum.textContent = r.gang ? 'No designs yet: the whole sheet goes to the order picked above.' : ''; return; }
+        const g = gangInfo(r), totalFt = Math.max(1, Math.round(num(r.qty))) * r.ft;
+        let k = 0;
+        dEls.forEach((d, j) => { const ok = r.designs[j].qty > 0 && r.designs[j].w > 0 && r.designs[j].h > 0; const c = ok ? g.costs[k++] : null; d.querySelector('.wf-design-cost').textContent = ok ? usd(c) + ' · ' + usd(r2(c / r.designs[j].qty)) + ' each' : ''; });
+        const usedFt = Math.round((g.used / num(ninja.width || 22) / 12) * 10) / 10;
+        sum.textContent = g.over ? '⚠ These designs need about ' + usedFt + ' ft; the sheet is ' + totalFt + ' ft.' : 'Designs use about ' + usedFt + ' of ' + totalFt + ' ft (' + g.usedPct + '%). ' + (g.empty > 0 ? 'Empty space ' + usd(g.empty) + ' goes to extra stock.' : r.spread && g.usedPct < 100 ? 'Empty space is shared over these designs.' : '') + ' (before shipping/tax)';
+        sum.classList.toggle('wf-bad', g.over);
       });
-      let grand = 0, pcs = 0;
+      let grand = 0, stock = 0; const per = {};
       for (const k of ['blanks', 'transfers']) {
-        const t = supplyTotals(secs[k]); grand = r2(grand + (t.lines.length ? t.total : 0)); if (k === 'blanks') pcs = t.pieces;
-        form.querySelector(`[data-sec="${k}"] .wf-sup-sum`).textContent = t.lines.length ? (k === 'blanks' ? t.pieces + ' pieces · ' : '') + usd(t.items) + (t.fees ? ' + ' + usd(t.fees) + ' shipping/tax' : '') + ' = ' + usd(t.total) : '';
+        const t = supplyTotals(secs[k], ninja), el = form.querySelector(`[data-sec="${k}"] .wf-sup-sum`);
+        if (!t.lines.length) { el.textContent = ''; continue; }
+        grand = r2(grand + t.total); stock = r2(stock + t.res.stock); for (const [ref, c] of Object.entries(t.res.perOrder)) per[ref] = r2((per[ref] || 0) + c);
+        el.textContent = (k === 'blanks' ? t.pieces + ' pieces · ' : '') + usd(t.items) + (t.fees ? ' + ' + usd(t.fees) + ' shipping/tax' : '') + ' = ' + usd(t.total);
       }
-      const c = choices.find((x) => x.ref === ref), per = c && c.pieces ? r2(grand / c.pieces) : pcs ? r2(grand / pcs) : 0;
-      form.querySelector('.wf-bd-sum').innerHTML = grand ? `<div class="wf-bd-grid"><span>Total spent</span><strong>${usd(grand)}</strong>${ref ? `<span>Goes on this order</span><strong>${usd(grand)}</strong>` : '<span>Kept as stock</span><strong>' + usd(grand) + '</strong>'}${per ? `<span>Cost per piece${c && c.pieces ? ' (' + c.pieces + ' in the order)' : ''}</span><strong>${usd(per)}</strong>` : ''}</div>` : '';
+      const rows = Object.entries(per).map(([ref, c]) => { const ch = choices.find((x) => x.ref === ref); return `<span>${esc(labelOf(ref).slice(0, 60))}</span><strong>${usd(c)}${ch?.pieces ? ' <small>(' + usd(r2(c / ch.pieces)) + ' a piece)</small>' : ''}</strong>`; }).join('');
+      form.querySelector('.wf-bd-sum').innerHTML = grand ? `<div class="wf-bd-grid"><span>Total spent</span><strong>${usd(grand)}</strong>${rows}${stock > 0 ? `<span>📦 Extra stock</span><strong>${usd(stock)}</strong>` : ''}</div>` : '';
     }
     function fillCosts(el) {
-      const gid = el.querySelector('[data-x="garment"]').value, g = garments.find((x) => x.id === gid);
+      const gid = val(el, 'garment'), g = garments.find((x) => x.id === gid);
       el.querySelector('[data-x="gname"]').hidden = gid !== 'other';
       const one = !!g?.oneSize;
       for (const lab of el.querySelectorAll('.wf-sizes > label:not(.wf-one)')) lab.hidden = one;
@@ -623,22 +697,51 @@ window.PersenWorkflow = (() => {
       for (const t of el.querySelectorAll('[data-tier]')) t.hidden = one;
       if (g) { el.querySelector('[data-x="c1"]').value = g.cost ? num(g.cost).toFixed(2) : ''; el.querySelector('[data-x="c2"]').value = g.cost2x ? num(g.cost2x).toFixed(2) : ''; el.querySelector('[data-x="c3"]').value = g.cost3x ? num(g.cost3x).toFixed(2) : ''; }
     }
+    const setRefDefaults = (scope) => { for (const s of scope.querySelectorAll('[data-x="ref"][data-auto="1"]')) s.value = form.elements.order.value; };
     form.addEventListener('change', (ev) => {
       const t = ev.target, el = t.closest('.wf-sup-row');
+      if (t.name === 'order') setRefDefaults(form);
+      if (t.dataset.x === 'ref') t.dataset.auto = '0';
       if (t.dataset.x === 'garment') fillCosts(el);
-      if (t.dataset.x === 'ttype') { const gang = t.value === 'gang'; el.querySelector('[data-x="ft"]').hidden = !gang; el.querySelector('[data-x="tname"]').hidden = gang; el.querySelector('[data-x="tunit"]').value = gang ? gangPrice(num(el.querySelector('[data-x="ft"]').value)) : ''; }
+      if (t.dataset.x === 'ttype') { const gang = t.value === 'gang'; el.querySelector('[data-x="ft"]').hidden = !gang; el.querySelector('[data-x="tname"]').hidden = gang; el.querySelector('[data-x="tunit"]').value = gang ? gangPrice(num(val(el, 'ft'))) : ''; }
       if (t.dataset.x === 'ft') el.querySelector('[data-x="tunit"]').value = gangPrice(num(t.value));
       paint();
     });
     form.addEventListener('input', () => paint());
     form.addEventListener('click', (ev) => {
       const b = ev.target.closest('button[data-x]'); if (!b) return;
-      if (b.dataset.x === 'add-blank') form.querySelector('[data-sec="blanks"] .wf-sup-rows').insertAdjacentHTML('beforeend', blankRow());
-      if (b.dataset.x === 'add-transfer') form.querySelector('[data-sec="transfers"] .wf-sup-rows').insertAdjacentHTML('beforeend', transferRow());
+      const add = (box, html) => { box.insertAdjacentHTML('beforeend', html); setRefDefaults(box.lastElementChild); };
+      if (b.dataset.x === 'add-blank') add(form.querySelector('[data-sec="blanks"] .wf-sup-rows'), blankRow());
+      if (b.dataset.x === 'add-transfer') add(form.querySelector('[data-sec="transfers"] .wf-sup-rows'), transferRow());
+      if (b.dataset.x === 'add-design') add(b.closest('.wf-designs').querySelector('.wf-design-list'), designRow());
       if (b.dataset.x === 'del-row') b.closest('.wf-sup-row').remove();
+      if (b.dataset.x === 'del-design') b.closest('.wf-design').remove();
       paint();
     });
     paint();
+  }
+
+  // ---------- 📦 Extra stock: what you bought that is not on an order ----------
+  function stockList() {
+    const out = [];
+    for (const e of extra.expenses) {
+      const its = itemsFor(e.id); if (!its.length) continue; // only receipts that were broken down
+      const linked = r2(extra.links.filter((l) => l.expense_id === e.id).reduce((n, l) => n + num(l.cost), 0)), left = r2(num(e.amount) - linked);
+      if (left < 0.01) continue;
+      const lines = its.map((it) => { const usedQ = extra.links.filter((l) => l.item_id === it.id).reduce((n, l) => n + num(l.quantity), 0); return usedQ < it.quantity ? (it.quantity - usedQ) + ' × ' + it.name : ''; }).filter(Boolean);
+      out.push({ e, left, lines });
+    }
+    return out;
+  }
+  function paintStock(el) {
+    if (!el) return;
+    const draw = () => {
+      const list = stockList(), total = r2(list.reduce((n, x) => n + x.left, 0));
+      el.innerHTML = `<details class="wf-stock"><summary><strong>📦 Extra stock</strong> <small>${list.length ? usd(total) + ' bought but not on an order' : 'Nothing extra right now'}</small></summary>
+        ${list.length ? `<ul class="wf-stock-list">${list.slice(0, 60).map((x) => `<li><div><strong>${usd(x.left)}</strong> · ${esc(x.e.vendor || x.e.category)} · ${esc(day(x.e.spent_on))}<small>${esc(x.lines.slice(0, 6).join(' · ') || 'Shipping, tax or empty space')}</small></div><button type="button" class="btn ghost sm" data-wf="link" data-ref="${esc(x.e.id)}">Use on an order</button></li>`).join('')}</ul>` : '<p class="owner-mini">When you log supplies that are not for an order, or a gang sheet has empty space you keep as stock, it shows here.</p>'}
+        <p class="owner-mini">"Use on an order" opens the receipt so you can give the leftover pieces to an order; the cost moves with them.</p></details>`;
+    };
+    draw(); if (!extra.ready) loadExtra().then(draw);
   }
 
   // Costs for one order, from expense breakdowns (used on the order screen).
@@ -706,6 +809,6 @@ window.PersenWorkflow = (() => {
   // Exact breakdown when the items table is there; otherwise the older quick split.
   async function linkExpense(id) { if (!extra.ready) await loadExtra(); return extra.itemsReady ? breakdownDialog(id) : linkDialog(id); }
   async function ensureExtra() { if (!extra.ready) await loadExtra(); return extra; }
-  return Object.freeze({ view, mount, mountSummary, dashboardSummary, linkExpense, ensureExtra, orderCosts, suppliesDialog, reload: async () => { await loadExtra(); draw(); drawSummary(); },
-    _test: { splitCosts, orderStage, STAGES, breakdown, supplyLines, supplyTotals } });
+  return Object.freeze({ view, mount, mountSummary, dashboardSummary, linkExpense, ensureExtra, orderCosts, suppliesDialog, paintStock, reload: async () => { await loadExtra(); draw(); drawSummary(); },
+    _test: { splitCosts, orderStage, STAGES, breakdown, supplyLines, supplyTotals, supplyItems, gangSplit } });
 })();

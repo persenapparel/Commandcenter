@@ -2,6 +2,14 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-14 (night): Gang sheet costs by design, Extra stock
+
+- Log supplies: for a gang sheet, enter its length and price, then each design's width × height (inches), how many and which order. The sheet's cost is shared by the space each design takes (with the 0.5" gap), to the cent.
+- Empty space on the sheet: spread over the orders on it (default), or untick to put it under 📦 Extra stock.
+- Each blanks line and each design can go to a different order, or to 📦 Extra stock.
+- Money page: new 📦 Extra stock list (supplies bought but not on an order) with "Use on an order".
+- No database changes.
+
 ## 2026-12-14 (late): Simpler Command Center, Log supplies
 - **Fix:** tapping an order on Drafts & approvals or the Production board opened the Invoices page. It now opens the order screen. Invoices and estimates that are not signed yet are in Orders under **✍️ Waiting**, so every order opens the same way.
 - **Fix:** Home could show nothing but "More numbers and alerts" until you switched pages. It now draws as soon as the page loads.

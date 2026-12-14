@@ -201,6 +201,8 @@ function mount() {
         <div class="mn-list">${s.expenseRows.length ? s.expenseRows.map((e) => `<div class="mn-exp"><div><strong>${usd(num(e.amount))}</strong> · ${esc(CAT_LABEL[e.category] || e.category)}${e.vendor ? ' · ' + esc(e.vendor) : ''}<small>${esc(e.spent_on)}${e.note ? ' · ' + esc(e.note) : ''}</small></div><div class="mn-exp-btns"><button type="button" class="btn ghost sm" data-wf="link" data-ref="${esc(e.id)}" title="Which orders was this used for?">🔗 Orders</button><button type="button" class="btn ghost sm" data-mn="edit" data-id="${esc(e.id)}">Edit</button><button type="button" class="btn ghost sm" data-mn="delete" data-id="${esc(e.id)}">Delete</button></div></div>`).join('') : (expensesReady ? '<p class="owner-mini">Nothing logged for this period. Add what you pay S&S, DTF, supplies and equipment so your profit is real.</p>' : '')}</div>
       </section>
 
+      <div class="mn-card" data-wf-stock></div>
+
       <details class="mn-card mn-settings"${settingsSaved ? '' : ' open'}>
         <summary><strong>Change your split</strong> <small>pressing pay ${usd(settings.perPiece)} a piece · ${settings.buckets.map((b) => b.pct + '% ' + esc(b.name.toLowerCase())).join(' · ')}</small></summary>
         <form class="mn-set" data-mn-form="settings">
@@ -210,6 +212,7 @@ function mount() {
           <button type="submit" class="btn primary">Save my split</button>
         </form>
       </details>`;
+    window.PersenWorkflow?.paintStock?.(root.querySelector('[data-wf-stock]'));
   }
 
   function expenseForm(e) {
