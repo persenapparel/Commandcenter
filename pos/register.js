@@ -708,8 +708,13 @@ async function loadEvents(){
  else selectedEventId=by('event-select').value;
  renderQuickCatalog();
 }
+// Sales voided at the register (items returned AND the whole amount refunded) are left out of totals.
+// Before the database allows reading returns/refunds this quietly returns nothing, so totals stay as they were.
+async function voidedSaleIds(){try{const [a,b]=await Promise.all([db.from('pos_merchandise_returns').select('sale_id').limit(5000),db.from('pos_manual_refunds').select('sale_id,amount_cents').limit(5000)]);if(a.error||b.error)return new Map();const back=new Set((a.data||[]).map(x=>x.sale_id)),paid=new Map();for(const r of b.data||[])if(back.has(r.sale_id))paid.set(r.sale_id,(paid.get(r.sale_id)||0)+Number(r.amount_cents||0));return paid}catch(_){return new Map()}}
+const notVoided=(rows,refunded)=>(rows||[]).filter(s=>!((refunded.get(s.id)||0)>=Number(s.total_cents)&&refunded.has(s.id)));
 async function loadSales(){
- sales=await check(db.from('pos_sales').select('id,event_id,snapshot,subtotal_cents,discount_cents,tax_cents,total_cents,created_at').order('created_at',{ascending:false}).limit(2000));
+ const [rows,voided]=await Promise.all([check(db.from('pos_sales').select('id,event_id,snapshot,subtotal_cents,discount_cents,tax_cents,total_cents,created_at').order('created_at',{ascending:false}).limit(2000)),voidedSaleIds()]);
+ sales=notVoided(rows,voided);
  drawReport();
 }
 function drawReport(){

@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const src=fs.readFileSync('pos/swivel-mode.js','utf8');
 const css=fs.readFileSync('pos/pos.css','utf8');
 const section=(a,b)=>{const start=src.indexOf(a),end=src.indexOf(b,start);assert.ok(start>=0&&end>start,a);return src.slice(start,end)};
-const build=new Function('home','document','status','bridge','api','hideEmployeeHome','message','renderIdleLock','transition','showroomBlocked','showroom','openAdjustment','openExchange','idleLockMs','featureOn',
+const build=new Function('home','document','status','bridge','api','hideEmployeeHome','message','renderIdleLock','transition','showroomBlocked','showroom','openAdjustment','openExchange','idleLockMs','featureOn','openDrawer',
  section(' function canUseRegister(){',' // An old checkout')+'\n'+section('  function homeAction(','  employeeHome=home;'));
 function harness({role='cashier',locked=false,expired=false,phase='cashier',pending=false,hidden=false,transition=false,employee=true,homeFlag='true',allowLock=true,recovery=false,active=false}={}){
  const calls=[],handlers={},nodes={};
@@ -13,7 +13,7 @@ function harness({role='cashier',locked=false,expired=false,phase='cashier',pend
  const status={textContent:''},document={body:{dataset:{employeeHome:homeFlag}}};
  const bridge={state:()=>session,lockForIdle(){calls.push('lock');if(allowLock)session.locked=true;return allowLock}};
  const api={openEmployeeMode:x=>calls.push(x),openEmployeeBadgeSetup:()=>calls.push('badge'),openUnpaidRecoveryDialog:()=>calls.push('recover')};
- build(home,document,status,bridge,api,()=>{home.hidden=true;calls.push('hide')},()=>{},x=>calls.push('overlay:'+x),transition,()=>recovery,{active:()=>active,open:kind=>{calls.push('showroom:'+kind);return false}},kind=>calls.push('adjustment:'+kind),()=>calls.push('exchange'),()=>120000,()=>true);
+ build(home,document,status,bridge,api,()=>{home.hidden=true;calls.push('hide')},()=>{},x=>calls.push('overlay:'+x),transition,()=>recovery,{active:()=>active,open:kind=>{calls.push('showroom:'+kind);return false}},kind=>calls.push('adjustment:'+kind),()=>calls.push('exchange'),()=>120000,()=>true,()=>calls.push('drawer'));
  return {calls,handlers,nodes,status,session,click:id=>handlers['#employee-home-'+id]?.()};
 }
 test('retail and inventory retain existing register entry points',()=>{
@@ -65,4 +65,16 @@ test('owner adjustment handlers deny cashiers and locked owner shifts',()=>{
  const cashier=harness();for(const id of ['returns','exchange'])assert.equal(cashier.click(id),false);assert.deepEqual(cashier.calls,[]);
  const owner=harness({role:'owner'});assert.equal(owner.click('returns'),true);assert.equal(owner.click('exchange'),true);assert.deepEqual(owner.calls,['adjustment:return','exchange']);
  const locked=harness({role:'owner',locked:true});for(const id of ['returns','exchange'])assert.equal(locked.click(id),false);assert.deepEqual(locked.calls,[]);
+});
+
+test('void a sale and open the drawer are owner-only tiles',()=>{
+ for(const id of ['void','drawer'])assert.match(src,new RegExp('id="employee-home-'+id+'" type="button" disabled'));
+ let h=harness();assert.equal(h.click('void'),false);assert.equal(h.click('drawer'),false);assert.deepEqual(h.calls,[]);
+ h=harness({role:'owner'});assert.equal(h.click('void'),true);assert.equal(h.click('drawer'),true);assert.deepEqual(h.calls,['adjustment:void','drawer']);
+ for(const args of [{role:'owner',locked:true},{role:'owner',recovery:true}]){const x=harness(args);assert.equal(x.click('void'),false);assert.equal(x.click('drawer'),false);assert.deepEqual(x.calls,[])}
+});
+test('void form: whole, unrefunded sales only; sends p_action void with one request id; drawer sends open_drawer',()=>{
+ assert.ok(src.includes("const eligible=s=>voiding?!s.returned&&s.available===s.total_cents:"));
+ assert.ok(src.includes("p_action:voiding?'void':action"));
+ assert.ok(src.includes("bridge.manualAdjustment({p_action:'open_drawer'})"));
 });

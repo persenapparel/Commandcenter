@@ -129,6 +129,8 @@
      <button id="employee-home-settings" type="button"><span aria-hidden="true">⚙</span><strong>Register Settings</strong><small>Shift details and register controls</small></button>
      <button id="employee-home-returns" type="button" disabled><span aria-hidden="true">↩</span><strong>Returns / Refunds</strong><small>Owner shift required</small></button>
      <button id="employee-home-exchange" type="button" disabled><span aria-hidden="true">↺</span><strong>Exchange</strong><small>Owner shift required</small></button>
+     <button id="employee-home-void" type="button" disabled><span aria-hidden="true">⊘</span><strong>Void a Sale</strong><small>Owner shift required</small></button>
+     <button id="employee-home-drawer" type="button" disabled><span aria-hidden="true">💵</span><strong>Open Cash Drawer</strong><small>Owner shift required</small></button>
     </div>
     <div class="employee-home-footer"><button id="employee-home-lock" type="button">🔒 Lock Register</button></div>
    </div>
@@ -167,6 +169,18 @@
    return !home.hidden&&document.body.dataset.employeeHome==='true'&&!transition&&canUseRegister()&&
     bridge?.state?.().employee?.role==='owner'&&typeof bridge.manualAdjustment==='function'&&
     api.isShowroomCartClear?.()===true&&!showroomBlocked()&&!showroom?.active();
+  }
+  let drawerBusy=false;
+  async function openDrawer(){
+   if(drawerBusy)return;
+   if(!adjustmentAuthorized()){status.textContent='Unlock an owner shift and clear or reconcile the current order first.';return}
+   drawerBusy=true;status.textContent='Opening the cash drawer…';
+   try{
+    const result=await bridge.manualAdjustment({p_action:'open_drawer'});
+    if(!result?.ok)throw Error();
+    status.textContent='Drawer request sent to the Epson station. Check the drawer. If it stays shut, use the key.';
+   }catch{status.textContent='Could not send the drawer request. Use the key.'}
+   finally{drawerBusy=false}
   }
   async function openExchange(){
    if(!adjustmentAuthorized()){status.textContent='Unlock an owner shift and clear or reconcile the current order first.';return}
@@ -211,27 +225,28 @@
   }
   async function openAdjustment(action){
    if(!adjustmentAuthorized()){status.textContent='Unlock an owner shift and clear or reconcile the current order first.';return}
-   const refund=action==='refund';
+   const refund=action==='refund',voiding=action==='void';
    home.querySelector('.manual-adjustment')?.remove();
    const form=document.createElement('form');
    form.className='manual-adjustment panel';
    form.innerHTML='<h3></h3><label>Scan receipt barcode <input name="receiptCode" autocomplete="off" inputmode="none"></label><button type="button" name="findReceipt">Find receipt</button><label>Original sale <select name="sale" required></select></label><div class="refund-fields"><label>Refund amount ($) <input name="amount" type="number" step="0.01" min="0.01"></label><label>How was the customer repaid? <select name="method"><option value="cash">Cash</option><option value="venmo">Venmo</option><option value="apple_pay">Apple Pay</option></select></label></div><label>Reason <input name="reason" required maxlength="250"></label><label><input name="confirmed" type="checkbox" required> <span></span></label><button type="submit">Record</button> <button type="button">Cancel</button><p role="status"></p>';
    form.onsubmit=event=>event.preventDefault();
    home.append(form);form.scrollIntoView?.({block:'start'});
-   const toggle=document.createElement('button');toggle.type='button';toggle.textContent=refund?'Switch to merchandise return':'Switch to manual refund';toggle.onclick=()=>openAdjustment(refund?'return':'refund');form.prepend(toggle);
+   if(!voiding){const toggle=document.createElement('button');toggle.type='button';toggle.textContent=refund?'Switch to merchandise return':'Switch to manual refund';toggle.onclick=()=>openAdjustment(refund?'return':'refund');form.prepend(toggle);}
    const fields=form.elements, feedback=form.querySelector('[role=status]');
    const money=cents=>(cents/100).toFixed(2);
-   form.querySelector('h3').textContent=refund?'Record a manual refund':'Record a full-order merchandise return';
+   form.querySelector('h3').textContent=voiding?'Void a whole sale':refund?'Record a manual refund':'Record a full-order merchandise return';
+   const payName=m=>m==='venmo'?'Venmo':m==='apple_cash'||m==='apple_pay'?'Apple Cash':'cash';
    form.querySelector('.refund-fields').hidden=!refund;
    fields.amount.required=refund;
-   const confirmLabel=()=>{fields.confirmed.checked=false;form.querySelector('span').textContent=!refund?'I received all merchandise from this sale.':fields.method.value==='cash'?'I took this amount from the cash drawer and handed it to the customer.':'I already sent this amount back via '+fields.method.selectedOptions[0].textContent+'.'};
+   const confirmLabel=()=>{fields.confirmed.checked=false;const pick=fields.sale.selectedOptions?.[0];form.querySelector('span').textContent=voiding?(pick?'I got all the items back and gave the customer $'+money(Number(pick.dataset.available))+' back in '+payName(pick.dataset.method)+'.':'Choose the sale first.'):!refund?'I received all merchandise from this sale.':fields.method.value==='cash'?'I took this amount from the cash drawer and handed it to the customer.':'I already sent this amount back via '+fields.method.selectedOptions[0].textContent+'.'};
    confirmLabel();fields.method.onchange=confirmLabel;fields.amount.oninput=confirmLabel;
    form.querySelector('button[type=submit] + button').onclick=()=>form.remove();
    const submit=form.querySelector('[type=submit]');submit.disabled=true;
-   const eligible=s=>refund?s.available>0:!s.returned;
+   const eligible=s=>voiding?!s.returned&&s.available===s.total_cents:refund?s.available>0:!s.returned;
    function addSale(sale){
     const label=new Date(sale.created_at).toLocaleString()+' · $'+money(sale.total_cents)+' · '+sale.payment_method+' · '+sale.id.slice(-8);
-    const option=new Option(label,sale.id);option.dataset.available=sale.available;fields.sale.add(option);
+    const option=new Option(label,sale.id);option.dataset.available=sale.available;option.dataset.method=sale.payment_method;fields.sale.add(option);
    }
    function selectSale(){
     const selected=fields.sale.selectedOptions[0];
@@ -271,9 +286,9 @@
     event.preventDefault();if(!form.isConnected||!adjustmentAuthorized()||submit.disabled||!fields.confirmed.checked)return;
     submit.disabled=true;
     try{
-     const result=await bridge.manualAdjustment({p_action:action,p_sale:fields.sale.value,p_request:request,p_amount:refund?Math.round(Number(fields.amount.value)*100):null,p_method:refund?fields.method.value:null,p_reason:fields.reason.value.trim(),p_confirmed:true});
+     const result=await bridge.manualAdjustment({p_action:voiding?'void':action,p_sale:fields.sale.value,p_request:request,p_amount:refund?Math.round(Number(fields.amount.value)*100):null,p_method:refund?fields.method.value:null,p_reason:fields.reason.value.trim(),p_confirmed:true});
      if(!result.ok)throw Error();
-     form.remove();status.textContent=refund?'Manual refund recorded.':'Full-order return recorded. Review stock before restocking.';
+     form.remove();status.textContent=voiding?'Sale voided. Items are back in stock'+(fields.sale.selectedOptions?.[0]?.dataset.method==='cash'?' and the drawer is opening for the cash.':'.'):refund?'Manual refund recorded.':'Full-order return recorded. The items are back in stock.';
     }catch{feedback.textContent='Could not confirm the record. Retry with the same details before issuing any money.';submit.disabled=false}
    };
   }
@@ -319,6 +334,8 @@
   });
   bind('employee-home-returns',()=>void openAdjustment('return'),{ownerOnly:true});
   bind('employee-home-exchange',()=>void openExchange(),{ownerOnly:true});
+  bind('employee-home-void',()=>void openAdjustment('void'),{ownerOnly:true});
+  bind('employee-home-drawer',()=>void openDrawer(),{ownerOnly:true});
   bind('employee-home-quote',()=>{
    if(window.PersenPOSSettings?.current?.()?.quickQuote?.enabled===false)throw Error('Quick Quote is turned off in Settings.');
    api.openQuickQuote({beforeAdd:()=>{if(!home.hidden){api.openEmployeeMode('sales');hideEmployeeHome();}}});
@@ -365,7 +382,7 @@
   home.querySelector('#employee-home-menu').hidden=false;
   home.hidden=false;
   home.querySelector('#employee-home-greeting').textContent='Hello, '+employee.firstName+'!';
-  for(const [id,label] of [['returns','Record a return or an already issued refund'],['exchange','Exchange one item of equal value']]){
+  for(const [id,label] of [['returns','Record a return or an already issued refund'],['exchange','Exchange one item of equal value'],['void','Undo a whole sale · items go back in stock'],['drawer','Pops the drawer at the Epson station']]){
    const tile=home.querySelector('#employee-home-'+id);
    tile.disabled=employee.role!=='owner'||typeof bridge.manualAdjustment!=='function';
    tile.querySelector('small').textContent=tile.disabled?'Owner shift required':label;

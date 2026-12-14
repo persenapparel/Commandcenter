@@ -137,8 +137,9 @@ async function loadResponses(){
  try{
   const [checkouts,sales]=await Promise.all([
    checked(db.from('pos_checkouts').select('id,status,cash_handoff_complete,customer_step,created_at,phone,email,marketing_opt_in,marketing_response,rating,custom_interest,receipt_print,receipt_email,payment_preference,event_id,total_cents,items').order('created_at',{ascending:false}).limit(500)),
-   checked(db.from('pos_sales').select('id,checkout_id,total_cents,tendered_cents,change_cents,created_at').order('created_at',{ascending:false}).limit(500))
-  ]);
+   checked(db.from('pos_sales').select('id,checkout_id,total_cents,tendered_cents,change_cents,created_at').order('created_at',{ascending:false}).limit(500)),
+   voidedSaleIds()
+  ]).then(([c,sl,v])=>[c,notVoided(sl,v)]);
   customerResponses=(checkouts||[]).filter(hasResponses);
   responseSales=new Map((sales||[]).map(x=>[x.checkout_id,x]));
   window.PersenDailySummary?.update({sales,checkouts});
@@ -219,6 +220,10 @@ function drawReport(){
  $('report-message').textContent=r.sales?reportTitle()+': '+r.sales+' sale'+(r.sales===1?'':'s')+(r.busiest?' · busiest hour '+r.busiest.label:''):'No sales recorded for '+reportTitle()+' yet.';
  drawRestock();
 }
+// Sales voided at the register (items returned AND the whole amount refunded) are left out of totals.
+// Before the database allows reading returns/refunds this quietly returns nothing, so totals stay as they were.
+async function voidedSaleIds(){try{const [a,b]=await Promise.all([db.from('pos_merchandise_returns').select('sale_id').limit(5000),db.from('pos_manual_refunds').select('sale_id,amount_cents').limit(5000)]);if(a.error||b.error)return new Map();const back=new Set((a.data||[]).map(x=>x.sale_id)),paid=new Map();for(const r of b.data||[])if(back.has(r.sale_id))paid.set(r.sale_id,(paid.get(r.sale_id)||0)+Number(r.amount_cents||0));return paid}catch(_){return new Map()}}
+const notVoided=(rows,refunded)=>(rows||[]).filter(s=>!((refunded.get(s.id)||0)>=Number(s.total_cents)&&refunded.has(s.id)));
 async function loadReport(){
  if(!owner)return;
  $('report-refresh').disabled=true;
@@ -227,7 +232,8 @@ async function loadReport(){
   let q=db.from('pos_sales').select('id,event_id,created_at,subtotal_cents,discount_cents,tax_cents,total_cents,payment_method,snapshot');
   if(id==='today'){const start=new Date();start.setHours(0,0,0,0);q=q.gte('created_at',start.toISOString())}
   else q=q.eq('event_id',id);
-  reportRows=await checked(q.order('created_at',{ascending:true}).limit(2000));
+  const [rows,voided]=await Promise.all([checked(q.order('created_at',{ascending:true}).limit(2000)),voidedSaleIds()]);
+  reportRows=notVoided(rows,voided);
   drawReport();
  }catch(err){$('report-message').textContent='Could not load the report: '+err.message;$('report-copy').disabled=$('report-export').disabled=true;drawRestock()}
  finally{$('report-refresh').disabled=false}
