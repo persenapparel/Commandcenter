@@ -2,6 +2,17 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-14: Organized menu, Production line, Waiting for approval, All transactions, Recycle bin, expenses linked to orders
+- **New menu, by kind of work:** Dashboard · Orders (Production line, Waiting for approval, All orders, All transactions, Invoices, Estimates, Quotes, Website orders, Christmas Store) · Customers (Customers, Inbox, Follow-Ups) · Products (Apparel, Inventory, Pricing) · Money (Money, Receipts) · More (Website Editor, Site Studio, Seasonal Studio, Marketing, Analytics, Intelligence, Tools). Phone bottom bar: Dashboard, Production, Customers, Money, More. No page was removed.
+- **Production line:** invoices and estimates the customer signed, plus website and hand-entered orders, in Approved → Printing → Ready → Done. Ready invoices get "Picked up" or "Shipped". Cards show what is still owed and, when expenses are linked, cost and profit.
+- **Waiting for approval:** documents that need your approval, ones waiting for the customer to sign, and open quote requests.
+- **All transactions:** payments in, expenses, invoices and estimates, website and hand-entered orders, and quote requests in one searchable list. Payments can be edited (receipt updated to match); any of these can be deleted with your PIN. Deleted items go to the **Recycle bin** and can be restored.
+- **Expenses → orders:** on a blanks or transfers expense, tick the orders it was for, how many and what kind; the cost splits by quantity (or type your own $). The order card shows the cost and profit.
+- **Dashboard:** new tiles at the top (to make, ready, waiting for approval, still owed, paid and spent this month).
+- **Database (approved Dec 14, applied):** `business_invoices.production_stage`; owner-only tables `cc_recycle_bin` and `cc_expense_links`; PIN-checked functions `cc_trash`, `cc_restore`, `cc_edit_payment`. Migrations `20261214000000_production_line_recycle_bin.sql`, `20261214010000_expense_order_links.sql`. Nothing existing was dropped or renamed.
+- Register sales and Christmas orders: void/edit and the cash drawer button come in the next step (POS).
+- Tests: `tests/workflow.test.mjs` (6), browser tests updated for the new menu.
+
 ## 2026-12-11: Money page: where the business money goes (live Dec 12)
 - **New page: Orders & Money → Money.** For the last 7 days, this month, last month, this year or all time: money in (every paid sale: Christmas shop, in-person POS, website, invoice payments, paid orders you added), minus what you spent, minus your pressing pay, = profit left to split.
 - **Your pressing pay:** $1.50 per piece sold (pieces counted from each sale; partly paid sales count part of their pieces). Paid first, before the split.

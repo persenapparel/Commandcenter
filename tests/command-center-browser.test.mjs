@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'all-orders', 'quotes', 'estimates', 'invoices', 'receipts', 'orders', 'seasonal-tracker', 'pricing', 'money', 'contacts', 'messages', 'tasks', 'products', 'stock', 'content', 'studio', 'seasonal', 'marketing', 'analytics', 'intelligence', 'tools'];
+const VIEWS = ['overview', 'production', 'approvals', 'all-orders', 'transactions', 'invoices', 'estimates', 'quotes', 'orders', 'seasonal-tracker', 'contacts', 'messages', 'tasks', 'products', 'stock', 'pricing', 'money', 'receipts', 'content', 'studio', 'seasonal', 'marketing', 'analytics', 'intelligence', 'tools'];
 
 let harness;
 before(async () => { harness = await startHarness(); });
@@ -71,10 +71,10 @@ test('Phone layout: bottom bar and More menu reach every section', async () => {
   const t = await harness.open({ viewport: { width: 390, height: 844 } });
   try {
     assert.equal(await t.page.isVisible('#cc-menu'), false, 'menu starts closed on a phone');
-    for (const id of ['overview', 'all-orders', 'contacts', 'products']) assert.ok(await t.page.isVisible(`.cc-bottom button[data-id="${id}"]`), id + ' in bottom bar');
-    await t.page.click('.cc-bottom button[data-id="all-orders"]');
-    await t.page.waitForSelector('#all-orders-root');
-    assert.equal(await t.page.textContent('.cc-page-head h1'), 'All Orders');
+    for (const id of ['overview', 'production', 'contacts', 'money']) assert.ok(await t.page.isVisible(`.cc-bottom button[data-id="${id}"]`), id + ' in bottom bar');
+    await t.page.click('.cc-bottom button[data-id="production"]');
+    await t.page.waitForSelector('.wf-board');
+    assert.equal(await t.page.textContent('.cc-page-head h1'), 'Production line');
     await t.page.click('.cc-more');
     assert.equal(await t.page.getAttribute('.cc-more', 'aria-expanded'), 'true');
     assert.ok(await t.page.isVisible('#cc-menu button[data-id="seasonal-tracker"]'));

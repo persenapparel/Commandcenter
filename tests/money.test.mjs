@@ -116,6 +116,11 @@ test('Money page: add, edit and delete an expense, and save the split', async ()
     await t.page.waitForFunction(() => /Ninja Transfers/.test(document.querySelector('#money-root').innerText));
     const ins = await t.writes('insert', 'cc_expenses');
     assert.equal(ins.length, 1); assert.equal(ins[0].payload.amount, 25.5); assert.equal(ins[0].payload.category, 'transfers');
+    // A new transfers expense opens "What was this expense used for?" so it can be linked to orders.
+    await t.page.waitForSelector('#wf-dialog[open]');
+    assert.match(await t.page.textContent('#wf-dialog'), /What was this expense used for/);
+    await t.page.click('#wf-dialog [data-wf-cancel]');
+    await t.page.waitForSelector('#wf-dialog[open]', { state: 'detached' }).catch(() => {});
 
     await t.page.click('[data-mn="edit"][data-id="e1"]');
     await t.page.fill('[data-mn-form="expense"] [name="amount"]', '45');

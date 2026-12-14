@@ -198,7 +198,7 @@ function mount() {
         ${expensesReady ? '' : '<p class="owner-flag">The expense log isn\'t set up yet. Money in and your split still work.</p>'}
         <div class="mn-form-box"></div>
         ${Object.keys(s.byCat).length ? `<div class="mn-cats">${Object.entries(s.byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="mn-cat">${esc(CAT_LABEL[k] || k)} <strong>${usd(v)}</strong></span>`).join('')}</div>` : ''}
-        <div class="mn-list">${s.expenseRows.length ? s.expenseRows.map((e) => `<div class="mn-exp"><div><strong>${usd(num(e.amount))}</strong> · ${esc(CAT_LABEL[e.category] || e.category)}${e.vendor ? ' · ' + esc(e.vendor) : ''}<small>${esc(e.spent_on)}${e.note ? ' · ' + esc(e.note) : ''}</small></div><div class="mn-exp-btns"><button type="button" class="btn ghost sm" data-mn="edit" data-id="${esc(e.id)}">Edit</button><button type="button" class="btn ghost sm" data-mn="delete" data-id="${esc(e.id)}">Delete</button></div></div>`).join('') : (expensesReady ? '<p class="owner-mini">Nothing logged for this period. Add what you pay S&S, DTF, supplies and equipment so your profit is real.</p>' : '')}</div>
+        <div class="mn-list">${s.expenseRows.length ? s.expenseRows.map((e) => `<div class="mn-exp"><div><strong>${usd(num(e.amount))}</strong> · ${esc(CAT_LABEL[e.category] || e.category)}${e.vendor ? ' · ' + esc(e.vendor) : ''}<small>${esc(e.spent_on)}${e.note ? ' · ' + esc(e.note) : ''}</small></div><div class="mn-exp-btns"><button type="button" class="btn ghost sm" data-wf="link" data-ref="${esc(e.id)}" title="Which orders was this used for?">🔗 Orders</button><button type="button" class="btn ghost sm" data-mn="edit" data-id="${esc(e.id)}">Edit</button><button type="button" class="btn ghost sm" data-mn="delete" data-id="${esc(e.id)}">Delete</button></div></div>`).join('') : (expensesReady ? '<p class="owner-mini">Nothing logged for this period. Add what you pay S&S, DTF, supplies and equipment so your profit is real.</p>' : '')}</div>
       </section>
 
       <details class="mn-card mn-settings"${settingsSaved ? '' : ' open'}>
@@ -268,7 +268,9 @@ function mount() {
       const saved = { ...(editing ? expenses.find((x) => x.id === editing) : {}), ...row, ...data[0], id: editing || data[0].id };
       expenses = editing ? expenses.map((x) => (x.id === saved.id ? saved : x)) : [saved, ...expenses];
       expenses.sort((a, b) => String(b.spent_on).localeCompare(String(a.spent_on)));
-      editing = null; draw(); say('Expense saved.');
+      const wasNew = !editing; editing = null; draw(); say('Expense saved.');
+      // New blanks / transfers: ask right away which orders they were for (profit per order).
+      if (wasNew && ['blanks', 'transfers'].includes(saved.category) && window.PersenWorkflow) void window.PersenWorkflow.reload().then(() => window.PersenWorkflow.linkExpense(saved.id));
       return;
     }
     const next = normalize({ perPiece: f.elements.perPiece.value, buckets: settings.buckets.map((b) => ({ id: b.id, name: f.elements['name_' + b.id].value.trim(), pct: f.elements['pct_' + b.id].value })) });

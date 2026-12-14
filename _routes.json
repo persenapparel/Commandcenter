@@ -49,6 +49,8 @@
     "/customer-hub.js",
     "/customer-hub.css",
     "/money.js",
-    "/money.css"
+    "/money.css",
+    "/workflow.js",
+    "/workflow.css"
   ]
 }
