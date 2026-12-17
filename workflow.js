@@ -178,7 +178,7 @@ window.PersenWorkflow = (() => {
   let home = null;
   function dashboardSummary() {
     const d = data();
-    const waiting = (d.invoices || []).filter((inv) => inv.status !== 'Void' && !signed(inv)).length, quotesOpen = (d.quotes || []).filter((q) => !CLOSED_QUOTE.includes(q.status)).length;
+    const waiting = (d.invoices || []).filter((inv) => inv.status !== 'Void' && !signed(inv) && !inv.production_stage).length, quotesOpen = (d.quotes || []).filter((q) => !CLOSED_QUOTE.includes(q.status)).length;
     const now = new Date(), month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
     const inMonth = (dt) => { const t = Date.parse(dt); return Number.isFinite(t) && t >= month; };
     const spent = r2(extra.expenses.filter((e) => inMonth(e.spent_on)).reduce((n, e) => n + num(e.amount), 0));
