@@ -89,6 +89,21 @@ function fromRegisterOrder(o) {
     notes: [o.note, o.tracking_number ? 'Tracking: ' + (o.carrier ? o.carrier + ' ' : '') + o.tracking_number : '', o.customer_id ? 'Saved to the customer\'s account' : ''].filter(Boolean).join(' · '), received: 0, raw: o };
 }
 
+// A charge on the invoice that is not a garment to make, like "2XL fee", "Setup fee" or "Shipping".
+const FEE_WORDS = /\b(fees?|surcharge|upcharge|setup|set-up|shipping|delivery|rush|discount|tax|deposit|digitizing)\b/i;
+function isFeeLine(x) { return FEE_WORDS.test(String(x?.name || '')); }
+// Sizes per garment, e.g. "White hoodie: M 2 · XXL 2". Only lines that carry a size.
+const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL', '4XL', '5XL'];
+function sizesOf(o) {
+  const groups = new Map();
+  for (const l of o.lines || []) {
+    if (l.fee || !l.size || !(Number(l.qty) > 0)) continue;
+    const g = l.garment || l.name, m = groups.get(g) || new Map();
+    m.set(l.size, (m.get(l.size) || 0) + Number(l.qty)); groups.set(g, m);
+  }
+  const rank = (s) => { const i = SIZE_ORDER.indexOf(String(s).toUpperCase().replace(/\s+/g, '')); return i < 0 ? 99 : i; };
+  return [...groups].map(([g, m]) => { const parts = [...m].sort((a, b) => rank(a[0]) - rank(b[0]) || String(a[0]).localeCompare(String(b[0]))); return { garment: g, sizes: parts, total: parts.reduce((n, p) => n + p[1], 0) }; });
+}
 // What the invoice says about a line beyond its name: the color / garment description and the design (print placement).
 function lineDetail(x) {
   const name = String(x.name || '').trim().toLowerCase(), desc = String(x.description || '').trim(), design = String(x.design || '').trim();
@@ -106,9 +121,14 @@ function fromInvoice(inv, payments, waiting, unsigned = waiting) {
   const est = inv.document_type === 'Estimate', total = Number(inv.total || 0);
   const paid = Math.round((payments || []).filter((p) => p.invoice_id === inv.id).reduce((n, p) => n + Number(p.amount || 0), 0) * 100) / 100;
   const st = inv.production_stage || 'approved';
-  const lines = (Array.isArray(inv.line_items) ? inv.line_items : []).map((x) => ({ name: [x.name || x.description, x.color, x.size && 'Size ' + x.size].filter(Boolean).join(' ') || 'Item', qty: Number(x.quantity) || 1, detail: lineDetail(x) }));
+  // Fee lines (like a 2XL fee) stay in the list so saved progress keeps its place, but they are not pieces to make.
+  const lines = (Array.isArray(inv.line_items) ? inv.line_items : []).map((x) => {
+    const fee = isFeeLine(x), desc = String(x.description || '').trim();
+    return { name: [x.name || x.description, x.color, x.size && 'Size ' + x.size].filter(Boolean).join(' ') || 'Item', qty: fee ? 0 : Number(x.quantity) || 1, detail: fee ? '' : lineDetail(x), fee,
+      size: fee ? '' : String(x.size || '').trim(), garment: [desc && desc.toLowerCase() !== String(x.name || '').trim().toLowerCase() ? desc : x.name || 'Item', x.color].filter(Boolean).join(' ') };
+  });
   return { kind: 'invoice', id: inv.id, number: inv.invoice_number || '', created: inv.created_at, name: inv.customer_name || inv.customer_organization, phone: inv.customer_phone, email: inv.customer_email,
-    what: lines.map((l) => l.name + ' ×' + l.qty).join(', ') || (est ? 'Estimate' : 'Invoice'), total: total || null,
+    what: lines.filter((l) => !l.fee).map((l) => l.name + ' ×' + l.qty).join(', ') || (est ? 'Estimate' : 'Invoice'), total: total || null,
     paidText: est ? (unsigned ? 'Estimate' : 'Estimate (signed)') : paid >= total && total > 0 ? 'Paid' : paid > 0 ? 'Paid ' + usd(paid) + ' of ' + usd(total) : 'Not paid yet',
     pay: est ? '' : paid >= total && total > 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid', owed: est ? 0 : Math.max(0, total - paid),
     fulfillment: inv.due_date ? 'Due ' + inv.due_date : '', status: waiting ? (inv.status === 'Draft' ? 'Draft' : 'Not signed yet') : st === 'shipped' ? 'Shipped' : st === 'picked_up' ? 'Picked up' : unsigned ? 'Not signed online' : '', stage: waiting ? 'waiting' : INV_STAGE[st] || 'new',
@@ -118,7 +138,7 @@ function fromInvoice(inv, payments, waiting, unsigned = waiting) {
 function linesOf(o) {
   const r = o.raw || {};
   if (o.lines) return o.lines;
-  if (o.kind === 'christmas' || o.kind === 'regorder') return (Array.isArray(r.items) ? r.items : []).filter((l) => l && !(!l.stock_id && String(l.name).toLowerCase() === 'shipping')).map((l) => ({ name: [l.name, l.color, l.size].filter(Boolean).join(' '), qty: Number(l.qty) || 1 }));
+  if (o.kind === 'christmas' || o.kind === 'regorder') return (Array.isArray(r.items) ? r.items : []).filter((l) => l && !(!l.stock_id && String(l.name).toLowerCase() === 'shipping')).map((l) => ({ name: [l.name, l.color, l.size].filter(Boolean).join(' '), qty: Number(l.qty) || 1, size: String(l.size || '').trim(), garment: [l.name, l.color].filter(Boolean).join(' ') }));
   if (o.kind === 'website') return [{ name: [r.limited_item_title || r.title, r.item_size && 'Size ' + r.item_size].filter(Boolean).join(' ') || 'Order item', qty: Number(r.item_quantity) || 1 }];
   if (o.kind === 'manual') return [{ name: r.title || 'Order', qty: Number(r.quantity) || 1 }];
   return [];
@@ -312,7 +332,7 @@ function slipHtml(list) {
     return `<section class="slip"><header><div><h1>PACKING SLIP</h1><p>Persen Apparel</p></div><div class="num"><strong>${escH(o.number)}</strong><br>${escH(when(o.created))}</div></header>
       <div class="to"><div><h2>Customer</h2><p><strong>${escH(o.name || 'Customer')}</strong>${o.phone ? '<br>' + escH(o.phone) : ''}${o.email ? '<br>' + escH(o.email) : ''}</p></div>
       <div><h2>${o.ship === 'Ship' ? 'Ship to' : o.ship ? escH(o.ship) : 'Delivery'}</h2><p>${o.ship === 'Ship' ? escH(addr || 'Address on the order') : o.ship ? 'Customer picks up' : '—'}</p></div></div>
-      <table><thead><tr><th>✓</th><th>Item</th><th>Qty</th></tr></thead><tbody>${(o.lines.length ? o.lines : [{ name: o.what, qty: '' }]).map((l) => `<tr><td class="box">☐</td><td>${escH(l.name)}${l.detail ? '<br><small>' + escH(l.detail) + '</small>' : ''}</td><td>${escH(l.qty)}</td></tr>`).join('')}</tbody></table>
+      <table><thead><tr><th>✓</th><th>Item</th><th>Qty</th></tr></thead><tbody>${(o.lines.filter((l) => !l.fee).length ? o.lines.filter((l) => !l.fee) : [{ name: o.what, qty: '' }]).map((l) => `<tr><td class="box">☐</td><td>${escH(l.name)}${l.detail ? '<br><small>' + escH(l.detail) + '</small>' : ''}</td><td>${escH(l.qty)}</td></tr>`).join('')}</tbody></table>
       <p class="pcs">${o.pieces ? o.pieces + ' piece' + (o.pieces === 1 ? '' : 's') : ''}</p>${note ? `<p class="note">${escH(note)}</p>` : ''}<footer>Thank you for your order!</footer></section>`;
   };
   return `<!doctype html><html><head><meta charset="utf-8"><title>Packing slips</title><style>
@@ -514,7 +534,7 @@ function mount() {
     a.append(row);
     if (!open) return a;
     const det = E('div', null, 'ao-detail');
-    if (o.lines.length) { const ul = E('ul', null, 'ao-lines'); for (const l of o.lines) ul.append(E('li', l.name + ' ×' + l.qty + (l.detail ? ' · ' + l.detail : ''))); det.append(ul); }
+    if (o.lines.length) { const ul = E('ul', null, 'ao-lines'); for (const l of o.lines) if (!l.fee) ul.append(E('li', l.name + ' ×' + l.qty + (l.detail ? ' · ' + l.detail : ''))); det.append(ul); }
     const facts = [o.paidText, o.fulfillment].filter(Boolean).join(' · ');
     if (facts) det.append(E('p', facts, 'ao-facts'));
     if (o.notes) det.append(E('p', o.notes, 'ao-notes'));
@@ -645,6 +665,7 @@ function mount() {
       const k = pieceKey(l, i), qty = Number(l.qty) || 0, done = Math.min(qty, Math.max(0, Number(pd[k]) || 0));
       const row = E('div', null, 'ao-piece' + (qty && done >= qty ? ' ao-piece-done' : ''));
       const nm = E('span', null, 'ao-piece-name'); nm.append(l.name + (qty ? ' ×' + qty : ''));
+      if (l.fee) nm.append(E('small', 'Charge on the invoice, not a piece to make', 'ao-piece-detail'));
       if (l.detail) nm.append(E('small', l.detail, 'ao-piece-detail'));
       row.append(nm);
       if (open && qty) {
@@ -661,6 +682,8 @@ function mount() {
     });
     const facts = [o.paidText, o.fulfillment, o.raw?.address && o.ship === 'Ship' ? 'Ship to ' + o.raw.address : ''].filter(Boolean);
     const what = section('🧵 What to make', list);
+    const sizes = sizesOf(o);
+    if (sizes.length) { const sz = E('div', null, 'ao-sizes'); sz.append(E('strong', '📏 Sizes')); for (const g of sizes) sz.append(E('p', g.garment + ': ' + g.sizes.map(([s, n]) => s + ' ' + n).join(' · ') + ' (' + g.total + ' total)')); what.insertBefore(sz, list); }
     if (facts.length) what.append(E('p', facts.join(' · '), 'ao-facts'));
     if (o.notes) what.append(E('p', o.notes, 'ao-notes'));
     body.append(what);
@@ -988,7 +1011,7 @@ function open(kind, id) {
   if (root?.dataset.mounted && root.isConnected && api?.open(k)) return;
   preset = { filter: 'all', channel: 'any', open: k }; window.PersenCC?.go('all-orders');
 }
-window.PersenAllOrders = { open, progressOf, stepsOf, salesTotals, mount, parseNotes, buildNotes, loadAll, workCounts, show, slipHtml, fromInvoice, finish, etaOf, addBiz, normTurn, updateText, workSort };
+window.PersenAllOrders = { sizesOf, isFeeLine, open, progressOf, stepsOf, salesTotals, mount, parseNotes, buildNotes, loadAll, workCounts, show, slipHtml, fromInvoice, finish, etaOf, addBiz, normTurn, updateText, workSort };
 })();
   // Orders made in the Command Center from Dec 15 2026 get a short number like PA-52608 (fixed for each order).
   // Older orders, website and Christmas orders keep the reference they already have (it is in the customer's emails).
