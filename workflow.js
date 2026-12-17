@@ -56,7 +56,7 @@ window.PersenWorkflow = (() => {
   function production() {
     const d = data(), out = [];
     for (const inv of d.invoices || []) {
-      if (inv.status === 'Void' || !signed(inv)) continue;
+      if (inv.status === 'Void' || (!signed(inv) && !inv.production_stage)) continue; // signed online, or sent to production by the owner
       const st = inv.production_stage === 'picked_up' || inv.production_stage === 'shipped' ? 'done' : (inv.production_stage || 'approved');
       out.push({ kind: 'invoice', ref: inv.id, title: (inv.document_type || 'Invoice') + ' ' + (inv.invoice_number || ''), name: inv.customer_name || inv.customer_organization || '',
         what: items(inv), total: num(inv.total), paid: inv.document_type === 'Estimate' ? null : paidOnInvoice(inv), stage: st, doneHow: inv.production_stage,
@@ -88,15 +88,19 @@ window.PersenWorkflow = (() => {
     const bal = p.paid != null && p.total != null ? r2(p.total - p.paid) : null;
     const back = i > 0 ? `<button type="button" class="btn ghost sm" data-wf="move" data-kind="${p.kind}" data-ref="${esc(p.ref)}" data-to="${STAGES[i - 1][0]}" aria-label="Move back to ${esc(STAGES[i - 1][1])}">←</button>` : '';
     let fwd = '';
-    if (p.stage === 'ready' && p.kind === 'invoice') fwd = `<button type="button" class="btn primary sm" data-wf="move" data-kind="invoice" data-ref="${esc(p.ref)}" data-to="picked_up">🎉 Picked up</button><button type="button" class="btn primary sm" data-wf="move" data-kind="invoice" data-ref="${esc(p.ref)}" data-to="shipped">🚚 Shipped</button>`;
+    if (p.stage === 'ready' && p.kind === 'invoice') fwd = `<button type="button" class="btn primary sm" data-px="pickup" data-id="${esc(p.ref)}">✍️ Sign & pick up</button><button type="button" class="btn ghost sm" data-wf="move" data-kind="invoice" data-ref="${esc(p.ref)}" data-to="picked_up">🎉 Picked up, no signature</button><button type="button" class="btn ghost sm" data-wf="move" data-kind="invoice" data-ref="${esc(p.ref)}" data-to="shipped">🚚 Shipped</button>`;
     else if (i < STAGES.length - 1) fwd = `<button type="button" class="btn primary sm" data-wf="move" data-kind="${p.kind}" data-ref="${esc(p.ref)}" data-to="${STAGES[i + 1][0]}">${esc(STAGES[i + 1][1])} →</button>`;
+    const X = window.PersenExtras, extraNote = p.kind === 'invoice' && X ? X.cardNote(p.raw) : '';
+    const unpush = p.kind === 'invoice' && p.stage === 'approved' && X && !X.signed(p.raw) ? `<button type="button" class="btn ghost sm" data-px="unpush" data-id="${esc(p.ref)}">Take out</button>` : '';
+    const seeSig = p.kind === 'invoice' && X?.pickupFor(p.raw) ? `<button type="button" class="btn ghost sm" data-px="view-pickup" data-id="${esc(p.ref)}">✍️ Signature</button>` : '';
+    const dep = p.kind === 'invoice' && p.raw.document_type !== 'Estimate' && bal > 0 ? `<button type="button" class="btn ghost sm" data-px="deposit" data-id="${esc(p.ref)}">💵 Deposit</button>` : '';
     return `<article class="wf-card">
       <div class="wf-card-top"><strong>${esc(p.title)}</strong><span>${esc(day(p.when))}</span></div>
-      <div class="wf-name">${esc(p.name || 'No name')}</div>
+      <div class="wf-name">${esc(p.name || 'No name')}</div>${extraNote}
       ${p.what ? `<div class="wf-what">${esc(p.what)}</div>` : ''}
       <div class="wf-money">${p.total != null ? 'Total ' + usd(p.total) : 'No price saved'}${bal != null ? (bal > 0 ? ` · <span class="wf-bad">Owes ${usd(bal)}</span>` : ' · Paid ✓') : ''}${p.stage === 'done' && p.doneHow ? ' · ' + (p.doneHow === 'shipped' ? 'Shipped' : 'Picked up') : ''}</div>
       ${costLine(p)}
-      <div class="wf-actions">${back}${fwd}<button type="button" class="btn ghost sm" data-wf="order" data-kind="${p.kind}" data-ref="${esc(p.ref)}">Open</button></div>
+      <div class="wf-actions">${back}${fwd}${dep}${seeSig}${unpush}<button type="button" class="btn ghost sm" data-wf="order" data-kind="${p.kind}" data-ref="${esc(p.ref)}">Open</button></div>
     </article>`;
   }
   function productionView() {
@@ -107,7 +111,7 @@ window.PersenWorkflow = (() => {
       list.sort((a, b) => String(a.when).localeCompare(String(b.when)));
       return `<section class="wf-col" aria-label="${esc(label)}"><h2>${esc(label)} <span class="wf-count">${list.length}</span></h2>${list.length ? list.map(card).join('') : '<p class="owner-mini">Nothing here.</p>'}${k === 'done' ? '<p class="owner-mini">Last 30 days.</p>' : ''}</section>`;
     }).join('');
-    return `<p class="owner-mini">Approved means the customer signed. Invoices and estimates land here once both of you have signed; website and hand-entered orders are here too. Christmas and register orders stay on <button type="button" class="linklike" data-wf="go" data-to="all-orders">All orders</button>.</p><div class="wf-board">${cols}</div>`;
+    return `<p class="owner-mini">Approved means the customer signed, or you sent it to production yourself. Invoices and estimates land here once both of you have signed, or when you press Send to production on one; website and hand-entered orders are here too. Christmas and register orders stay on <button type="button" class="linklike" data-wf="go" data-to="all-orders">All orders</button>.</p><div class="wf-board">${cols}</div>`;
   }
 
   // ---------- waiting for approval ----------
@@ -116,7 +120,7 @@ window.PersenWorkflow = (() => {
     const needsYou = docs.filter((inv) => { const a = agreementFor(inv); return !a || !['Awaiting Customer Signature'].includes(a.status); });
     const needsCustomer = docs.filter((inv) => agreementFor(inv)?.status === 'Awaiting Customer Signature');
     const quotes = (d.quotes || []).filter((q) => !CLOSED_QUOTE.includes(q.status));
-    const docRow = (inv) => `<div class="wf-row"><div><strong>${esc((inv.document_type || 'Invoice') + ' ' + (inv.invoice_number || ''))}</strong> · ${esc(inv.customer_name || '')}<div class="owner-mini">${esc(items(inv) || '')}</div></div><div class="wf-row-right"><span>${usd(inv.total)}</span><button type="button" class="btn primary sm" data-wf="order" data-kind="invoice" data-ref="${esc(inv.id)}">Open</button><button type="button" class="btn ghost sm" data-wf="go" data-to="${inv.document_type === 'Estimate' ? 'estimates' : 'invoices'}">✏️ Edit</button><button type="button" class="btn ghost sm" data-wf="trash" data-kind="document" data-ref="${esc(inv.id)}" data-label="${esc((inv.document_type || 'Invoice') + ' ' + (inv.invoice_number || ''))}">🗑</button></div></div>`;
+    const docRow = (inv) => `<div class="wf-row"><div><strong>${esc((inv.document_type || 'Invoice') + ' ' + (inv.invoice_number || ''))}</strong> · ${esc(inv.customer_name || '')}${inv.production_stage ? ' <span class="px-tag">🏭 In production</span>' : ''}<div class="owner-mini">${esc(items(inv) || '')}</div></div><div class="wf-row-right"><span>${usd(inv.total)}</span><button type="button" class="btn primary sm" data-wf="order" data-kind="invoice" data-ref="${esc(inv.id)}">Open</button><button type="button" class="btn ghost sm" data-wf="go" data-to="${inv.document_type === 'Estimate' ? 'estimates' : 'invoices'}">✏️ Edit</button><button type="button" class="btn ghost sm" data-wf="trash" data-kind="document" data-ref="${esc(inv.id)}" data-label="${esc((inv.document_type || 'Invoice') + ' ' + (inv.invoice_number || ''))}">🗑</button></div></div>`;
     const quoteRow = (q) => `<div class="wf-row"><div><strong>${esc(q.name || 'Quote request')}</strong> · ${esc(q.category || '')} · ${esc(q.quantity || '')} pcs<div class="owner-mini">${esc(day(q.created_at))} · ${esc(q.status || '')}</div></div><div class="wf-row-right"><button type="button" class="btn primary sm" data-wf="go" data-to="quotes">Open</button><button type="button" class="btn ghost sm" data-wf="trash" data-kind="quote_request" data-ref="${esc(q.id)}" data-label="${esc('Quote request from ' + (q.name || ''))}">🗑</button></div></div>`;
     const block = (title, hint, rows) => `<section class="wf-block"><h2>${esc(title)} <span class="wf-count">${rows.length}</span></h2><p class="owner-mini">${esc(hint)}</p>${rows.length ? rows.join('') : '<p class="owner-mini">Nothing waiting.</p>'}</section>`;
     return block('Needs your approval', 'Drafts: check them, then Approve & send with your PIN.', needsYou.map(docRow)) +
@@ -857,5 +861,5 @@ window.PersenWorkflow = (() => {
   async function linkExpense(id) { if (!extra.ready) await loadExtra(); return extra.itemsReady ? breakdownDialog(id) : linkDialog(id); }
   async function ensureExtra() { if (!extra.ready) await loadExtra(); return extra; }
   return Object.freeze({ view, mount, mountSummary, dashboardSummary, linkExpense, ensureExtra, orderCosts, suppliesDialog, paintStock, chargeDialog, removeCharge, stockLeft: () => r2(stockList().reduce((n, x) => n + x.left, 0)), reload: async () => { await loadExtra(); draw(); drawSummary(); },
-    _test: { splitCosts, orderStage, STAGES, breakdown, supplyLines, supplyTotals, supplyItems, gangSplit } });
+    _test: { splitCosts, orderStage, production, approvalsView, STAGES, breakdown, supplyLines, supplyTotals, supplyItems, gangSplit } });
 })();

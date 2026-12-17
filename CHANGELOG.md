@@ -2,6 +2,13 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-17: Pickup signature, Send to production, deposits any time (branch, not live)
+
+- ✍️ Pickup signature: on the Production line, Ready cards have "Sign & pick up". The customer signs on the screen with a finger or mouse, you type their name, and the order moves to Done. "✍️ Signature" shows it later. Invoices also have "Pickup signature" while in production.
+- 🏭 Send to production: an invoice or estimate the customer hasn't signed online can go on the Production line now. It shows "Not signed online" there, and "Take out" undoes it while it is still under Approved.
+- 💵 Record deposit: record money received on an invoice any time, even before the customer signs. It starts at the deposit still due (or the balance), and never more than the balance. Paying in full marks it Paid.
+- Database: new migration supabase/storefront-migrations/20261217_01_pickup_signatures_and_deposits.sql (table cc_pickup_signatures, functions cc_record_pickup and cc_record_deposit, and the two payment-before-signature checks let only cc_record_deposit through). Rollback file next to it. Tests: tests/sql/pickup_deposit_test.sql, tests/invoice-extras.test.mjs.
+
 ## 2026-12-14 (night 2): Charge leftover to an order, new numbers
 
 - 📦 Extra stock: "💵 Charge to an order" puts any amount of leftover money on an order's costs. The order screen shows it as "Leftover from …" with a Remove button, and has "💵 Charge leftover stock here".

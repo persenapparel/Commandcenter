@@ -28,6 +28,7 @@ window.PersenDocs=(()=>{
   return `<div class="pd-bar"><span class="pd-state ${st.key}">${esc(st.label)}</span>
    <button type="button" class="btn ghost sm" data-pd="edit" data-id="${id}">✏️ Edit</button>
    ${st.key==='draft'?`<button type="button" class="btn primary sm" data-pd="approve" data-id="${id}">✅ Approve & send</button>`:`<button type="button" class="btn primary sm" data-pd="send" data-id="${id}">📤 Send to customer</button>`}
+   ${window.PersenExtras?PersenExtras.buttons(inv):''}
    <button type="button" class="btn ghost sm" data-click="print-invoice" data-id="${id}">📄 ${k} PDF</button>
    ${k==='Invoice'&&paid>0?`<button type="button" class="btn ghost sm" data-pd="receipt-pdf" data-id="${id}">📄 Receipt PDF</button><button type="button" class="btn ghost sm receipt-print-btn" data-click="receipt" data-kind="invoice" data-id="${id}">🧾 Epson receipt</button>`:''}
    ${k==='Estimate'?`<button type="button" class="btn ghost sm" data-click="convert-estimate" data-id="${id}"${(CC().data().invoices||[]).some(x=>x.source_estimate_id===inv.id)?' disabled':''}>➡️ Make invoice</button>`:''}
