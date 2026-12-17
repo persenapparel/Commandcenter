@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const P = createRequire(import.meta.url)('../pricing.js');
 const S = P.normalize({});
+// What a customer pays per piece in one size: the garment line plus its size-fee line (if any).
+const each = (li, size) => li.items.filter((x) => x.size === size).reduce((n, x) => n + x.unit_price, 0);
 
 test('gang sheet layout: 4 fronts or 2 backs across a 22" sheet', () => {
   const f = P.sheetLength([{ w: 4.5, h: 4.5, count: 8 }], { width: 22, gap: 0.5 });
@@ -49,11 +51,13 @@ test('India supplier is used only from its minimum quantity and only when cheape
   assert.equal(P.quote(s, 'tee', 200, ['front', 'back'], 'inhouse').cost.source, 'inhouse');
 });
 
-test('line items: one line per size with 2XL/3XL extra, and the private cost', () => {
+test('line items: one line per size at the same price, then a separate size-fee line for 2XL/3XL', () => {
   const li = P.lineItems(S, 'tee', { S: 2, M: 3, XXL: 1, XXXL: 1 }, ['front'], { design: 'Logo' });
-  assert.equal(li.qty, 7); assert.deepEqual(li.items.map((x) => x.size), ['S', 'M', 'XXL', 'XXXL']);
+  assert.equal(li.qty, 7); assert.deepEqual(li.items.map((x) => x.size), ['S', 'M', 'XXL', 'XXXL', 'XXL', 'XXXL']);
   const base = li.items[0].unit_price;
-  assert.equal(li.items[2].unit_price, base + S.up2x); assert.equal(li.items[3].unit_price, base + S.up3x);
+  assert.ok(li.items.slice(0, 4).every((x) => x.unit_price === base && !x.fee), 'every size is the same garment price');
+  assert.deepEqual(li.items.slice(4).map((x) => [x.name, x.quantity, x.unit_price, x.fee]), [['2XL size fee', 1, S.up2x, true], ['3XL size fee', 1, S.up3x, true]]);
+  assert.equal(each(li, 'XXL'), base + S.up2x); assert.equal(each(li, 'XXXL'), base + S.up3x);
   assert.ok(li.items.every((x) => !('cost' in x) && !('cost_each' in x)), 'cost must not go on the invoice');
   assert.ok(li.cost > 0 && li.cost < li.subtotal);
   assert.equal(P.lineItems(S, 'tee', {}, ['front']), null);
@@ -130,7 +134,7 @@ test('S&S catalog: searchable, grouped, and old saved lists still get the new it
 
 test('size add-ons 2XL +2.50, 3XL +4, 4XL +5.50, 5XL +7; older saved up2x/up3x still read', () => {
   const li = P.lineItems({}, 'g5000', { M: 1, XXL: 1, XXXL: 1, XXXXL: 1, XXXXXL: 1 }, ['front-full']);
-  const by = Object.fromEntries(li.items.map((x) => [x.size, x.unit_price]));
+  const by = Object.fromEntries(P.SIZES.map((z) => [z, each(li, z)]));
   assert.deepEqual([by.XXL - by.M, by.XXXL - by.M, by.XXXXL - by.M, by.XXXXXL - by.M], [2.5, 4, 5.5, 7]);
   const old = P.normalize({ up2x: 3, up3x: 5 });
   assert.equal(old.ups.XXL, 3); assert.equal(old.ups.XXXL, 5);
@@ -147,7 +151,7 @@ test('100+ pieces (Harsh suggestions on): suggested from the bulk supplier, owne
   const li = P.lineItems({}, 'tee', { M: 100, XXL: 20 }, ['front-full'], { price: 10 });
   assert.equal(li.ownerSet, true);
   assert.equal(li.items.find((x) => x.size === 'M').unit_price, 10);
-  assert.equal(li.items.find((x) => x.size === 'XXL').unit_price, 12.5);
+  assert.equal(each(li, 'XXL'), 12.5);
 });
 
 test('hats and bags are one size: no size add-ons', () => {
@@ -209,9 +213,9 @@ test('100+ invoice lines: same size add-ons as the supplier, embroidery named, o
   const H = { india: { auto: true } };
   const li = P.lineItems(H, 'g18500', { M: 80, L: 18, XXL: 2 }, ['front'], { deco: 'emb', shipping: 100 });
   assert.equal(li.items[0].description.startsWith('Embroidery'), true);
-  const each = li.quote.price;               // (17 + 1 + 1.5) × 1.25 × 1.15 = 28.03 → 28.50
-  assert.equal(each, 28.5);
-  assert.equal(li.items.find((x) => x.size === 'XXL').unit_price, 31);
+  const price = li.quote.price;               // (17 + 1 + 1.5) × 1.25 × 1.15 = 28.03 → 28.50
+  assert.equal(price, 28.5);
+  assert.equal(each(li, 'XXL'), 31);
   assert.equal(li.cost, 100 * 18 + 2 * 2.5, 'supplier cost + shipping, plus the 2XL fee he charges');
   const mine = P.lineItems(H, 'g18500', { M: 100 }, ['front'], { deco: 'emb', price: 30 });
   assert.equal(mine.ownerSet, true); assert.equal(mine.items[0].unit_price, 30);
@@ -287,7 +291,7 @@ test('Ninja-only pricing (the default): every price comes from the Ninja cost, 1
   assert.ok(row.every((r) => !r.bulk && r.profitEach >= P.profitFor(S, r.qty) - 0.001));
   // Harsh order: owner types the price; embroidery is still named on the invoice.
   const li = P.lineItems(S, 'g18500', { M: 98, XXL: 2 }, ['front'], { deco: 'emb', price: 30 });
-  assert.equal(li.ownerSet, true); assert.equal(li.items[0].unit_price, 30); assert.equal(li.items[1].unit_price, 32.5);
+  assert.equal(li.ownerSet, true); assert.equal(li.items[0].unit_price, 30); assert.equal(each(li, 'XXL'), 32.5);
   assert.match(li.items[0].description, /^Embroidery/);
   // Picking "bulk supplier" shows Harsh's cost for the profit, but the price stays the Ninja one.
   const h = P.quote(S, 'g5000', 200, ['front-full'], 'india');
@@ -312,7 +316,7 @@ test('your own cost (Harsh, embroidery): fair price = your cost + handling + pro
   assert.equal(q.price, 17 + 1.5 + 4.5 + 8);                      // + hoodie $8
   assert.equal(P.quote(S, 'tee', 12, ['front'], 'best', undefined, { ownCost: 9 }).price, 16); // 9 + 1.5 + 5.5
   const li = P.lineItems(S, 'g18500', { M: 98, XXL: 2 }, ['front'], { deco: 'emb', ownCost: 18 });
-  assert.match(li.items[0].description, /^Embroidery/); assert.equal(li.items[1].unit_price - li.items[0].unit_price, 2.5);
+  assert.match(li.items[0].description, /^Embroidery/); assert.equal(each(li, 'XXL') - each(li, 'M'), 2.5);
   assert.equal(li.cost, 98 * 18 + 2 * (18 + 2.5));
   const mine = P.lineItems(S, 'g18500', { M: 10 }, ['front'], { ownCost: 18, price: 40 });
   assert.equal(mine.items[0].unit_price, 40, 'a typed price to charge still wins');
@@ -326,4 +330,36 @@ test('Ninja 30 ft and 40 ft sheets are added to saved lists that stop at 20 ft; 
   assert.equal(again.ninja.sheets.length, 3, 'after the upgrade, removing the big sheets sticks');
   const big = P.quote(S, 'tee', 500, ['front-full']);
   assert.ok(big.cost.sheets.sheets.includes(40), 'big orders use 40 ft sheets');
+});
+test('size fees: never discounted, and a percent off with fees is saved as dollars', () => {
+  const items = [{ name: 'Hoodie', quantity: 10, unit_price: 28 }, { name: '2XL size fee', quantity: 2, unit_price: 2.5, fee: true }];
+  const d = P.docDiscount(items, 'Percent', 10);
+  assert.equal(d.subtotal, 285); assert.equal(d.fees, 5); assert.equal(d.discountable, 280); assert.equal(d.discount, 28);
+  assert.deepEqual(d.save, { discount_type: 'Fixed', discount_value: 28, discount_amount: 28 });
+  assert.deepEqual(P.docDiscount([{ name: 'Tee', quantity: 4, unit_price: 10 }], 'Percent', 10).save, { discount_type: 'Percent', discount_value: 10, discount_amount: 4 });
+  const big = P.docDiscount(items, 'Fixed', 500);
+  assert.equal(big.discount, 280); assert.equal(big.over, true, 'a dollar discount never eats into the size fees');
+  assert.equal(P.isFeeLine({ name: 'XL Fee' }), true); assert.equal(P.isFeeLine({ name: '3XL size fee' }), true); assert.equal(P.isFeeLine({ name: 'Hoodie' }), false);
+});
+test('quote discount leaves the size-fee lines alone', () => {
+  const li = P.lineItems(S, 'g18500', { M: 9, XXL: 1 }, ['front']);
+  const L = li.items.map((x) => ({ ...x, qty: x.quantity, unit: x.unit_price }));
+  const dq = P.discountQuote(L, { type: 'Percent', value: 10 });
+  const sub = L.reduce((n, x) => n + x.qty * x.unit, 0), fee = L.filter((x) => x.fee).reduce((n, x) => n + x.qty * x.unit, 0);
+  assert.ok(fee > 0); assert.equal(dq.feeTotal, fee);
+  assert.equal(dq.invoice.discount_type, 'Fixed');
+  assert.equal(dq.extraAmount, Math.round((sub - fee) * 10) / 100);
+  const ip = P.discountQuote(L, { inPerson: true });
+  assert.equal(ip.lines.find((x) => x.fee).unit, L.find((x) => x.fee).unit, 'no in-person markup on a size fee');
+  assert.equal(ip.total, sub);
+});
+test('special customer prices: a set price wins, otherwise a percent off, and size fees stay', () => {
+  const s = P.normalize({ customerDeals: { abc_1: { name: 'Liam', pct: 10, prices: { g18500: 25 } }, 'bad id!': { pct: 50 }, zz: { pct: 500 } } });
+  assert.deepEqual(Object.keys(s.customerDeals).sort(), ['abc_1', 'zz']); assert.equal(s.customerDeals.zz.pct, 90);
+  const deal = P.dealFor(s, 'abc_1');
+  assert.deepEqual(P.dealPrice(deal, 'g18500', 40), { price: 25, special: true, how: 'set' });
+  assert.equal(P.dealPrice(deal, 'g5000', 20).price, 18);
+  assert.equal(P.dealPrice(null, 'g5000', 20).special, false);
+  const li = P.lineItems(s, 'g18500', { L: 3, XXL: 1 }, ['front'], { deal });
+  assert.equal(li.items[0].unit_price, 25); assert.equal(each(li, 'XXL'), 25 + s.up2x); assert.ok(li.special);
 });

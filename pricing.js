@@ -4,7 +4,8 @@
 // Pure functions only; the page is pricing-ui.js. All money in dollars.
 (function(root){
  const r2=n=>Math.round(n*100)/100;
- const QTYS=[1,6,12,24,48,100,250,500];
+ // 1 = a single sample; 2+ = a normal order (owner, Dec 17).
+ const QTYS=[1,2,6,12,24,48,100,250,500];
  // Starting numbers only. The owner types in their own costs on the Pricing page.
  const DEFAULTS=Object.freeze({
   version:1,
@@ -179,7 +180,47 @@
   out.maxStepDrop=Math.min(90,Math.max(0,num(o.maxStepDrop,d.maxStepDrop)));
   out.inPersonPct=Math.min(50,Math.max(0,num(o.inPersonPct,d.inPersonPct)));
   out.smallOrderQty=Math.max(1,num(o.smallOrderQty,d.smallOrderQty)|0);out.smallOrderMargin=Math.min(85,Math.max(0,num(o.smallOrderMargin,d.smallOrderMargin)));
+  out.customerDeals=cleanDeals(o.customerDeals);
   return out;
+ }
+ // Special prices for chosen customers (owner, Dec 17: "old customer pricing" from the old system).
+ // customerDeals: {contactId: {name, pct, prices:{garmentId: price per piece}, note}}.
+ // A set price wins; otherwise pct comes off the normal price. Size fees are never discounted.
+ function cleanDeals(v){
+  const out={};if(!v||typeof v!=='object'||Array.isArray(v))return out;
+  for(const [id,d] of Object.entries(v).slice(0,500)){
+   if(!/^[A-Za-z0-9_-]{1,64}$/.test(id)||!d||typeof d!=='object')continue;
+   const prices={};for(const [g,x] of Object.entries(d.prices&&typeof d.prices==='object'?d.prices:{}).slice(0,200)){const n=r2(num(x));if(n>0&&n<=10000&&/^[A-Za-z0-9_-]{1,64}$/.test(g))prices[g]=n}
+   const pct=Math.min(90,Math.max(0,r2(num(d.pct))));
+   if(!pct&&!Object.keys(prices).length)continue;
+   out[id]={name:String(d.name||'').slice(0,150),pct,prices,note:String(d.note||'').slice(0,200)};
+  }
+  return out;
+ }
+ function dealFor(settings,contactId){const s=settings&&settings.customerDeals?settings:normalize(settings);return contactId&&s.customerDeals?s.customerDeals[contactId]||null:null}
+ // The price per piece (before size fees) for a customer with a deal. normal = the usual price.
+ function dealPrice(deal,garmentId,normal){
+  if(!deal)return {price:normal,special:false};
+  const set=num(deal.prices?.[garmentId]);if(set>0)return {price:r2(set),special:true,how:'set'};
+  if(deal.pct>0)return {price:r2(normal*(1-deal.pct/100)),special:true,how:'pct'};
+  return {price:normal,special:false};
+ }
+ // Size fees (2XL and up) are their own lines and never discounted (owner, Dec 17).
+ const FEE_NAME=/^\s*(size|xl|2xl|3xl|4xl|5xl|xxl|xxxl|xxxxl|xxxxxl|big size|oversize)\s+(size\s+)?fee\b/i;
+ function isFeeLine(x){return !!x&&(x.fee===true||FEE_NAME.test(String(x.name||'')))}
+ // A document's discount, with size-fee lines left out. items: [{quantity, unit_price, name, fee}].
+ // Returns cents-exact amounts and the discount fields to save: a % with size fees on the document
+ // is saved as the exact dollar amount, because the database takes a % off every line.
+ function docDiscount(items,type,value){
+  const c=n=>Math.round(num(n)*100);
+  const sub=(items||[]).reduce((n,x)=>n+num(x.quantity)*c(x.unit_price),0);
+  const fees=(items||[]).filter(isFeeLine).reduce((n,x)=>n+num(x.quantity)*c(x.unit_price),0);
+  const t=['Percent','Fixed'].includes(type)?type:'None',v=Math.max(0,num(value));
+  const base=sub-fees;
+  let d=t==='Percent'?Math.round(base*Math.min(100,v)/100):t==='Fixed'?c(v):0;
+  const over=d>base;if(over)d=base;
+  const save=d<=0?{discount_type:'None',discount_value:0,discount_amount:0}:t==='Percent'&&!fees?{discount_type:'Percent',discount_value:Math.min(100,v),discount_amount:d/100}:{discount_type:'Fixed',discount_value:d/100,discount_amount:d/100};
+  return {subtotal:sub/100,fees:fees/100,discountable:base/100,discount:d/100,over:t==='Fixed'&&c(v)>base,save};
  }
  // How many inches of a 22" gang sheet the transfers need.
  function sheetLength(designs,{width=22,gap=0.5}={}){
@@ -342,6 +383,7 @@
  }
  // Line items for an estimate/invoice. sizes: {S:2,M:5,XL:1,XXL:2,XXXL:1}. Prices: base, +2XL, +3XL and up.
  const SIZES=['S','M','L','XL','XXL','XXXL','XXXXL','XXXXXL'];
+ const SIZE_TEXT={XXL:'2XL',XXXL:'3XL',XXXXL:'4XL',XXXXXL:'5XL'};
  // Inventory sizes come in many spellings ("Medium", "2XL", "xxl"). Map them to SIZES.
  const SIZE_ALIAS={S:'S',SM:'S',SMALL:'S',M:'M',MD:'M',MED:'M',MEDIUM:'M',L:'L',LG:'L',LARGE:'L',XL:'XL',XLARGE:'XL','X-LARGE':'XL',XXL:'XXL','2XL':'XXL','2X':'XXL',XXXL:'XXXL','3XL':'XXXL','3X':'XXXL',XXXXL:'XXXXL','4XL':'XXXXL','4X':'XXXXL',XXXXXL:'XXXXXL','5XL':'XXXXXL','5X':'XXXXXL'};
  function sizeKey(v){return SIZE_ALIAS[String(v||'').trim().toUpperCase().replace(/\s+/g,'')]||null}
@@ -354,21 +396,24 @@
   return {rows,need:sum('need'),have:sum('use'),order:sum('order')};
  }
  // price: the owner's own price per piece (used for 100+ orders); size add-ons still apply.
- function lineItems(settings,garmentId,sizes,ids,{design='',source='best',price=0,deco='dtf',shipping=0,ownCost=0}={}){
+ // deal: a customer's special pricing (customerDeals entry). Size fees are separate lines, never discounted.
+ function lineItems(settings,garmentId,sizes,ids,{design='',source='best',price=0,deco='dtf',shipping=0,ownCost=0,deal=null}={}){
   const s=normalize(settings),q=SIZES.reduce((n,z)=>n+Math.max(0,sizes?.[z]|0),0);if(!q)return null;
   const r=quote(s,garmentId,q,ids,source,undefined,{deco,shipping,ownCost});if(!r)return null;
   const places=placementsOf(s,ids).map(placeLabel).join(' + ')||'Blank',how=deco==='emb'?'Embroidery · ':'DTF · ';
-  const g=r.garment,items=[];let cost=0;const base=num(price)>0?r2(num(price)):r.price;
+  const g=r.garment,items=[],fees=[];let cost=0;const dp=num(price)>0?{price:r2(num(price)),special:false}:dealPrice(deal,g.id,r.price),base=dp.price;
   if(g.oneSize){items.push({name:g.name.slice(0,100),description:(how+places).slice(0,250),size:'One size',design:String(design).slice(0,250),quantity:q,unit_price:base});cost=q*r.costEach}
   else for(const z of SIZES){const n=Math.max(0,sizes?.[z]|0);if(!n)continue;
    const up=num(s.ups[z]);
    const extraBig={XXXXL:1.5,XXXXXL:3}[z]||0;
    // The bulk supplier charges about the same size fees, so bigger sizes cost you the add-on too.
    const blankUp=r.bulk||r.own?up:r.cost.source==='inhouse'?(z==='XXL'?num(g.cost2x,g.cost)-num(g.cost):['XXXL','XXXXL','XXXXXL'].includes(z)?num(g.cost3x,g.cost)-num(g.cost)+extraBig:0):0;
-   items.push({name:g.name.slice(0,100),description:(how+places).slice(0,250),size:z,design:String(design).slice(0,250),quantity:n,unit_price:r2(base+up)});
+   items.push({name:g.name.slice(0,100),description:(how+places).slice(0,250),size:z,design:String(design).slice(0,250),quantity:n,unit_price:base});
+   if(up>0)fees.push({name:(SIZE_TEXT[z]+' size fee').slice(0,100),description:'Added for bigger sizes',size:z,design:'',quantity:n,unit_price:r2(up),fee:true});
    cost+=n*(r.costEach+blankUp);
   }
-  return {items,qty:q,quote:r,bulk:r.bulk,own:r.own||null,ownerSet:num(price)>0,cost:r2(cost),subtotal:r2(items.reduce((n,x)=>n+x.quantity*x.unit_price,0))};
+  items.push(...fees);
+  return {items,qty:q,quote:r,bulk:r.bulk,own:r.own||null,ownerSet:num(price)>0,special:dp.special?{how:dp.how,normal:r.price,price:base}:null,cost:r2(cost),subtotal:r2(items.reduce((n,x)=>n+x.quantity*x.unit_price,0))};
  }
  // Profit check over invoices. jobCosts: {invoiceId: totalCost}. Uses what was charged before tax and shipping.
  function profitReport(invoices,payments,jobCosts){
@@ -387,17 +432,19 @@
  // so the customer pays your normal price. An extra discount comes off after that.
  function discountQuote(lines,opts={}){
   const pct=Math.min(50,Math.max(0,num(opts.inPersonPct,10))),inP=!!opts.inPerson&&pct>0;
-  const out=(lines||[]).map(x=>({...x,unit:inP?r2(num(x.unit)/(1-pct/100)):r2(num(x.unit))}));
+  // Size-fee lines are never discounted: they keep their price and stay out of every discount.
+  const out=(lines||[]).map(x=>({...x,unit:inP&&!isFeeLine(x)?r2(num(x.unit)/(1-pct/100)):r2(num(x.unit))}));
   const list=r2(out.reduce((n,x)=>n+num(x.qty)*x.unit,0)),normal=r2((lines||[]).reduce((n,x)=>n+num(x.qty)*num(x.unit),0));
-  const inPersonAmount=inP?r2(list-normal):0,after=r2(list-inPersonAmount);
+  const feeTotal=r2(out.filter(isFeeLine).reduce((n,x)=>n+num(x.qty)*x.unit,0));
+  const inPersonAmount=inP?r2(list-normal):0,after=r2(list-inPersonAmount),canOff=r2(after-feeTotal);
   const type=['Percent','Fixed'].includes(opts.type)?opts.type:'None',v=Math.max(0,num(opts.value));
-  const extraAmount=type==='Percent'?r2(after*Math.min(100,v)/100):type==='Fixed'?r2(Math.min(v,after)):0;
+  const extraAmount=type==='Percent'?r2(canOff*Math.min(100,v)/100):type==='Fixed'?r2(Math.min(v,canOff)):0;
   const total=r2(after-extraAmount),discountAmount=r2(inPersonAmount+extraAmount);
   const parts=[];if(inP)parts.push('In-person discount '+pct+'%');if(extraAmount>0)parts.push(type==='Percent'?'Discount '+Math.min(100,v)+'%':'Discount $'+extraAmount.toFixed(2));
   // For an invoice (one discount field): an extra % alone stays a percent; anything with the in-person
   // discount is saved as the exact dollar amount so the invoice total matches the quote to the cent.
-  const invoice=discountAmount<=0?{discount_type:'None',discount_value:0,discount_amount:0}:!inP&&type==='Percent'?{discount_type:'Percent',discount_value:Math.min(100,v),discount_amount:extraAmount}:{discount_type:'Fixed',discount_value:discountAmount,discount_amount:discountAmount};
-  return {lines:out,listSubtotal:list,normalSubtotal:normal,inPerson:inP,inPersonPct:pct,inPersonAmount,extraType:type,extraAmount,discountAmount,total,note:parts.join(' + '),invoice};
+  const invoice=discountAmount<=0?{discount_type:'None',discount_value:0,discount_amount:0}:!inP&&type==='Percent'&&!feeTotal?{discount_type:'Percent',discount_value:Math.min(100,v),discount_amount:extraAmount}:{discount_type:'Fixed',discount_value:discountAmount,discount_amount:discountAmount};
+  return {lines:out,feeTotal,listSubtotal:list,normalSubtotal:normal,inPerson:inP,inPersonPct:pct,inPersonAmount,extraType:type,extraAmount,discountAmount,total,note:parts.join(' + '),invoice};
  }
  // Garment search: words can match name, brand, style or category ("gildan hoodie", "18500", "polo").
  function findGarments(settings,text){
@@ -405,6 +452,6 @@
   return s.garments.filter(g=>{const hay=[g.name,g.brand,g.style,g.cat].join(' ').toLowerCase();return words.every(w=>hay.includes(w))});
  }
  const categories=settings=>[...new Set(normalize(settings).garments.map(g=>g.cat))];
- const api=Object.freeze({DEFAULTS,profitFor,isFleece,discountQuote,findGarments,categories,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,bulkQuote,quote,steps,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder,placementsOf,placeLabel});
+ const api=Object.freeze({DEFAULTS,dealFor,dealPrice,isFeeLine,docDiscount,cleanDeals,profitFor,isFleece,discountQuote,findGarments,categories,QTYS,SIZES,normalize,sheetLength,cheapestSheets,inhouseCost,indiaCost,bulkQuote,quote,steps,sheet,lineItems,profitReport,roundUp,sizeKey,blankOrder,placementsOf,placeLabel});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PersenPricing=api;
 })(typeof window!=='undefined'?window:globalThis);

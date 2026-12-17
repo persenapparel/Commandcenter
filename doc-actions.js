@@ -95,13 +95,15 @@ window.PersenDocs=(()=>{
   const c={customer_name:f.elements.customer_name.value.trim().slice(0,150),customer_email:f.elements.customer_email.value.trim().toLowerCase().slice(0,250),customer_organization:f.elements.customer_organization.value.trim().slice(0,160),due_date:f.elements.due_date.value||'',line_items:items,shipping:n('shipping'),tax_amount:n('tax_amount'),discount_type:f.elements.discount_type.value,discount_value:f.elements.discount_type.value==='None'?0:n('discount_value'),public_notes:f.elements.public_notes.value.slice(0,1500),internal_notes:f.elements.internal_notes.value.slice(0,8000)};
   return c;
  }
- function totals(c){const sub=c.line_items.reduce((n,x)=>n+(Number(x.quantity)||0)*(Number(x.unit_price)||0),0);const d=c.discount_type==='Percent'?sub*c.discount_value/100:c.discount_type==='Fixed'?c.discount_value:0;return {sub,d,total:Math.round((sub+c.shipping+c.tax_amount-d)*100)/100}}
+ // Size-fee lines (2XL size fee, XL fee…) are never discounted (owner, Dec 17): pricing.js docDiscount leaves them out.
+ function totals(c){const P=window.PersenPricing;if(P&&P.docDiscount){const x=P.docDiscount(c.line_items,c.discount_type,c.discount_value);const d=c.discount_type==='Fixed'&&x.over?Number(c.discount_value)||0:x.discount;return {sub:x.subtotal,d,fees:x.fees,save:x.save,total:Math.round((x.subtotal+c.shipping+c.tax_amount-d)*100)/100}}
+  const sub=c.line_items.reduce((n,x)=>n+(Number(x.quantity)||0)*(Number(x.unit_price)||0),0);const d=c.discount_type==='Percent'?sub*c.discount_value/100:c.discount_type==='Fixed'?c.discount_value:0;return {sub,d,total:Math.round((sub+c.shipping+c.tax_amount-d)*100)/100}}
  function checkEdit(c){
   if(!c.customer_name)return 'Enter the customer name.';
   if(c.customer_email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.customer_email))return 'Check the email address.';
   if(!c.line_items.length)return 'Add at least one item.';
   for(const x of c.line_items){if(!x.name)return 'Every item needs a name.';if(!Number.isSafeInteger(x.quantity)||x.quantity<1)return 'Quantities must be whole numbers above 0.';if(!(x.unit_price>=0))return 'Prices must be 0 or more.'}
-  const t=totals(c);if(c.discount_type==='Percent'&&c.discount_value>100)return 'A percent discount can be at most 100.';if(t.d>t.sub)return 'The discount is more than the items.';
+  const t=totals(c);if(c.discount_type==='Percent'&&c.discount_value>100)return 'A percent discount can be at most 100.';if(t.d>t.sub-(t.fees||0))return t.fees?'The discount is more than the items (size fees are never discounted).':'The discount is more than the items.';
   return '';
  }
  function deleteView(inv){
@@ -135,6 +137,7 @@ window.PersenDocs=(()=>{
   }
   if(f.id==='pd-edit'){
    const c=readEdit(f),bad=checkEdit(c);if(bad)throw Error(bad);
+   {const t=totals(c);if(t.save&&t.fees>0&&c.discount_type==='Percent'){c.discount_type=t.save.discount_type;c.discount_value=t.save.discount_value}} // a % with size fees is saved as dollars so the fees stay full price
    const out=await rpc('cc_edit_document',{p_id:id,p_changes:c});
    close();CC().toast(out?.needs_approval?'Saved. Approve it again with your PIN, then send it: the customer signs the new version.':'Saved.');return CC().refresh();
   }
