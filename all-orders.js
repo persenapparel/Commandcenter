@@ -91,16 +91,16 @@ function fromRegisterOrder(o) {
 
 // Signed invoices and estimates are orders too: their production step lives in production_stage.
 const INV_STAGE = { approved: 'new', printing: 'making', ready: 'ready', picked_up: 'done', shipped: 'done' };
-function fromInvoice(inv, payments, waiting) {
+function fromInvoice(inv, payments, waiting, unsigned = waiting) {
   const est = inv.document_type === 'Estimate', total = Number(inv.total || 0);
   const paid = Math.round((payments || []).filter((p) => p.invoice_id === inv.id).reduce((n, p) => n + Number(p.amount || 0), 0) * 100) / 100;
   const st = inv.production_stage || 'approved';
   const lines = (Array.isArray(inv.line_items) ? inv.line_items : []).map((x) => ({ name: [x.name || x.description, x.color, x.size && 'Size ' + x.size].filter(Boolean).join(' ') || 'Item', qty: Number(x.quantity) || 1 }));
   return { kind: 'invoice', id: inv.id, number: inv.invoice_number || '', created: inv.created_at, name: inv.customer_name || inv.customer_organization, phone: inv.customer_phone, email: inv.customer_email,
     what: lines.map((l) => l.name + ' ×' + l.qty).join(', ') || (est ? 'Estimate' : 'Invoice'), total: total || null,
-    paidText: est ? 'Estimate (signed)' : paid >= total && total > 0 ? 'Paid' : paid > 0 ? 'Paid ' + usd(paid) + ' of ' + usd(total) : 'Not paid yet',
+    paidText: est ? (unsigned ? 'Estimate' : 'Estimate (signed)') : paid >= total && total > 0 ? 'Paid' : paid > 0 ? 'Paid ' + usd(paid) + ' of ' + usd(total) : 'Not paid yet',
     pay: est ? '' : paid >= total && total > 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid', owed: est ? 0 : Math.max(0, total - paid),
-    fulfillment: inv.due_date ? 'Due ' + inv.due_date : '', status: waiting ? (inv.status === 'Draft' ? 'Draft' : 'Not signed yet') : st === 'shipped' ? 'Shipped' : st === 'picked_up' ? 'Picked up' : '', stage: waiting ? 'waiting' : INV_STAGE[st] || 'new',
+    fulfillment: inv.due_date ? 'Due ' + inv.due_date : '', status: waiting ? (inv.status === 'Draft' ? 'Draft' : 'Not signed yet') : st === 'shipped' ? 'Shipped' : st === 'picked_up' ? 'Picked up' : unsigned ? 'Not signed online' : '', stage: waiting ? 'waiting' : INV_STAGE[st] || 'new',
     notes: '', received: 0, lines, raw: inv };
 }
 // The same few facts for every kind of order, so one list can show them side by side.
@@ -271,7 +271,8 @@ async function loadAll(force) {
     for (const inv of d.invoices || []) {
       if (inv.status === 'Void') continue;
       const a = (d.agreements || []).find((x) => x.invoice_id === inv.id && x.status !== 'Voided');
-      next.push(fromInvoice(inv, d.payments, !signedDoc(a))); // not signed yet = Waiting for approval
+      // Not signed yet = Waiting for approval, unless the owner pressed Send to production (production_stage set).
+      next.push(fromInvoice(inv, d.payments, !signedDoc(a) && !inv.production_stage, !signedDoc(a)));
     }
     const orders = next.map(finish).map(applyMeta).sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
     await trackStages(orders); orders.forEach(applyMeta);
