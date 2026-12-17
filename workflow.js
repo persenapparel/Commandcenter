@@ -30,7 +30,7 @@ window.PersenWorkflow = (() => {
   const signed = (inv) => agreementFor(inv)?.status === 'Fully Signed';
   const paidOnInvoice = (inv) => r2((data().payments || []).filter((p) => p.invoice_id === inv.id).reduce((n, p) => n + num(p.amount), 0));
   const paidOnOrder = (o) => r2((data().orderPayments || []).filter((p) => p.order_id === o.id).reduce((n, p) => n + num(p.amount), 0));
-  const items = (inv) => (Array.isArray(inv.line_items) ? inv.line_items : []).map((l) => [l.description || l.name || l.item, l.size, num(l.quantity || l.qty) ? '×' + num(l.quantity || l.qty) : ''].filter(Boolean).join(' ')).filter(Boolean).join(', ');
+  const items = (inv) => (Array.isArray(inv.line_items) ? inv.line_items : []).map((l) => [l.description || l.name || l.item, l.size, num(l.quantity || l.qty) ? '×' + num(l.quantity || l.qty) : '', l.design ? '(' + l.design + ')' : ''].filter(Boolean).join(' ')).filter(Boolean).join(', ');
   const manualPrice = (o) => { const m = /(?:^|\n)Price:\s*\$?([0-9.,]+)/i.exec(o.internal_notes || ''); const v = m ? Number(m[1].replace(/,/g, '')) : NaN; return Number.isFinite(v) ? v : null; };
 
   async function loadExtra() {

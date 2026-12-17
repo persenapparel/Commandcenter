@@ -189,3 +189,5 @@
 #all-orders-root .ao-step-row .btn{min-height:32px;padding:4px 10px;border-color:transparent;color:#94a3b8;background:transparent}
 #all-orders-root .ao-steps{gap:2px}
 @media (max-width:640px){#all-orders-root .ao-head .ao-views{width:auto;flex:1 1 auto}#all-orders-root .ao-head .btn{flex:0 0 auto}}
+
+#all-orders-root .ao-piece-detail,.ao-sheet-body .ao-piece-detail{display:block;font-weight:500;font-size:.85em;color:#33507a;margin-top:2px}

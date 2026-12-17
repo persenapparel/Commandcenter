@@ -89,19 +89,30 @@ function fromRegisterOrder(o) {
     notes: [o.note, o.tracking_number ? 'Tracking: ' + (o.carrier ? o.carrier + ' ' : '') + o.tracking_number : '', o.customer_id ? 'Saved to the customer\'s account' : ''].filter(Boolean).join(' · '), received: 0, raw: o };
 }
 
+// What the invoice says about a line beyond its name: the color / garment description and the design (print placement).
+function lineDetail(x) {
+  const name = String(x.name || '').trim().toLowerCase(), desc = String(x.description || '').trim(), design = String(x.design || '').trim();
+  return [desc && desc.toLowerCase() !== name ? desc : '', design ? 'Design: ' + design : ''].filter(Boolean).join(' · ').slice(0, 300);
+}
+// Notes on the invoice that help when making it (customer-facing notes minus the deposit line, then your private notes).
+function invoiceNotes(inv) {
+  const pub = String(inv.public_notes || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^deposit\s*:/i.test(l)).join(' · ');
+  const priv = String(inv.internal_notes || '').trim();
+  return [pub && 'Invoice notes: ' + pub, priv && 'Private notes: ' + priv].filter(Boolean).join('\n').slice(0, 1200);
+}
 // Signed invoices and estimates are orders too: their production step lives in production_stage.
 const INV_STAGE = { approved: 'new', printing: 'making', ready: 'ready', picked_up: 'done', shipped: 'done' };
 function fromInvoice(inv, payments, waiting, unsigned = waiting) {
   const est = inv.document_type === 'Estimate', total = Number(inv.total || 0);
   const paid = Math.round((payments || []).filter((p) => p.invoice_id === inv.id).reduce((n, p) => n + Number(p.amount || 0), 0) * 100) / 100;
   const st = inv.production_stage || 'approved';
-  const lines = (Array.isArray(inv.line_items) ? inv.line_items : []).map((x) => ({ name: [x.name || x.description, x.color, x.size && 'Size ' + x.size].filter(Boolean).join(' ') || 'Item', qty: Number(x.quantity) || 1 }));
+  const lines = (Array.isArray(inv.line_items) ? inv.line_items : []).map((x) => ({ name: [x.name || x.description, x.color, x.size && 'Size ' + x.size].filter(Boolean).join(' ') || 'Item', qty: Number(x.quantity) || 1, detail: lineDetail(x) }));
   return { kind: 'invoice', id: inv.id, number: inv.invoice_number || '', created: inv.created_at, name: inv.customer_name || inv.customer_organization, phone: inv.customer_phone, email: inv.customer_email,
     what: lines.map((l) => l.name + ' ×' + l.qty).join(', ') || (est ? 'Estimate' : 'Invoice'), total: total || null,
     paidText: est ? (unsigned ? 'Estimate' : 'Estimate (signed)') : paid >= total && total > 0 ? 'Paid' : paid > 0 ? 'Paid ' + usd(paid) + ' of ' + usd(total) : 'Not paid yet',
     pay: est ? '' : paid >= total && total > 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid', owed: est ? 0 : Math.max(0, total - paid),
     fulfillment: inv.due_date ? 'Due ' + inv.due_date : '', status: waiting ? (inv.status === 'Draft' ? 'Draft' : 'Not signed yet') : st === 'shipped' ? 'Shipped' : st === 'picked_up' ? 'Picked up' : unsigned ? 'Not signed online' : '', stage: waiting ? 'waiting' : INV_STAGE[st] || 'new',
-    notes: '', received: 0, lines, raw: inv };
+    notes: invoiceNotes(inv), received: 0, lines, raw: inv };
 }
 // The same few facts for every kind of order, so one list can show them side by side.
 function linesOf(o) {
@@ -301,7 +312,7 @@ function slipHtml(list) {
     return `<section class="slip"><header><div><h1>PACKING SLIP</h1><p>Persen Apparel</p></div><div class="num"><strong>${escH(o.number)}</strong><br>${escH(when(o.created))}</div></header>
       <div class="to"><div><h2>Customer</h2><p><strong>${escH(o.name || 'Customer')}</strong>${o.phone ? '<br>' + escH(o.phone) : ''}${o.email ? '<br>' + escH(o.email) : ''}</p></div>
       <div><h2>${o.ship === 'Ship' ? 'Ship to' : o.ship ? escH(o.ship) : 'Delivery'}</h2><p>${o.ship === 'Ship' ? escH(addr || 'Address on the order') : o.ship ? 'Customer picks up' : '—'}</p></div></div>
-      <table><thead><tr><th>✓</th><th>Item</th><th>Qty</th></tr></thead><tbody>${(o.lines.length ? o.lines : [{ name: o.what, qty: '' }]).map((l) => `<tr><td class="box">☐</td><td>${escH(l.name)}</td><td>${escH(l.qty)}</td></tr>`).join('')}</tbody></table>
+      <table><thead><tr><th>✓</th><th>Item</th><th>Qty</th></tr></thead><tbody>${(o.lines.length ? o.lines : [{ name: o.what, qty: '' }]).map((l) => `<tr><td class="box">☐</td><td>${escH(l.name)}${l.detail ? '<br><small>' + escH(l.detail) + '</small>' : ''}</td><td>${escH(l.qty)}</td></tr>`).join('')}</tbody></table>
       <p class="pcs">${o.pieces ? o.pieces + ' piece' + (o.pieces === 1 ? '' : 's') : ''}</p>${note ? `<p class="note">${escH(note)}</p>` : ''}<footer>Thank you for your order!</footer></section>`;
   };
   return `<!doctype html><html><head><meta charset="utf-8"><title>Packing slips</title><style>
@@ -503,7 +514,7 @@ function mount() {
     a.append(row);
     if (!open) return a;
     const det = E('div', null, 'ao-detail');
-    if (o.lines.length) { const ul = E('ul', null, 'ao-lines'); for (const l of o.lines) ul.append(E('li', l.name + ' ×' + l.qty)); det.append(ul); }
+    if (o.lines.length) { const ul = E('ul', null, 'ao-lines'); for (const l of o.lines) ul.append(E('li', l.name + ' ×' + l.qty + (l.detail ? ' · ' + l.detail : ''))); det.append(ul); }
     const facts = [o.paidText, o.fulfillment].filter(Boolean).join(' · ');
     if (facts) det.append(E('p', facts, 'ao-facts'));
     if (o.notes) det.append(E('p', o.notes, 'ao-notes'));
@@ -633,7 +644,9 @@ function mount() {
     (o.lines.length ? o.lines : [{ name: o.what, qty: 0 }]).forEach((l, i) => {
       const k = pieceKey(l, i), qty = Number(l.qty) || 0, done = Math.min(qty, Math.max(0, Number(pd[k]) || 0));
       const row = E('div', null, 'ao-piece' + (qty && done >= qty ? ' ao-piece-done' : ''));
-      row.append(E('span', l.name + (qty ? ' ×' + qty : ''), 'ao-piece-name'));
+      const nm = E('span', null, 'ao-piece-name'); nm.append(l.name + (qty ? ' ×' + qty : ''));
+      if (l.detail) nm.append(E('small', l.detail, 'ao-piece-detail'));
+      row.append(nm);
       if (open && qty) {
         const set = (n) => keep(o, { progress: { ...(o.meta.progress || {}), pieces: { ...(o.meta.progress?.pieces || {}), [k]: Math.max(0, Math.min(qty, n)) } } });
         const minus = button('−', 'ghost', () => set(done - 1)); minus.setAttribute('aria-label', 'One less done: ' + l.name);
