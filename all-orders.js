@@ -350,6 +350,15 @@ function printSlips(list) {
   return true;
 }
 
+// One print to the Epson: job ticket, packing slip and receipt, one page (one cut) each.
+async function printBundle(o) {
+  const T = window.PersenThermal, CC = window.PersenCC;
+  if (!T?.orderBundle) { alert('Receipt printing did not load. Refresh the page.'); return false; }
+  const html = T.orderBundle(o, { paper: CC?.paper?.() || 80 });
+  try { if (CC?.print) await CC.print('ticket', ('Order ' + (o.number || o.name || '')).slice(0, 120), html); else T.printHere(html); return true; }
+  catch (err) { alert('Could not print: ' + (err?.message || err)); return false; }
+}
+
 // Sales = money received (paid orders and register sales, less refunds), grouped by the day the order was placed.
 function salesTotals(orders, now = new Date()) {
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -419,12 +428,13 @@ function mount() {
   const head = E('div', null, 'ao-head');
   const title = E('h2', 'Orders'); title.className = 'ao-title sr-only';
   const addBtn = E('button', '+ Create order', 'btn primary sm'); addBtn.type = 'button';
+  const rcBtn = E('button', '📥 Add a receipt', 'btn ghost sm'); rcBtn.type = 'button'; rcBtn.title = 'Upload a supply receipt (Ninja email, PDF or photo). The app splits it across the orders it was for.';
   const supBtn = E('button', '🛒 Log supplies', 'btn ghost sm'); supBtn.type = 'button'; supBtn.title = 'Blanks and transfers you bought: sizes, how many, cost. The app works out the cost per order.';
   const views = E('div', null, 'ao-views'); views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'View');
   for (const [k, label] of [['compact', '☰ List'], ['board', '▦ Board']]) { const b = E('button', label, 'ao-view'); b.type = 'button'; b.dataset.aoLayout = k; views.append(b); }
   const turnBtn = E('button', '⚙', 'btn ghost sm'); turnBtn.type = 'button'; turnBtn.setAttribute('aria-label', 'Turnaround times'); turnBtn.title = 'Turnaround times';
   const refresh = E('button', '↻', 'btn ghost sm'); refresh.type = 'button'; refresh.setAttribute('aria-label', 'Refresh'); refresh.title = 'Refresh';
-  head.append(title, addBtn, supBtn, views, turnBtn, refresh);
+  head.append(title, addBtn, rcBtn, supBtn, views, turnBtn, refresh);
   const work = E('div'); work.hidden = true; // (older layout: tiles; the tabs below carry the counts now)
   const tabs = E('div', null, 'ao-chips'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Show');
   const TABS = [['active', 'Open'], ['waiting', '✍️ Waiting'], ['rush', '🔥 Rush'], ['late', '⚠ Late'], ['unpaid', '💵 Unpaid'], ['done', 'Done'], ['all', 'All']];
@@ -545,6 +555,7 @@ function mount() {
       if (o.eta || o.stage === 'ready') { const u = E('a', '📣 Send update', 'btn ghost sm'); u.href = 'sms:' + ph + '?&body=' + encodeURIComponent(updateText(o)); contact.append(u); } }
     if (em) { const m = E('a', '✉️ Email', 'btn ghost sm'); m.href = 'mailto:' + em + '?subject=' + encodeURIComponent('Your Persen Apparel order ' + o.number); contact.append(m); }
     if (o.kind !== 'register') contact.append(button('📦 Packing slip', 'ghost', () => { if (!printSlips([o])) status.textContent = 'Allow pop-ups for this site to print packing slips.'; }));
+    if (o.kind !== 'register') contact.append(button('🖨 Ticket + slip + receipt', 'primary', () => printBundle(o)));
     if (window.PersenReceiptPrint && o.kind !== 'register') contact.append(button('🧾 Print', 'ghost', () => window.PersenReceiptPrint.open(o.kind === 'website' ? 'order' : o.kind === 'manual' ? 'manual-order' : o.kind === 'invoice' ? 'invoice' : 'christmas', o.raw)));
     if (contact.children.length) det.append(contact);
     const acts = actionsFor(o);
@@ -656,6 +667,7 @@ function mount() {
     const contact = E('div', null, 'ao-actions ao-mini-acts');
     if (ph) { const c = E('a', '📞 Call', 'btn ghost sm'); c.href = 'tel:' + ph; contact.append(c); }
     if (o.kind !== 'register') contact.append(button('📦 Packing slip', 'ghost', () => { if (!printSlips([o])) setSheetNote('Allow pop-ups for this site to print packing slips.'); }));
+    if (o.kind !== 'register') contact.append(button('🖨 Ticket + slip + receipt', 'primary', () => printBundle(o)));
     if (window.PersenReceiptPrint && o.kind !== 'register') contact.append(button('🧾 Print', 'ghost', () => window.PersenReceiptPrint.open(o.kind === 'website' ? 'order' : o.kind === 'manual' ? 'manual-order' : o.kind === 'invoice' ? 'invoice' : 'christmas', o.raw)));
     if (contact.children.length) body.append(contact);
     // What's in the order: pieces with counters
@@ -1000,6 +1012,7 @@ function mount() {
   const pickFilter = (e) => { const b = e.target.closest('[data-filter]'); if (!b) return; filter = b.dataset.filter; draw(); };
   tabs.addEventListener('click', pickFilter);
   supBtn.addEventListener('click', () => window.PersenWorkflow?.suppliesDialog?.({ after: () => load() }));
+  rcBtn.addEventListener('click', () => { if (window.PersenReceipts?.open) window.PersenReceipts.open({ after: () => load() }); else alert('Receipt upload did not load. Refresh the page.'); });
   load();
   if (startCreate) openForm(null);
 }
@@ -1011,7 +1024,7 @@ function open(kind, id) {
   if (root?.dataset.mounted && root.isConnected && api?.open(k)) return;
   preset = { filter: 'all', channel: 'any', open: k }; window.PersenCC?.go('all-orders');
 }
-window.PersenAllOrders = { sizesOf, isFeeLine, open, progressOf, stepsOf, salesTotals, mount, parseNotes, buildNotes, loadAll, workCounts, show, slipHtml, fromInvoice, finish, etaOf, addBiz, normTurn, updateText, workSort };
+window.PersenAllOrders = { printBundle, sizesOf, isFeeLine, open, progressOf, stepsOf, salesTotals, mount, parseNotes, buildNotes, loadAll, workCounts, show, slipHtml, fromInvoice, finish, etaOf, addBiz, normTurn, updateText, workSort };
 })();
   // Orders made in the Command Center from Dec 15 2026 get a short number like PA-52608 (fixed for each order).
   // Older orders, website and Christmas orders keep the reference they already have (it is in the customer's emails).

@@ -32,3 +32,21 @@ test('daily slip lists follow-ups, orders due, deposits and money in', () => {
   assert.match(html, /Call Sam/); assert.match(html, /Senior tees/); assert.match(html, /PA-1 · Dana · \$140\.00/);
   assert.match(html, /2 payments<\/span><b>\$160\.00/);
 });
+
+test('one print for an order: job ticket, packing slip and receipt, cut between them', () => {
+  const o = { kind: 'invoice', id: 'x', number: 'PA-INV-9', name: 'Customer A', due: '2026-12-20', owed: 20, ship: false, raw: {
+    invoice_number: 'PA-INV-9', customer_name: 'Customer A', status: 'Sent', due_date: '2026-12-20', total: 120, tax: 0, shipping: 0, discount: 0,
+    line_items: [
+      { name: 'Hoodie Size M', quantity: 2, unit_price: 30, size: 'M', garment: 'White hoodie', design: 'Left chest + full back' },
+      { name: 'Hoodie Size XL', quantity: 2, unit_price: 27, size: 'XL', garment: 'White hoodie', design: 'Left chest + full back' },
+      { name: '2XL fee', quantity: 1, unit_price: 6, fee: true } ] } };
+  const html = P.orderBundle(o, { paper: 80 });
+  assert.match(html, /JOB TICKET/); assert.match(html, /PACKING SLIP/); assert.match(html, /RECEIPT/);
+  assert.equal((html.match(/break-after:page/g) || []).length, 2, 'two page breaks, so the printer cuts three times');
+  assert.match(html, /BALANCE DUE/);
+  const slip = html.split('PACKING SLIP')[1].split('RECEIPT')[0];
+  assert.doesNotMatch(slip, /2XL fee/, 'fees are not items to pack');
+  assert.doesNotMatch(P.orderBundle({ ...o, name: '<b>x</b>', raw: { ...o.raw, customer_name: '<b>x</b>' } }), /<b>x<\/b>/, 'names are escaped');
+  const paid = P.orderBundle({ ...o, owed: 0 }, { parts: ['receipt'] });
+  assert.match(paid, /PAID IN FULL/); assert.doesNotMatch(paid, /PACKING SLIP/);
+});

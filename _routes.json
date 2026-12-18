@@ -52,6 +52,7 @@
     "/money.js",
     "/money.css",
     "/workflow.js",
-    "/workflow.css"
+    "/workflow.css",
+    "/receipt-reader.js"
   ]
 }

@@ -2,6 +2,12 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-17: Add a receipt, and one print per order (branch receipts-and-print-bundle, not live)
+
+- 📥 Add a receipt (Money page and Orders page): upload a Ninja Transfers order email, its PDF, or paste the email text. The app reads every line, matches blanks to open orders by garment, color and size, splits a gang sheet across the orders by print area, and shares shipping and tax by value. You check the suggested split and tap Save. Anything not given to an order counts as stock. A photo receipt is saved with its total; Claude can also enter a receipt for you, and it shows "Added by Claude" with a "✓ Looks right" button. The same store order number can't be added twice.
+- 🖨 Ticket + slip + receipt: one button on each order prints the job ticket, the packing slip and the receipt as one job on the Epson. Each is its own page, so a printer set to cut per page cuts between them. It goes through the print station queue like other tickets, or prints here.
+- Database: new migration supabase/storefront-migrations/20261217_03_receipt_uploads.sql (cc_expenses gets receipt_ref, receipt_path, source, needs_review; private storage bucket expense-receipts, owner only). Rollback file next to it. Tests: tests/receipt-reader.test.mjs, tests/thermal.test.mjs.
+
 ## 2026-12-17: Pickup signature, Send to production, deposits any time (branch, not live)
 
 - ✍️ Pickup signature: on the Production line, Ready cards have "Sign & pick up". The customer signs on the screen with a finger or mouse, you type their name, and the order moves to Done. "✍️ Signature" shows it later. Invoices also have "Pickup signature" while in production.
