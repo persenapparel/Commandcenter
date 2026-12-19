@@ -1,5 +1,5 @@
 const origin = 'https://naaqcspvbntzdtwuchrr.supabase.co/functions/v1/pos-orders';
-const methods = new Map([['list', 'GET'], ['update', 'POST']]);
+const methods = new Map([['list', 'GET'], ['sales', 'GET'], ['update', 'POST']]);
 const responseHeaders = {
   'Cache-Control': 'private, no-store, max-age=0',
   'Content-Type': 'application/json',

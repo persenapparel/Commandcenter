@@ -51,6 +51,7 @@
     "/customer-hub.css",
     "/money.js",
     "/money.css",
+    "/tax.js",
     "/workflow.js",
     "/workflow.css"
   ]

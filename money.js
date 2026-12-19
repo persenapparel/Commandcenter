@@ -5,7 +5,7 @@
 (() => {
 'use strict';
 const SEASONAL = '/api/seasonal-store';
-const CATEGORIES = [['blanks', 'Blank shirts / S&S'], ['transfers', 'DTF / transfers'], ['supplies', 'Supplies (ink, film, tape)'], ['equipment', 'Equipment'], ['shipping', 'Shipping / postage'], ['fees', 'Fees (Square, Venmo, website)'], ['other', 'Other']];
+const CATEGORIES = [['blanks', 'Blank shirts / S&S'], ['transfers', 'DTF / transfers'], ['ink', 'Ink and film'], ['supplies', 'Supplies (tape, sheets, tools)'], ['packaging', 'Packaging (bags, mailers)'], ['equipment', 'Equipment'], ['shipping', 'Shipping / postage'], ['fees', 'Fees (Square, Venmo, website)'], ['samples', 'Samples'], ['mileage', 'Business miles'], ['other', 'Other']];
 const CAT_LABEL = Object.fromEntries(CATEGORIES);
 const SOURCE_LABEL = { christmas: '🎄 Christmas shop', register: '🧾 In person (POS)', website: '🌐 Website', invoice: '📄 Invoices', manual: '✍️ Orders you added' };
 const DEFAULTS = Object.freeze({

@@ -50,3 +50,18 @@
   #money-root .mn-exp{flex-direction:column;align-items:stretch}
   #money-root .mn-exp-btns .btn{flex:1 1 0}
 }
+
+/* Taxes page (tax.js) */
+.tx-table{display:grid;gap:2px;margin:8px 0}
+.tx-tr{display:grid;grid-template-columns:1.3fr 1fr 1fr 1.3fr;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(10,29,54,.03);align-items:start}
+.tx-tr span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.tx-tr small{color:#5b6b80;font-size:12px}
+.tx-th{background:none;font-size:12px;font-weight:700;color:#5b6b80;text-transform:uppercase;letter-spacing:.03em}
+.tx-late{background:#fdecec}.tx-soon{background:#fff6e0}.tx-open{background:#eef5ff}
+.tx-warn{border-left:4px solid #d97706}
+.tx-big strong{font-size:1.25em}
+.tx-sale.tx-out{opacity:.6}
+.tx-why:empty{display:none}
+.tx-whyform{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:8px;width:100%}
+.tx-sale{flex-wrap:wrap}
+@media (max-width:640px){.tx-tr{grid-template-columns:1fr 1fr}.tx-th{display:none}}

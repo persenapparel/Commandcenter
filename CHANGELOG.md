@@ -2,6 +2,16 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-19: Taxes page (branch tax-page, not live)
+
+- 🧾 Money → Taxes: NY sales tax for each quarter (Mar–May, Jun–Aug, Sep–Nov, Dec–Feb) with the return's due date. Sales with tax recorded use it; sales with none are estimated at Suffolk rates (clothing under $110 an item 4.75%, everything else 8.75%; both editable). No sale so far has tax recorded, and the register's tax rate is 0%.
+- 📅 Friday money day: last week's sales (Saturday to Friday) after sales tax, split 40% supplies, 20% reinvest, 20% tax savings, 10% savings, 10% spending money. Percentages editable in one place.
+- 💼 Income tax: month-by-month sales, expenses and profit; this year's profit against the $400 self-employment line; set-aside (25% of profit, editable).
+- 🚫 Leave out: any sale can be left out of totals with a required reason (payment failed, refunded, cancelled, test, other). It stays listed; "Count it again" undoes it.
+- 🧮 Expense kinds: ink, packaging, samples and business miles (at the IRS rate, 72.5¢ for 2026, editable). "📥 Add a receipt" shows here when the receipt reader is live.
+- Register sales from before Dec 1 now count: new owner-only GET /api/register-orders/sales (pos-orders edge function, source in supabase/functions/pos-orders). Without it the page says those sales are missing.
+- Database: supabase/storefront-migrations/20261219_01_tax_page.sql (cc_pricing key 'tax', cc_expenses kinds + miles, table cc_sale_exclusions) with rollback. Tests: tests/tax.test.mjs, tests/sql/tax_page_test.sql.
+
 ## 2026-12-17: Pickup signature, Send to production, deposits any time (branch, not live)
 
 - ✍️ Pickup signature: on the Production line, Ready cards have "Sign & pick up". The customer signs on the screen with a finger or mouse, you type their name, and the order moves to Done. "✍️ Signature" shows it later. Invoices also have "Pickup signature" while in production.
