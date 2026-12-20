@@ -2,6 +2,16 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-20: Snap a receipt, bookkeeper login (branch, not live)
+
+- 📸 Snap receipt (Money and Home): take a photo or pick a PDF. It is saved privately with the expense, read by AI, and the card opens with store, date, total, type and the lines filled in. Anything the AI wasn't sure of is marked "Check this". Tap Save. Blanks and transfers then ask which orders they were for, as typed expenses do. A likely duplicate (same amount, same store, within a week) asks first.
+- Without an AI key, or when a photo can't be read, the card opens empty to type the total; the photo is still kept.
+- 🧾 Receipt on an expense opens the photo (a private link that works for 5 minutes).
+- Bookkeeper login (Ruth): a login in the new cc_bookkeepers list sees only an Expenses screen: Snap receipt, Type an expense, and the log. What a bookkeeper saves shows "Check me" on Money until the owner taps "✓ Looks right". Bookkeepers can't delete, can't change checked expenses, and see nothing else (the database enforces it).
+- Server function: supabase/functions/cc-receipt-read (owners and bookkeepers only, Command Center website only). Uses Claude (claude-opus-5-5, low effort, structured answer) when ANTHROPIC_API_KEY is set; otherwise says reading is off. Not deployed.
+- Database (needs owner approval): supabase/storefront-migrations/20261220_01_receipt_snap.sql adds cc_bookkeepers, cc_is_bookkeeper(), five columns on cc_expenses and the private expense-receipts bucket. Additive only; rollback file next to it. Not applied anywhere.
+- Tests: tests/receipt-snap.test.mjs (browser, fake Supabase), tests/receipt-read-edge.test.mjs (server function, fake services), tests/sql/receipt_snap_test.sql (35 database checks on a local PostgreSQL). Added to the Command Center checks.
+
 ## 2026-12-17: Pickup signature, Send to production, deposits any time (branch, not live)
 
 - ✍️ Pickup signature: on the Production line, Ready cards have "Sign & pick up". The customer signs on the screen with a finger or mouse, you type their name, and the order moves to Done. "✍️ Signature" shows it later. Invoices also have "Pickup signature" while in production.

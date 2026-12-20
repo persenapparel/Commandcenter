@@ -1,0 +1,23 @@
+/* Snap a receipt card and the bookkeeper screen (makeover phase 1). */
+.rs-overlay{position:fixed;inset:0;z-index:120;background:rgba(7,22,40,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+@media(min-width:700px){.rs-overlay{align-items:center}}
+.rs-card{background:#fff;border-radius:18px;box-shadow:0 25px 65px #081b3545;width:min(480px,100%);max-height:calc(100vh - 24px);overflow:auto;padding:18px 18px 20px}
+.rs-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rs-top h3{margin:0;font-size:18px}
+.rs-form{display:grid;gap:12px}
+.rs-form .ao-field{display:block}
+.rs-unsure .field{border-color:#e0a526;background:#fffaf0}
+.rs-hint{display:block;margin-top:4px;color:#8a5d00;font-size:11px;font-weight:800}
+.rs-note{margin:0;padding:10px 12px;border-radius:10px;background:#fff6e5;color:#6b4c00;font-size:13px;line-height:1.5}
+.rs-img{display:block;width:100%;height:auto;margin-top:12px;border-radius:10px;border:1px solid var(--border,#e3e9f2)}
+.rs-check{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:99px;background:#fff1d6;color:#7a5200;font-size:11px;font-weight:800}
+.rs-snap{font-size:15px;padding:16px 22px}
+.bk-wrap{max-width:720px;margin:0 auto;padding:22px 16px 60px}
+.bk-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.bk-head h1{font:800 22px/1.2 var(--display,'Manrope',system-ui,sans-serif);margin:0}
+.bk-head img{width:44px;height:44px;border-radius:50%;border:1px solid #dfe7f2}
+.bk-actions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+.bk-list{display:grid;gap:8px}
+.bk-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--border,#e3e9f2);border-radius:12px;background:#fff}
+.bk-row small{display:block;color:var(--muted,#617089);margin-top:3px}
+.bk-status{min-height:20px;color:var(--muted,#617089);font-size:13px}

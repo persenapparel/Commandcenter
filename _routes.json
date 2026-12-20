@@ -52,6 +52,9 @@
     "/money.js",
     "/money.css",
     "/workflow.js",
-    "/workflow.css"
+    "/workflow.css",
+    "/receipt-snap.js",
+    "/receipt-snap.css",
+    "/bookkeeper.js"
   ]
 }

@@ -194,11 +194,11 @@ function mount() {
       </section>
 
       <section class="mn-card" aria-label="Expenses">
-        <div class="mn-head"><h3>What you spent</h3>${expensesReady ? '<span class="mn-head-btns"><button type="button" class="btn primary sm" data-wf="supplies">🛒 Log supplies</button><button type="button" class="btn ghost sm" data-mn="add">+ Other expense</button></span>' : ''}</div>
+        <div class="mn-head"><h3>What you spent</h3>${expensesReady ? `<span class="mn-head-btns">${window.PersenReceipts ? '<button type="button" class="btn primary sm" data-mn="snap">📸 Snap receipt</button>' : ''}<button type="button" class="btn ${window.PersenReceipts ? 'ghost' : 'primary'} sm" data-wf="supplies">🛒 Log supplies</button><button type="button" class="btn ghost sm" data-mn="add">+ Other expense</button></span>` : ''}</div>
         ${expensesReady ? '' : '<p class="owner-flag">The expense log isn\'t set up yet. Money in and your split still work.</p>'}
         <div class="mn-form-box"></div>
         ${Object.keys(s.byCat).length ? `<div class="mn-cats">${Object.entries(s.byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="mn-cat">${esc(CAT_LABEL[k] || k)} <strong>${usd(v)}</strong></span>`).join('')}</div>` : ''}
-        <div class="mn-list">${s.expenseRows.length ? s.expenseRows.map((e) => `<div class="mn-exp"><div><strong>${usd(num(e.amount))}</strong> · ${esc(CAT_LABEL[e.category] || e.category)}${e.vendor ? ' · ' + esc(e.vendor) : ''}<small>${esc(e.spent_on)}${e.note ? ' · ' + esc(e.note) : ''}</small></div><div class="mn-exp-btns"><button type="button" class="btn ghost sm" data-wf="link" data-ref="${esc(e.id)}" title="Which orders was this used for?">🔗 Orders</button><button type="button" class="btn ghost sm" data-mn="edit" data-id="${esc(e.id)}">Edit</button><button type="button" class="btn ghost sm" data-mn="delete" data-id="${esc(e.id)}">Delete</button></div></div>`).join('') : (expensesReady ? '<p class="owner-mini">Nothing logged for this period. Add what you pay S&S, DTF, supplies and equipment so your profit is real.</p>' : '')}</div>
+        <div class="mn-list">${s.expenseRows.length ? s.expenseRows.map((e) => `<div class="mn-exp"><div><strong>${usd(num(e.amount))}</strong> · ${esc(CAT_LABEL[e.category] || e.category)}${e.vendor ? ' · ' + esc(e.vendor) : ''}${e.checked === false ? '<span class="rs-check">Check me · from the bookkeeper</span>' : ''}<small>${esc(e.spent_on)}${e.note ? ' · ' + esc(e.note) : ''}</small></div><div class="mn-exp-btns">${e.checked === false ? `<button type="button" class="btn primary sm" data-mn="ok" data-id="${esc(e.id)}">✓ Looks right</button>` : ''}${e.receipt_path ? `<button type="button" class="btn ghost sm" data-mn="receipt" data-id="${esc(e.id)}">🧾 Receipt</button>` : ''}<button type="button" class="btn ghost sm" data-wf="link" data-ref="${esc(e.id)}" title="Which orders was this used for?">🔗 Orders</button><button type="button" class="btn ghost sm" data-mn="edit" data-id="${esc(e.id)}">Edit</button><button type="button" class="btn ghost sm" data-mn="delete" data-id="${esc(e.id)}">Delete</button></div></div>`).join('') : (expensesReady ? '<p class="owner-mini">Nothing logged for this period. Add what you pay S&S, DTF, supplies and equipment so your profit is real.</p>' : '')}</div>
       </section>
 
       <div class="mn-card" data-wf-stock></div>
@@ -230,6 +230,12 @@ function mount() {
     box.querySelector('input[name="amount"]').focus();
   }
   const say = (t) => { const s = root.querySelector('.mn-status'); if (s) s.textContent = t; };
+  // After Snap receipt saves: show it, then (blanks / transfers) ask which orders it was for, as typed expenses do.
+  function afterSnap(saved) {
+    expenses = [saved, ...expenses].sort((a, b) => String(b.spent_on).localeCompare(String(a.spent_on)));
+    draw(); say('Expense saved from the receipt.');
+    if (['blanks', 'transfers'].includes(saved.category) && window.PersenWorkflow) void window.PersenWorkflow.reload().then(() => window.PersenWorkflow.linkExpense(saved.id));
+  }
 
   root.addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-mn]'); if (!b || !root.contains(b)) return;
@@ -237,6 +243,16 @@ function mount() {
     if (act === 'refresh') return load();
     if (act === 'period') { period = id; return draw(); }
     if (act === 'add') return expenseForm(null);
+    if (act === 'snap') return window.PersenReceipts?.open({ db: PA.db, mode: 'owner', expenses: () => expenses, onSaved: afterSnap });
+    if (act === 'receipt') { const e = expenses.find((x) => x.id === id); if (e?.receipt_path) window.PersenReceipts?.view(PA.db, e.receipt_path); return; }
+    if (act === 'ok') {
+      const e = expenses.find((x) => x.id === id); if (!e || busy) return;
+      busy = true; b.disabled = true;
+      const { data, error } = await PA.db.from('cc_expenses').update({ checked: true, updated_at: new Date().toISOString() }).eq('id', id).select('*');
+      busy = false;
+      if (error || !data?.length) { b.disabled = false; return say('Could not mark it checked: ' + (error?.message || 'no change was made')); }
+      expenses = expenses.map((x) => (x.id === id ? { ...x, ...data[0] } : x)); draw(); return say('Marked as checked.');
+    }
     if (act === 'cancel') { editing = null; root.querySelector('.mn-form-box').innerHTML = ''; return; }
     if (act === 'edit') return expenseForm(expenses.find((x) => x.id === id));
     if (act === 'delete') {
