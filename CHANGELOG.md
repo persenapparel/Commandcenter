@@ -2,6 +2,12 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-20: Settle a past order (branch, not live)
+
+- 🧾 Settle past order: on an old invoice the customer never signed and that still has something owed, record what they paid, the day, how, and why the rest is forgiven, then confirm with your PIN. The invoice closes as Paid and shows "Settled · $X forgiven". Its items, discount and total stay exactly as approved, the customer is no longer asked to sign, and it can't be edited, reopened or paid on top afterwards.
+- Every other rule is unchanged: payments still need both signatures (or Record deposit), signed invoices still lock, and Edit still works on unsettled ones.
+- Database: new migration supabase/storefront-migrations/20261220_01_settle_past_order.sql (table cc_invoice_writeoffs, function cc_settle_past_order, 'settled' in cc_document_log, and the guard functions count the forgiven amount and let only this step through). Rollback file next to it restores the Dec 20 live functions and keeps any settled records. Tests: tests/sql/settle_past_order_test.sql (runs in CI on a local PostgreSQL), tests/invoice-extras.test.mjs, tests/command-center-browser.test.mjs.
+
 ## 2026-12-17: Pickup signature, Send to production, deposits any time (branch, not live)
 
 - ✍️ Pickup signature: on the Production line, Ready cards have "Sign & pick up". The customer signs on the screen with a finger or mouse, you type their name, and the order moves to Done. "✍️ Signature" shows it later. Invoices also have "Pickup signature" while in production.

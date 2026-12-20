@@ -35,6 +35,13 @@ jobs:
         run: node --test tests/command-center-routes.test.mjs
       - name: Holiday guest Edge Function
         run: node --test tests/holiday-guest-edge.test.mjs
+      - name: Invoice extras rules (deposit, production, settle a past order)
+        run: node --test tests/invoice-extras.test.mjs
+      - name: Settle a past order database rules (local PostgreSQL, no live data)
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/settle_past_order_test.sql 2>&1 | grep -E 'ok  |FAIL|ERROR|PASSED'
       - name: Install Playwright and Chromium (outside the checkout)
         run: |
           set -euo pipefail

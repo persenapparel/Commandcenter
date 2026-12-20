@@ -73,12 +73,12 @@ let selectedContactId='',contactSearch='',contactToSelect=null;
 function shown(keys,value){const failed=[].concat(keys).filter(k=>loadIssues[k]);return failed.length?`<span class="owner-unavailable" title="Not available: ${safe(failed.map(k=>SOURCE_LABELS[k]||k).join(', '))} could not load">—</span>`:value}
 function loadIssueBanner(keys){const failed=(keys===null?Object.keys(loadIssues):(keys||[])).filter(k=>loadIssues[k]);if(!failed.length)return '';return `<div class="owner-flag owner-load-issue" role="alert"><strong>Some records could not load, so this page may be incomplete.</strong><ul>${failed.map(k=>`<li>${safe(SOURCE_LABELS[k]||k)}: ${safe(loadIssues[k])}</li>`).join('')}</ul><p>Anything shown for these comes from the last successful load. Numbers marked — are unavailable, not zero.</p><button class="btn ghost sm" data-click="refresh">Try again</button></div>`}
 async function refresh(){if(!owner)return;try{
- const settled=await Promise.allSettled([...LOAD_SOURCES.map(([,,load])=>load()),loadAgreementsSafe(),loadGuestQuotesSafe(),loadCheckoutLinksSafe(),loadPrintJobsSafe(),loadPickupsSafe()]);
+ const settled=await Promise.allSettled([...LOAD_SOURCES.map(([,,load])=>load()),loadAgreementsSafe(),loadGuestQuotesSafe(),loadCheckoutLinksSafe(),loadPrintJobsSafe(),loadPickupsSafe(),loadWriteoffsSafe()]);
  const next={...data},issues={};
  LOAD_SOURCES.forEach(([key],i)=>{const r=settled[i];if(r.status==='fulfilled'&&Array.isArray(r.value)){next[key]=r.value;return}issues[key]=r.status==='rejected'?String(r.reason?.message||r.reason||'Unknown error').slice(0,300):'Unexpected response from the database';if(!Array.isArray(next[key]))next[key]=[]});
  const agreementResult=settled[LOAD_SOURCES.length].status==='fulfilled'?settled[LOAD_SOURCES.length].value:{rows:[],issue:'Could not load agreements'};
  const guestResult=settled[LOAD_SOURCES.length+1].status==='fulfilled'?settled[LOAD_SOURCES.length+1].value:{rows:[],issue:'Could not load guest quotes'};
- next.checkoutLinks=settled[LOAD_SOURCES.length+2].status==='fulfilled'?settled[LOAD_SOURCES.length+2].value:null;next.printJobs=settled[LOAD_SOURCES.length+3].status==='fulfilled'?settled[LOAD_SOURCES.length+3].value:null;next.pickups=settled[LOAD_SOURCES.length+4].status==='fulfilled'?settled[LOAD_SOURCES.length+4].value:null;next.agreements=agreementResult.rows;next.agreementsIssue=agreementResult.issue;next.guestQuotes=guestResult.rows;next.guestQuotesIssue=guestResult.issue;
+ next.checkoutLinks=settled[LOAD_SOURCES.length+2].status==='fulfilled'?settled[LOAD_SOURCES.length+2].value:null;next.printJobs=settled[LOAD_SOURCES.length+3].status==='fulfilled'?settled[LOAD_SOURCES.length+3].value:null;next.pickups=settled[LOAD_SOURCES.length+4].status==='fulfilled'?settled[LOAD_SOURCES.length+4].value:null;next.writeoffs=settled[LOAD_SOURCES.length+5].status==='fulfilled'?settled[LOAD_SOURCES.length+5].value:null;next.invoices=withWriteoffs(next.invoices,next.writeoffs);next.agreements=agreementResult.rows;next.agreementsIssue=agreementResult.issue;next.guestQuotes=guestResult.rows;next.guestQuotesIssue=guestResult.issue;
  data=next;loadIssues=issues;
  const failed=Object.keys(issues);if(failed.length)msg('Could not load: '+failed.map(k=>SOURCE_LABELS[k]).join(', ')+'. Everything else loaded.');
  render()
@@ -322,6 +322,9 @@ function depositPanel(inv){if(!window.PersenTools||inv.status==='Void')return ''
 /* Receipt printer (thermal.js). Where prints go: this device (browser print to the
  * Epson on the laptop, or AirPrint), or the print station queue
  * (supabase/storefront/print_station_REVIEW_ONLY.sql; null until applied). */
+// Settled past orders (cc_settle_past_order): the forgiven rest of an invoice counts as covered, so it is not shown as owed.
+async function loadWriteoffsSafe(){try{const {data:rows,error}=await PA.db.from('cc_invoice_writeoffs').select('id,invoice_id,amount,paid_amount,reason,settled_on,recorded_at').limit(5000);if(error)return null;return Array.isArray(rows)?rows:null}catch(_){return null}}
+function withWriteoffs(invoices,writeoffs){if(!Array.isArray(invoices))return invoices;const by=new Map((writeoffs||[]).map(w=>[w.invoice_id,w]));return invoices.map(i=>{const w=by.get(i.id);return w?{...i,written_off:Number(w.amount)||0,settlement:w}:i})}
 async function loadPickupsSafe(){try{const {data:rows,error}=await PA.db.from('cc_pickup_signatures').select('id,invoice_id,signer_name,note,signed_at').order('signed_at',{ascending:false}).limit(1000);if(error)return null;return Array.isArray(rows)?rows:null}catch(_){return null}}
 async function loadPrintJobsSafe(){try{const {data:rows,error}=await PA.db.from('cc_print_jobs').select('id,created_at,kind,title,status,claimed_at,printed_at,station').order('created_at',{ascending:false}).limit(30);if(error)return null;return Array.isArray(rows)?rows:null}catch(_){return null}}
 const PRINT_KEY='persen_print_v1';

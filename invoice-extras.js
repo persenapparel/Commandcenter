@@ -8,6 +8,9 @@
      the customer still hasn't signed and work hasn't moved on.
    - Pickup signature: the customer signs on this screen when they collect the order. Saved with
      cc_record_pickup (owner only) as a picture, with their name and time, and the order moves to Done.
+   - Settle a past order (Dec 20): for an old invoice the customer never signed, record what they paid,
+     forgive the rest with a reason, and close it. Owner PIN. Uses cc_settle_past_order, which keeps the
+     invoice as approved, logs who did it and why, and keeps it locked afterwards.
    All text is escaped before it reaches the page. */
 window.PersenExtras = (() => {
   const CC = () => window.PersenCC;
@@ -27,7 +30,9 @@ window.PersenExtras = (() => {
   const agreementFor = (inv) => (data().agreements || []).find((a) => a.invoice_id === inv.id && a.status !== 'Voided') || null;
   const signed = (inv) => agreementFor(inv)?.status === 'Fully Signed';
   const paid = (inv) => r2((data().payments || []).filter((p) => p.invoice_id === inv.id).reduce((n, p) => n + num(p.amount), 0));
-  const balance = (inv) => r2(Math.max(0, num(inv.total) - paid(inv)));
+  const forgiven = (inv) => r2(inv.written_off);
+  const settled = (inv) => forgiven(inv) > 0;
+  const balance = (inv) => r2(Math.max(0, num(inv.total) - forgiven(inv) - paid(inv)));
   const deposit = (inv) => window.PersenTools?.deposit?.(inv, paid(inv)) || null;
   const items = (inv) => (Array.isArray(inv.line_items) ? inv.line_items : []).map((l) => [l.name || l.description || l.item, l.size, num(l.quantity || l.qty) ? '×' + num(l.quantity || l.qty) : ''].filter(Boolean).join(' ')).filter(Boolean).join(', ');
   const pickups = () => (Array.isArray(data().pickups) ? data().pickups : []);
@@ -43,6 +48,8 @@ window.PersenExtras = (() => {
     if (inProduction(inv)) out.push(`<span class="px-chip">🏭 ${esc(STAGE_NAME[inv.production_stage] || 'In production')}</span>`);
     else if (!signed(inv)) out.push(`<button type="button" class="btn ghost sm" data-px="push" data-id="${id}">🏭 Send to production</button>`);
     if (kindOf(inv) === 'Invoice' && balance(inv) > 0) out.push(`<button type="button" class="btn ghost sm" data-px="deposit" data-id="${id}">💵 Record deposit</button>`);
+    if (canSettle(inv)) out.push(`<button type="button" class="btn ghost sm" data-px="settle" data-id="${id}">🧾 Settle past order</button>`);
+    if (settled(inv)) out.push(`<span class="px-chip" title="${esc(inv.settlement?.reason || '')}">🧾 Settled · ${esc(usd(forgiven(inv)))} forgiven</span>`);
     if (inProduction(inv) && !finished(inv)) out.push(`<button type="button" class="btn ghost sm" data-px="pickup" data-id="${id}">✍️ Pickup signature</button>`);
     if (pickupFor(inv)) out.push(`<button type="button" class="btn ghost sm" data-px="view-pickup" data-id="${id}">✍️ See pickup signature</button>`);
     return out.join('');
@@ -92,6 +99,56 @@ window.PersenExtras = (() => {
     const day = f.elements.received_on.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw Error('Pick the day you got the money.');
     const out = await rpc('cc_record_deposit', { p_id: inv.id, p_amount: amount, p_method: f.elements.method.value, p_received_on: day, p_notes: f.elements.notes.value.slice(0, 500) });
     close(); CC().toast(usd(amount) + ' recorded on ' + inv.invoice_number + '. Still owed ' + usd(out?.balance ?? Math.max(0, balance(inv) - amount)) + '.');
+    await CC().refresh();
+  }
+
+  // ---------- settle a past order ----------
+  // Only an old invoice the customer never signed, that still has something owed.
+  const canSettle = (inv) => kindOf(inv) === 'Invoice' && inv.status !== 'Void' && inv.status !== 'Paid' && !signed(inv) && !settled(inv) && balance(inv) > 0;
+  function settleView(inv) {
+    const bal = balance(inv), before = paid(inv);
+    return `<h2 id="px-title">Settle a past order</h2>${head(inv)}
+    <p>For an old order that was settled in person: record what they paid, forgive the rest, and close the invoice.</p>
+    <p>Paid so far <strong>${usd(before)}</strong> · Still owed <strong>${usd(bal)}</strong></p>
+    <div class="owner-flag">The invoice stays exactly as approved. The forgiven amount and your reason are kept with it, the customer is no longer asked to sign, and it can't be edited after this.</div>
+    <form id="px-settle" data-id="${esc(inv.id)}" class="pd-form" autocomplete="off">
+      <div class="pd-grid">
+        <label><span>They paid $ (not counting the ${esc(usd(before))} already recorded)</span><input name="amount" type="number" min="0" max="${(bal - 0.01).toFixed(2)}" step="0.01" required autofocus></label>
+        <label><span>How they paid</span><select name="method">${METHODS.map((m) => `<option${m === 'Cash' ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
+        <label><span>Day they paid</span><input name="received_on" type="date" max="${today()}" required></label>
+      </div>
+      <label><span>Why the rest is forgiven</span><input name="reason" minlength="10" maxlength="500" placeholder="e.g. Paid $180 at pickup, rest forgiven as a family discount" required></label>
+      <p class="pd-total" id="px-settle-sum" role="status"></p>
+      <label class="pd-pin"><span>Your approval PIN</span><input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" required></label>
+      <div class="pd-actions"><button type="submit" class="btn primary">🧾 Settle and close</button></div>
+    </form>`;
+  }
+  // What the owner is about to record, in words. Returns '' while the amount can't be settled.
+  function settleSummary(inv, amountText) {
+    const raw = String(amountText ?? '').trim(); if (raw === '') return '';
+    const amount = r2(raw), bal = balance(inv), rest = r2(bal - amount);
+    if (!(amount >= 0) || rest <= 0) return '';
+    return usd(paid(inv) + amount) + ' paid, ' + usd(rest) + ' forgiven. This closes the invoice.';
+  }
+  function checkSettle(inv, v) {
+    const raw = String(v.amount ?? '').trim(), amount = r2(raw), bal = balance(inv);
+    if (raw === '' || !(Number(raw) >= 0)) return 'Enter what they paid (0 if they paid nothing more).';
+    if (Math.abs(Number(raw) - amount) > 1e-9) return 'Use dollars and cents only.';
+    if (amount >= bal) return amount === bal ? 'That pays it in full, so nothing is forgiven. Use Record deposit instead.' : 'That is more than the ' + usd(bal) + ' still owed.';
+    if (paid(inv) + amount <= 0) return 'Enter what they paid. If they paid nothing, void the invoice instead.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.received_on || '') || v.received_on > today()) return 'Pick the day they paid. It can\'t be in the future.';
+    if (String(v.reason || '').trim().length < 10) return 'Say why the rest is forgiven (at least 10 characters).';
+    if (!/^[0-9]{4,8}$/.test(String(v.pin || '').trim())) return 'Enter your PIN (numbers only).';
+    return '';
+  }
+  async function saveSettle(f, inv) {
+    const v = { amount: f.elements.amount.value, received_on: f.elements.received_on.value, reason: f.elements.reason.value, pin: f.elements.pin.value };
+    const bad = checkSettle(inv, v); if (bad) throw Error(bad);
+    const amount = r2(v.amount);
+    let out;
+    try { out = await rpc('cc_settle_past_order', { p_id: inv.id, p_paid: amount, p_method: f.elements.method.value, p_received_on: v.received_on, p_reason: v.reason.trim().slice(0, 500), p_pin: v.pin.trim() }); }
+    finally { f.elements.pin.value = ''; }
+    close(); CC().toast(inv.invoice_number + ' settled: ' + usd(out?.paid_total ?? paid(inv) + amount) + ' paid, ' + usd(out?.written_off ?? balance(inv) - amount) + ' forgiven.');
     await CC().refresh();
   }
 
@@ -190,6 +247,7 @@ window.PersenExtras = (() => {
     const inv = doc(b.dataset.id); if (!inv) throw Error('Not found. Refresh and try again.');
     if (a === 'deposit') { if (kindOf(inv) !== 'Invoice') throw Error('Make it an invoice first. Estimates cannot take payments.'); show(depositView(inv)); return; }
     if (a === 'push') { show(pushView(inv)); return; }
+    if (a === 'settle') { if (!canSettle(inv)) throw Error('Only an unsigned invoice that still has something owed can be settled this way.'); show(settleView(inv)); return; }
     if (a === 'push-go') return push(inv);
     if (a === 'unpush') return unpush(inv);
     if (a === 'pickup') { show(pickupView(inv)); startPad(); return; }
@@ -204,12 +262,17 @@ window.PersenExtras = (() => {
   });
   function shownError(f, m) { const box = f.querySelector('.pd-err') || f.insertAdjacentElement('afterbegin', Object.assign(document.createElement('p'), { className: 'pd-err', role: 'alert' })); box.textContent = m; }
   document.addEventListener('submit', async (e) => {
-    const f = e.target.closest('#px-deposit,#px-pickup'); if (!f) return; e.preventDefault(); if (busy) return; busy = true;
+    const f = e.target.closest('#px-deposit,#px-pickup,#px-settle'); if (!f) return; e.preventDefault(); if (busy) return; busy = true;
     const s = f.querySelector('[type=submit]'); if (s) s.disabled = true;
-    try { const inv = doc(f.dataset.id); if (!inv) throw Error('Not found. Refresh and try again.'); await (f.id === 'px-deposit' ? saveDeposit(f, inv) : savePickup(f, inv)); }
+    try { const inv = doc(f.dataset.id); if (!inv) throw Error('Not found. Refresh and try again.'); await (f.id === 'px-deposit' ? saveDeposit(f, inv) : f.id === 'px-settle' ? saveSettle(f, inv) : savePickup(f, inv)); }
     catch (err) { const m = String(err?.message || err).slice(0, 220); CC()?.toast(m); shownError(f, m); }
     finally { busy = false; if (s && document.body.contains(s)) s.disabled = false; }
   });
 
-  return Object.freeze({ buttons, cardNote, pickupFor, signed, _test: { balance, deposit } });
+  document.addEventListener('input', (e) => {
+    const f = e.target.closest?.('#px-settle'); if (!f) return;
+    const inv = doc(f.dataset.id), o = document.getElementById('px-settle-sum'); if (inv && o) o.textContent = settleSummary(inv, f.elements.amount.value);
+  });
+
+  return Object.freeze({ buttons, cardNote, pickupFor, signed, _test: { balance, deposit, canSettle, settleSummary, checkSettle } });
 })();
