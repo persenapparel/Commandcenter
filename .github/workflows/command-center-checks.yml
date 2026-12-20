@@ -35,6 +35,13 @@ jobs:
         run: node --test tests/command-center-routes.test.mjs
       - name: Holiday guest Edge Function
         run: node --test tests/holiday-guest-edge.test.mjs
+      - name: Receipt reader Edge Function (fake services, no AI calls)
+        run: node --test tests/receipt-read-edge.test.mjs
+      - name: Receipt snap database rules (local PostgreSQL, no live data)
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/receipt_snap_test.sql | tail -n 5
       - name: Install Playwright and Chromium (outside the checkout)
         run: |
           set -euo pipefail
@@ -45,4 +52,4 @@ jobs:
       - name: Dashboard browser tests
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
-        run: node --test tests/command-center-browser.test.mjs tests/customer-hub.test.mjs tests/money.test.mjs tests/workflow.test.mjs
+        run: node --test tests/command-center-browser.test.mjs tests/customer-hub.test.mjs tests/money.test.mjs tests/workflow.test.mjs tests/receipt-snap.test.mjs

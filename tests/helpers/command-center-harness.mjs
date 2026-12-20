@@ -40,7 +40,7 @@ export function sampleData() {
 //  - insert adds the rows to tables[table]; delete with .eq('id', x) removes that row. Reads ignore filters.
 function fakeSupabaseSource(options) {
   return `(() => {
-  const fake = window.__fake = { tables: ${JSON.stringify(options.tables || {})}, fail: ${JSON.stringify(options.fail || {})}, emptyWrites: {}, calls: [], rpc: {} };
+  const fake = window.__fake = { tables: ${JSON.stringify(options.tables || {})}, fail: ${JSON.stringify(options.fail || {})}, emptyWrites: {}, calls: [], rpc: ${JSON.stringify(options.rpc || {})}, functions: ${JSON.stringify(options.functions || {})}, storageFail: null };
   let nextId = 1;
   const USER = { id: '${OWNER_ID}', email: 'owner@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' };
   function builder(table) {
@@ -61,7 +61,7 @@ function fakeSupabaseSource(options) {
         }
         return { data: state.single || state.maybe ? (rows[0] || null) : rows, error: null };
       }
-      const rows = table === 'admin_users' ? [{ user_id: USER.id }] : (fake.tables[table] || []);
+      const rows = table === 'admin_users' ? (${options.notAdmin ? 'true' : 'false'} ? [] : [{ user_id: USER.id }]) : (fake.tables[table] || []);
       return { data: state.single || state.maybe ? (rows[0] || null) : rows, error: null };
     };
     const proxy = new Proxy(function () {}, {
@@ -86,8 +86,9 @@ function fakeSupabaseSource(options) {
       signOut: async () => ({ error: null }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
     },
-    storage: { from: () => ({ upload: async () => ({ data: { path: 'x' }, error: null }), getPublicUrl: () => ({ data: { publicUrl: 'https://example.invalid/x.png' } }), list: async () => ({ data: [], error: null }), remove: async () => ({ data: [], error: null }) }) },
-    functions: { invoke: async () => ({ data: null, error: { message: 'Edge functions are disabled in tests' } }) },
+    storage: { from: (bucket) => ({ upload: async (p, body, o) => { fake.calls.push({ op: 'upload', table: bucket, payload: { path: p, contentType: o && o.contentType, size: body && body.size } }); return fake.storageFail ? { data: null, error: { message: fake.storageFail } } : { data: { path: p }, error: null }; }, getPublicUrl: () => ({ data: { publicUrl: 'https://example.invalid/x.png' } }), createSignedUrl: async (p) => { fake.calls.push({ op: 'signed-url', table: bucket, payload: { path: p } }); return { data: { signedUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' }, error: null }; }, list: async () => ({ data: [], error: null }), remove: async () => ({ data: [], error: null }) }) },
+    // fake.functions[name]: what invoke answers, e.g. { data: {...}, error: null }. Unset functions answer with an error.
+    functions: { invoke: async (name, o) => { fake.calls.push({ op: 'invoke', table: name, payload: o && o.body }); const r = fake.functions[name]; return r ? r : { data: null, error: { message: 'Edge functions are disabled in tests' } }; } },
     channel: () => ({ on() { return this; }, subscribe() { return this; } }),
     removeChannel() {},
   };
@@ -112,7 +113,7 @@ export async function startHarness() {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
 
-  async function open({ tables = sampleData(), fail = {}, viewport = { width: 1366, height: 900 } } = {}) {
+  async function open({ tables = sampleData(), fail = {}, viewport = { width: 1366, height: 900 }, notAdmin = false, rpc = {}, functions = {}, waitFor = '[data-click="view"][data-id="overview"]:visible' } = {}) {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
     const errors = [];
@@ -128,12 +129,12 @@ export async function startHarness() {
     await page.route('**/*', (route) => {
       const url = route.request().url();
       if (url.startsWith(base)) return route.continue();
-      if (url.includes('supabase-js')) return route.fulfill({ contentType: 'text/javascript', body: fakeSupabaseSource({ tables, fail }) });
+      if (url.includes('supabase-js')) return route.fulfill({ contentType: 'text/javascript', body: fakeSupabaseSource({ tables, fail, notAdmin, rpc, functions }) });
       if (/fonts\.(googleapis|gstatic)\.com/.test(url)) return route.fulfill({ contentType: 'text/css', body: '' });
       return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"external requests are refused in tests"}' });
     });
     await page.goto(base + '/index.html');
-    await page.locator('[data-click="view"][data-id="overview"]:visible').first().waitFor({ timeout: 20000 });
+    await page.locator(waitFor).first().waitFor({ timeout: 20000 });
     return {
       page, errors, dialogs,
       close: () => context.close(),
