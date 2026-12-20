@@ -24,6 +24,8 @@ window.PersenDocs=(()=>{
  // ---------- the main button row on each estimate / invoice ----------
  function bar(inv){
   const st=state(inv),k=kindOf(inv),paid=paidFor(inv).reduce((n,p)=>n+Number(p.amount||0),0),id=esc(inv.id);
+  // A settled past order (cc_settle_past_order) is closed and locked: no Edit, Approve, Send or Delete.
+  if(Number(inv.written_off)>0)return `<div class="pd-bar"><span class="pd-state signed">Settled · closed</span>${window.PersenExtras?PersenExtras.buttons(inv):''}<button type="button" class="btn ghost sm" data-click="print-invoice" data-id="${id}">📄 ${k} PDF</button>${paid>0?`<button type="button" class="btn ghost sm" data-pd="receipt-pdf" data-id="${id}">📄 Receipt PDF</button><button type="button" class="btn ghost sm receipt-print-btn" data-click="receipt" data-kind="invoice" data-id="${id}">🧾 Epson receipt</button>`:''}</div>`;
   if(st.key==='void')return `<div class="pd-bar"><span class="pd-state void">Void</span><button type="button" class="btn ghost sm" data-click="print-invoice" data-id="${id}">📄 PDF</button><button type="button" class="btn ghost sm pd-del" data-pd="delete" data-id="${id}">🗑 Delete</button></div>`;
   return `<div class="pd-bar"><span class="pd-state ${st.key}">${esc(st.label)}</span>
    <button type="button" class="btn ghost sm" data-pd="edit" data-id="${id}">✏️ Edit</button>

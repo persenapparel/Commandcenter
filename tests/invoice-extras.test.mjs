@@ -71,3 +71,54 @@ test('Production line: signed or sent by the owner, never unsigned drafts that w
   assert.deepEqual(refs, [signedInv.id, pushed.id].sort());
   assert.match(w.PersenWorkflow._test.approvalsView(), /In production/, 'pushed but unsigned still shows as waiting, marked in production');
 });
+
+// ---------- Settle a past order (cc_settle_past_order) ----------
+const yalanis = (o = {}) => inv({ n: 7, total: 219.72, ...o });
+
+test('settle: offered on an old unsigned invoice that still has something owed', () => {
+  const a = yalanis();
+  const w = load({ invoices: [a], agreements: [{ invoice_id: a.id, status: 'Awaiting Customer Signature' }], payments: [], pickups: [] });
+  assert.match(w.PersenExtras.buttons(a), /data-px="settle"/);
+  assert.equal(w.PersenExtras._test.canSettle(a), true);
+});
+
+test('settle: not offered when signed, paid, void, an estimate or already settled', () => {
+  const signedInv = yalanis({ n: 1 }), paidInv = yalanis({ n: 2, status: 'Paid' }), voidInv = yalanis({ n: 3, status: 'Void' });
+  const est = yalanis({ n: 4, document_type: 'Estimate' }), done = yalanis({ n: 5, status: 'Paid', written_off: 39.72, settlement: { reason: 'Paid at the party' } });
+  const full = yalanis({ n: 6 });
+  const w = load({ invoices: [signedInv, paidInv, voidInv, est, done, full], agreements: [{ invoice_id: signedInv.id, status: 'Fully Signed' }],
+    payments: [{ invoice_id: done.id, amount: 180 }, { invoice_id: full.id, amount: 219.72 }], pickups: [] });
+  for (const x of [signedInv, paidInv, voidInv, est, done, full]) assert.doesNotMatch(w.PersenExtras.buttons(x), /data-px="settle"/, x.invoice_number);
+});
+
+test('settle: a settled invoice owes nothing and says what was forgiven', () => {
+  const done = yalanis({ status: 'Paid', written_off: 39.72, settlement: { reason: 'Paid <b>$180</b> at the party' } });
+  const w = load({ invoices: [done], agreements: [], payments: [{ invoice_id: done.id, amount: 180 }], pickups: [] });
+  assert.equal(w.PersenExtras._test.balance(done), 0);
+  const html = w.PersenExtras.buttons(done);
+  assert.match(html, /Settled · \$39\.72 forgiven/);
+  assert.doesNotMatch(html, /data-px="deposit"/, 'no deposit on top of a settlement');
+  assert.match(html, /Paid &lt;b&gt;\$180&lt;\/b&gt;/, 'the reason is escaped');
+});
+
+test('settle: summary and checks match what the database allows', () => {
+  const a = yalanis();
+  const w = load({ invoices: [a], agreements: [], payments: [], pickups: [] });
+  const { settleSummary, checkSettle } = w.PersenExtras._test;
+  assert.equal(settleSummary(a, '180'), '$180.00 paid, $39.72 forgiven. This closes the invoice.');
+  assert.equal(settleSummary(a, '219.72'), '', 'paying in full is not a settlement');
+  const ok = { amount: '180', received_on: '2026-11-28', reason: 'Paid at the party, rest forgiven', pin: '2468' };
+  assert.equal(checkSettle(a, ok), '');
+  assert.match(checkSettle(a, { ...ok, amount: '219.72' }), /pays it in full/);
+  assert.match(checkSettle(a, { ...ok, amount: '300' }), /more than the \$219\.72/);
+  assert.match(checkSettle(a, { ...ok, amount: '0' }), /paid nothing/);
+  assert.match(checkSettle(a, { ...ok, amount: '180.005' }), /dollars and cents/);
+  assert.match(checkSettle(a, { ...ok, received_on: '2999-01-01' }), /future/);
+  assert.match(checkSettle(a, { ...ok, reason: 'ok' }), /why the rest is forgiven/);
+  assert.match(checkSettle(a, { ...ok, pin: 'abcd' }), /PIN/);
+  // An earlier deposit counts: $0 more is fine when they already paid something.
+  const b = yalanis({ n: 8 });
+  const w2 = load({ invoices: [b], agreements: [], payments: [{ invoice_id: b.id, amount: 50 }], pickups: [] });
+  assert.equal(w2.PersenExtras._test.checkSettle(b, { ...ok, amount: '0' }), '');
+  assert.equal(w2.PersenExtras._test.settleSummary(b, '0'), '$50.00 paid, $169.72 forgiven. This closes the invoice.');
+});

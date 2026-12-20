@@ -1667,3 +1667,65 @@ test('Receipts and estimates: receipt PDF in the classic invoice look; estimates
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+// ---- Settle a past order (cc_settle_past_order) ----
+
+test('Settle past order: sends what was paid, the date, the reason and the PIN once, and shows the summary', async () => {
+  const t = await harness.open({ tables: sampleData() }); // i1: $480 invoice, $100 paid, never signed
+  try {
+    await t.page.evaluate(() => { window.__fake.rpc.cc_settle_past_order = { data: { ok: true, paid_total: 400, written_off: 80 }, error: null }; });
+    await t.go('invoices');
+    const btn = t.page.locator('[data-px="settle"][data-id="i1"]:visible').first();
+    await btn.waitFor();
+    await btn.click();
+    await t.page.waitForSelector('#px-settle');
+    await t.page.fill('#px-settle [name="amount"]', '300');
+    assert.match(await t.page.textContent('#px-settle-sum'), /\$400\.00 paid, \$80\.00 forgiven/);
+    await t.page.fill('#px-settle [name="received_on"]', '2026-11-28');
+    await t.page.fill('#px-settle [name="reason"]', 'Paid at pickup, rest forgiven');
+    await t.page.fill('#px-settle [name="pin"]', '2468');
+    await submitTwice(t.page, '#px-settle');
+    assert.match(await waitForToast(t, /settled/), /\$400\.00 paid, \$80\.00 forgiven/);
+    const calls = await t.writes('rpc', 'cc_settle_past_order');
+    assert.equal(calls.length, 1, 'sent once');
+    assert.deepEqual(calls[0].payload, { p_id: 'i1', p_paid: 300, p_method: 'Cash', p_received_on: '2026-11-28', p_reason: 'Paid at pickup, rest forgiven', p_pin: '2468' });
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Settle past order: a refusal is shown in the form and the PIN is cleared', async () => {
+  const t = await harness.open({ tables: sampleData() });
+  try {
+    await t.page.evaluate(() => { window.__fake.rpc.cc_settle_past_order = { data: { ok: false, error: 'Wrong PIN.' }, error: null }; });
+    await t.go('invoices');
+    const btn = t.page.locator('[data-px="settle"][data-id="i1"]:visible').first();
+    await btn.waitFor();
+    await btn.click();
+    await t.page.fill('#px-settle [name="amount"]', '300');
+    await t.page.fill('#px-settle [name="received_on"]', '2026-11-28');
+    await t.page.fill('#px-settle [name="reason"]', 'Paid at pickup, rest forgiven');
+    await t.page.fill('#px-settle [name="pin"]', '1111');
+    await t.page.evaluate(() => document.querySelector('#px-settle').requestSubmit());
+    await t.page.waitForFunction(() => /Wrong PIN/.test(document.querySelector('#px-settle .pd-err')?.textContent || ''));
+    assert.equal(await t.page.inputValue('#px-settle [name="pin"]'), '', 'PIN cleared');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('a settled invoice shows as closed: nothing owed, no Edit, Approve or Delete, and what was forgiven', async () => {
+  const tables = sampleData();
+  tables.business_invoices[0].status = 'Paid';
+  tables.invoice_payments = [{ id: 'pay1', invoice_id: 'i1', amount: 400, received_on: '2026-11-15', method: 'Cash' }];
+  tables.cc_invoice_writeoffs = [{ id: 'w1', invoice_id: 'i1', amount: 80, paid_amount: 400, reason: 'Paid at pickup, rest forgiven', settled_on: '2026-11-15', recorded_at: '2026-12-20T10:00:00Z' }];
+  const t = await harness.open({ tables });
+  try {
+    await t.go('invoices');
+    const bar = t.page.locator('.pd-bar:visible', { hasText: 'Settled · closed' }).first();
+    await bar.waitFor();
+    const text = await bar.innerText();
+    assert.match(text, /Settled · \$80\.00 forgiven/);
+    assert.equal(await bar.locator('[data-pd="edit"], [data-pd="approve"], [data-pd="delete"], [data-px="settle"], [data-px="deposit"]').count(), 0);
+    assert.equal(await t.page.evaluate(() => window.PersenCC.balance(window.PersenCC.data().invoices.find((i) => i.id === 'i1'))), 0);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});

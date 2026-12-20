@@ -5,7 +5,8 @@
  const at=(v)=>{const n=Date.parse(v);return Number.isFinite(n)?n:null};
  const start=(now)=>{const x=new Date(now);return Date.UTC(x.getFullYear(),x.getMonth(),x.getDate());};
  const daysSince=(v,now)=>{const n=at(v);return n===null?0:Math.max(0,Math.floor((now-n)/day));};
- const balance=(invoice,payments=[])=>Math.max(0,Math.round((Number(invoice.total||0)-payments.filter(p=>p.invoice_id===invoice.id).reduce((a,p)=>a+Number(p.amount||0),0))*100)/100);
+ // written_off: the forgiven rest of a settled past order (cc_invoice_writeoffs), added by the Command Center when it loads.
+ const balance=(invoice,payments=[])=>Math.max(0,Math.round((Number(invoice.total||0)-Number(invoice.written_off||0)-payments.filter(p=>p.invoice_id===invoice.id).reduce((a,p)=>a+Number(p.amount||0),0))*100)/100);
  function brief(data,clock=new Date()){
   const now=new Date(clock).getTime(),today=start(clock),items=[];
   const add=(priority,kind,title,detail,view,id)=>items.push({priority,kind,title,detail,view,id});
