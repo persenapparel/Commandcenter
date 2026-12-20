@@ -192,6 +192,7 @@ window.PersenWorkflow = (() => {
         <button type="button" class="btn ghost sm" data-wf="go" data-to="invoices">+ Invoice</button>
         <button type="button" class="btn ghost sm" data-wf="go" data-to="estimates">+ Estimate</button>
         <button type="button" class="btn ghost sm" data-wf="supplies">🛒 Log supplies</button>
+        ${window.PersenReceipts ? '<button type="button" class="btn ghost sm" data-wf="snap">📸 Snap receipt</button>' : ''}
         <button type="button" class="btn ghost sm" data-wf="go" data-to="money">+ Expense</button>
         <button type="button" class="btn ghost sm" data-wf="go" data-to="contacts">+ Customer</button>
       </div>
@@ -851,6 +852,7 @@ window.PersenWorkflow = (() => {
     else if (a === 'charge') chargeDialog({ expenseId: b.dataset.ref });
     else if (a === 'order') window.PersenAllOrders?.open(b.dataset.kind, b.dataset.ref);
     else if (a === 'supplies') suppliesDialog();
+    else if (a === 'snap') window.PersenReceipts?.open({ db: window.PA.db, mode: 'owner', expenses: () => [], onSaved: (row) => { CC().go('money'); if (['blanks', 'transfers'].includes(row.category)) void window.PersenWorkflow.reload().then(() => linkExpense(row.id)); } });
     else if (a === 'filter') { filter = b.dataset.to; draw(); }
   });
   document.addEventListener('toggle', (e) => { if (e.target.matches?.('details.wf-more')) { try { sessionStorage.setItem('pa_home_more', e.target.open ? '1' : '0'); } catch (_) {} } }, true);
