@@ -11,6 +11,10 @@
    - Settle a past order (Dec 20): for an old invoice the customer never signed, record what they paid,
      forgive the rest with a reason, and close it. Owner PIN. Uses cc_settle_past_order, which keeps the
      invoice as approved, logs who did it and why, and keeps it locked afterwards.
+   - Tips (Dec 21): the deposit / payment dialog takes an optional tip. When the customer hands over
+     more than they owe, "Count the extra as a tip" moves the difference into the tip. The payment is
+     saved as usual and the tip goes in cc_invoice_tips (cc_record_payment_tip), so the invoice total,
+     balance, receipt balance and sales never include it.
    All text is escaped before it reaches the page. */
 window.PersenExtras = (() => {
   const CC = () => window.PersenCC;
@@ -34,6 +38,9 @@ window.PersenExtras = (() => {
   const settled = (inv) => forgiven(inv) > 0;
   const balance = (inv) => r2(Math.max(0, num(inv.total) - forgiven(inv) - paid(inv)));
   const deposit = (inv) => window.PersenTools?.deposit?.(inv, paid(inv)) || null;
+  const tipsFor = (inv) => (Array.isArray(data().tips) ? data().tips : []).filter((t) => t.invoice_id === inv.id);
+  const tipped = (inv) => r2(tipsFor(inv).reduce((n, t) => n + num(t.amount), 0));
+  const cents2 = (raw) => Math.abs(Number(raw) - r2(raw)) < 1e-9;
   const items = (inv) => (Array.isArray(inv.line_items) ? inv.line_items : []).map((l) => [l.name || l.description || l.item, l.size, num(l.quantity || l.qty) ? '×' + num(l.quantity || l.qty) : ''].filter(Boolean).join(' ')).filter(Boolean).join(', ');
   const pickups = () => (Array.isArray(data().pickups) ? data().pickups : []);
   const pickupFor = (inv) => pickups().filter((p) => p.invoice_id === inv.id).sort((a, b) => String(b.signed_at).localeCompare(String(a.signed_at)))[0] || null;
@@ -49,6 +56,7 @@ window.PersenExtras = (() => {
     else if (!signed(inv)) out.push(`<button type="button" class="btn ghost sm" data-px="push" data-id="${id}">🏭 Send to production</button>`);
     if (kindOf(inv) === 'Invoice' && balance(inv) > 0) out.push(`<button type="button" class="btn ghost sm" data-px="deposit" data-id="${id}">💵 Record deposit</button>`);
     if (canSettle(inv)) out.push(`<button type="button" class="btn ghost sm" data-px="settle" data-id="${id}">🧾 Settle past order</button>`);
+    if (tipped(inv) > 0) out.push(`<span class="px-chip" title="Kept apart from the invoice total and sales">💝 ${esc(usd(tipped(inv)))} tip</span>`);
     if (settled(inv)) out.push(`<span class="px-chip" title="${esc(inv.settlement?.reason || '')}">🧾 Settled · ${esc(usd(forgiven(inv)))} forgiven</span>`);
     if (inProduction(inv) && !finished(inv)) out.push(`<button type="button" class="btn ghost sm" data-px="pickup" data-id="${id}">✍️ Pickup signature</button>`);
     if (pickupFor(inv)) out.push(`<button type="button" class="btn ghost sm" data-px="view-pickup" data-id="${id}">✍️ See pickup signature</button>`);
@@ -84,23 +92,59 @@ window.PersenExtras = (() => {
     ${signed(inv) ? '' : '<div class="owner-flag">The customer hasn\'t signed online yet. You can still record money they gave you. It shows on their receipt and in Money right away.</div>'}
     <form id="px-deposit" data-id="${esc(inv.id)}" class="pd-form" autocomplete="off">
       <div class="pd-grid">
-        <label><span>Amount $</span><input name="amount" type="number" min="0.01" max="${bal.toFixed(2)}" step="0.01" value="${suggest > 0 ? suggest.toFixed(2) : ''}" required autofocus></label>
+        <label><span>Toward the invoice $</span><input name="amount" type="number" min="0.01" step="0.01" value="${suggest > 0 ? suggest.toFixed(2) : ''}" required autofocus></label>
+        <label><span>Tip $ (optional)</span><input name="tip" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></label>
         <label><span>How they paid</span><select name="method">${METHODS.map((m) => `<option${m === 'Cash' ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
         <label><span>Day you got it</span><input name="received_on" type="date" value="${today()}" max="${today()}" required></label>
       </div>
       <label><span>Note (check #, Venmo name…)</span><input name="notes" maxlength="500" value="Deposit"></label>
+      <p class="pd-total" id="px-deposit-sum" role="status">${depositSummary(inv, suggest > 0 ? suggest.toFixed(2) : '', '').html}</p>
       <div class="pd-actions"><button type="submit" class="btn primary">💵 Save deposit</button></div>
     </form>`;
   }
+  // What the owner is about to record, as safe HTML (only numbers and fixed words), plus the extra over
+  // the balance, if any, so the dialog can offer to count it as a tip.
+  function depositSummary(inv, amountText, tipText) {
+    const bal = balance(inv), a = String(amountText ?? '').trim(), t = String(tipText ?? '').trim();
+    const amount = a === '' ? 0 : r2(a), tip = t === '' ? 0 : r2(t);
+    if (!(amount > 0)) return { html: '', extra: 0 };
+    const extra = r2(amount - bal);
+    if (extra > 0) return { extra, html: `That's ${usd(extra)} more than the ${usd(bal)} still owed. <button type="button" class="linklike" data-px="tip-extra" data-id="${esc(inv.id)}">Count the extra ${usd(extra)} as a tip</button>` };
+    if (tip > 0) return { extra: 0, html: `They gave you ${usd(amount + tip)}: ${usd(amount)} toward the invoice and a ${usd(tip)} tip. The tip isn't added to the invoice total or your sales.${amount < bal ? ' Still owed after this: ' + usd(bal - amount) + '.' : ''}` };
+    return { extra: 0, html: amount < bal ? 'Still owed after this: ' + usd(bal - amount) + '.' : 'This pays it in full.' };
+  }
+  function checkDeposit(inv, v) {
+    const a = String(v.amount ?? '').trim(), t = String(v.tip ?? '').trim(), bal = balance(inv);
+    const amount = r2(a), tip = t === '' ? 0 : r2(t);
+    if (a === '' || !(amount > 0)) return 'Enter an amount above $0.';
+    if (!cents2(a)) return 'Use dollars and cents only.';
+    if (amount > bal + 0.004) return 'That is ' + usd(amount - bal) + ' more than the ' + usd(bal) + ' still owed. Count the extra as a tip, or lower the amount.';
+    if (t !== '' && !(Number(t) >= 0)) return 'Enter the tip as a dollar amount, or leave it empty.';
+    if (t !== '' && !cents2(t)) return 'Use dollars and cents only for the tip.';
+    if (tip > amount) return 'The tip is more than the payment itself. Check the two amounts.';
+    if (tip > 10000) return 'That tip is too large. Check the amount.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.received_on || '')) return 'Pick the day you got the money.';
+    return '';
+  }
   async function saveDeposit(f, inv) {
-    const amount = r2(f.elements.amount.value);
-    if (!(amount > 0)) throw Error('Enter an amount above $0.');
-    if (amount > balance(inv) + 0.004) throw Error('That is more than the ' + usd(balance(inv)) + ' still owed.');
-    const day = f.elements.received_on.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw Error('Pick the day you got the money.');
-    const out = await rpc('cc_record_deposit', { p_id: inv.id, p_amount: amount, p_method: f.elements.method.value, p_received_on: day, p_notes: f.elements.notes.value.slice(0, 500) });
-    close(); CC().toast(usd(amount) + ' recorded on ' + inv.invoice_number + '. Still owed ' + usd(out?.balance ?? Math.max(0, balance(inv) - amount)) + '.');
+    const v = { amount: f.elements.amount.value, tip: f.elements.tip?.value ?? '', received_on: f.elements.received_on.value };
+    const bad = checkDeposit(inv, v); if (bad) throw Error(bad);
+    const amount = r2(v.amount), tip = String(v.tip).trim() === '' ? 0 : r2(v.tip);
+    const args = { p_id: inv.id, p_amount: amount, p_method: f.elements.method.value, p_received_on: v.received_on, p_notes: f.elements.notes.value.slice(0, 500) };
+    const out = tip > 0 ? await rpc('cc_record_payment_tip', { ...args, p_tip: tip }) : await rpc('cc_record_deposit', args);
+    close(); CC().toast(usd(amount) + ' recorded on ' + inv.invoice_number + (tip > 0 ? ', plus a ' + usd(tip) + ' tip' : '') + '. Still owed ' + usd(out?.balance ?? Math.max(0, balance(inv) - amount)) + '.');
     await CC().refresh();
   }
+  // "Count the extra as a tip": the invoice gets exactly what is owed, the rest goes to the tip.
+  function extraToTip(inv) {
+    const f = document.getElementById('px-deposit'); if (!f) return;
+    const bal = balance(inv), amount = r2(f.elements.amount.value), extra = r2(amount - bal);
+    if (!(extra > 0)) return;
+    const tip = r2((String(f.elements.tip.value).trim() === '' ? 0 : r2(f.elements.tip.value)) + extra);
+    f.elements.amount.value = bal.toFixed(2); f.elements.tip.value = tip.toFixed(2);
+    paintDeposit(f, inv);
+  }
+  function paintDeposit(f, inv) { const o = document.getElementById('px-deposit-sum'); if (o) o.innerHTML = depositSummary(inv, f.elements.amount.value, f.elements.tip?.value).html; }
 
   // ---------- settle a past order ----------
   // Only an old invoice the customer never signed, that still has something owed.
@@ -246,6 +290,7 @@ window.PersenExtras = (() => {
     if (a === 'clear-pad') { pad?.clear(); return; }
     const inv = doc(b.dataset.id); if (!inv) throw Error('Not found. Refresh and try again.');
     if (a === 'deposit') { if (kindOf(inv) !== 'Invoice') throw Error('Make it an invoice first. Estimates cannot take payments.'); show(depositView(inv)); return; }
+    if (a === 'tip-extra') { extraToTip(inv); return; }
     if (a === 'push') { show(pushView(inv)); return; }
     if (a === 'settle') { if (!canSettle(inv)) throw Error('Only an unsigned invoice that still has something owed can be settled this way.'); show(settleView(inv)); return; }
     if (a === 'push-go') return push(inv);
@@ -270,9 +315,10 @@ window.PersenExtras = (() => {
   });
 
   document.addEventListener('input', (e) => {
+    const d = e.target.closest?.('#px-deposit'); if (d) { const inv = doc(d.dataset.id); if (inv) paintDeposit(d, inv); return; }
     const f = e.target.closest?.('#px-settle'); if (!f) return;
     const inv = doc(f.dataset.id), o = document.getElementById('px-settle-sum'); if (inv && o) o.textContent = settleSummary(inv, f.elements.amount.value);
   });
 
-  return Object.freeze({ buttons, cardNote, pickupFor, signed, _test: { balance, deposit, canSettle, settleSummary, checkSettle } });
+  return Object.freeze({ buttons, cardNote, pickupFor, signed, _test: { balance, deposit, canSettle, settleSummary, checkSettle, tipped, depositSummary, checkDeposit } });
 })();

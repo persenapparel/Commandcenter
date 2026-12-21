@@ -2,6 +2,13 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-21: Tips on invoice payments (branch, not live)
+
+- 💝 Record deposit / payment now has a Tip field. If you type more than is owed, the dialog says how much over it is and offers "Count the extra as a tip", which puts exactly the balance toward the invoice and the rest in Tip (Liam: $154 on $153.50 becomes $153.50 paid + $0.50 tip).
+- The tip is kept apart: the invoice total, balance, Paid status, receipt balance, "Collected", sales and Rewards spend never include it. It shows as "💝 $0.50 tip" on the invoice, "+ $0.50 tip" in its payment history, "Tip · thank you!" and "Total received" on the 80mm receipt, and as its own Tips line on Money (kept out of money in and your split).
+- A tip with no payment, and tips at the POS register, are not part of this change.
+- Database: new migration supabase/storefront-migrations/20261221_01_payment_tips.sql (owner-only table cc_invoice_tips and function cc_record_payment_tip, which records the payment through the existing cc_record_deposit and the tip beside it, in one step). Nothing existing is altered. Rollback file next to it drops both. Tests: tests/sql/payment_tips_test.sql (36 checks on a local PostgreSQL, in CI), tests/invoice-extras.test.mjs, tests/command-center-browser.test.mjs, tests/money.test.mjs.
+
 ## 2026-12-20: Settle a past order (branch, not live)
 
 - 🧾 Settle past order: on an old invoice the customer never signed and that still has something owed, record what they paid, the day, how, and why the rest is forgiven, then confirm with your PIN. The invoice closes as Paid and shows "Settled · $X forgiven". Its items, discount and total stay exactly as approved, the customer is no longer asked to sign, and it can't be edited, reopened or paid on top afterwards.

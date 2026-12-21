@@ -122,3 +122,33 @@ test('settle: summary and checks match what the database allows', () => {
   assert.equal(w2.PersenExtras._test.checkSettle(b, { ...ok, amount: '0' }), '');
   assert.equal(w2.PersenExtras._test.settleSummary(b, '0'), '$50.00 paid, $169.72 forgiven. This closes the invoice.');
 });
+
+test('tips: extra over the balance is offered as a tip, and the checks match the database rules', () => {
+  const a = inv({ n: 7, total: 153.5, line_items: [{ name: 'Hoodie order', quantity: 1, unit_price: 153.5 }] });
+  const w = load({ invoices: [a], agreements: [], payments: [], pickups: [], tips: [] });
+  const X = w.PersenExtras._test;
+  const over = X.depositSummary(a, '154', '');
+  assert.equal(over.extra, 0.5);
+  assert.match(over.html, /\$0\.50 more than the \$153\.50 still owed/);
+  assert.match(over.html, /data-px="tip-extra"/);
+  assert.match(X.depositSummary(a, '153.50', '0.50').html, /They gave you \$154\.00: \$153\.50 toward the invoice and a \$0\.50 tip/);
+  assert.equal(X.depositSummary(a, '153.50', '').html, 'This pays it in full.');
+  const ok = { amount: '153.50', tip: '0.50', received_on: '2026-12-20' };
+  assert.equal(X.checkDeposit(a, ok), '');
+  assert.equal(X.checkDeposit(a, { ...ok, tip: '' }), '');
+  assert.match(X.checkDeposit(a, { ...ok, amount: '154' }), /Count the extra as a tip/);
+  assert.match(X.checkDeposit(a, { ...ok, tip: '0.505' }), /dollars and cents only for the tip/);
+  assert.match(X.checkDeposit(a, { ...ok, amount: '10', tip: '20' }), /more than the payment itself/);
+  assert.match(X.checkDeposit(a, { ...ok, tip: '-1' }), /dollar amount/);
+  assert.match(X.checkDeposit(a, { ...ok, received_on: '' }), /Pick the day/);
+});
+
+test('tips: a recorded tip shows as a chip and never changes the balance', () => {
+  const a = inv({ n: 8, total: 153.5, status: 'Paid' });
+  const w = load({ invoices: [a], agreements: [], payments: [{ id: 'p8', invoice_id: a.id, amount: 153.5 }], pickups: [], tips: [{ invoice_id: a.id, payment_id: 'p8', amount: 0.5 }] });
+  assert.match(w.PersenExtras.buttons(a), /💝 \$0\.50 tip/);
+  assert.equal(w.PersenExtras._test.tipped(a), 0.5);
+  assert.equal(w.PersenExtras._test.balance(a), 0);
+  const none = load({ invoices: [a], agreements: [], payments: [], pickups: [] }); // before the database update: no tips loaded
+  assert.doesNotMatch(none.PersenExtras.buttons(a), /tip/);
+});

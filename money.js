@@ -105,7 +105,13 @@ function range(period, now = new Date()) {
 }
 const inRange = (day, r) => day >= r.from && day <= r.to;
 
-function summarize({ entries, expenses, settings, period, now }) {
+// Tips on invoice payments (cc_invoice_tips, Dec 21): shown on their own, never in money in, sales or the split.
+function tipTotals(tips, r) {
+  const ins = (Array.isArray(tips) ? tips : []).filter((t) => num(t.amount) > 0 && inRange(dayOf(t.received_on), r));
+  return { tips: r2(ins.reduce((n, t) => n + num(t.amount), 0)), tipCount: ins.length };
+}
+
+function summarize({ entries, expenses, settings, period, now, tips = [] }) {
   const r = range(period, now);
   const ins = entries.filter((e) => inRange(e.day, r));
   const outs = expenses.filter((e) => inRange(dayOf(e.spent_on), r));
@@ -114,7 +120,7 @@ function summarize({ entries, expenses, settings, period, now }) {
   const pieces = Math.round(ins.reduce((n, e) => n + e.pieces, 0));
   const bySource = {}; for (const e of ins) { bySource[e.source] = bySource[e.source] || { amount: 0, count: 0 }; bySource[e.source].amount = r2(bySource[e.source].amount + e.amount); bySource[e.source].count++; }
   const byCat = {}; for (const e of outs) byCat[e.category] = r2((byCat[e.category] || 0) + num(e.amount));
-  return { range: r, sales: ins.length, bySource, byCat, expenseRows: outs, ...split({ income, expenses: spent, pieces, settings }) };
+  return { range: r, sales: ins.length, bySource, byCat, expenseRows: outs, ...tipTotals(tips, r), ...split({ income, expenses: spent, pieces, settings }) };
 }
 
 function mount() {
@@ -122,7 +128,7 @@ function mount() {
   if (!root || root.dataset.mounted) return;
   root.dataset.mounted = 'true';
   const PA = window.PA;
-  let settings = normalize(null), entries = [], expenses = [], problems = [], period = 'month', busy = false, editing = null, expensesReady = true, settingsSaved = true;
+  let settings = normalize(null), entries = [], expenses = [], tips = [], problems = [], period = 'month', busy = false, editing = null, expensesReady = true, settingsSaved = true;
   const rows = async (q) => { const { data, error } = await q; if (error) throw error; return data || []; };
   async function token() {
     const { data, error } = await PA.db.auth.getSession();
@@ -150,6 +156,8 @@ function mount() {
         .then((m) => { src.manual = m; }).catch((e) => problems.push('Orders you added: ' + (e.message || 'unavailable'))),
       rows(PA.db.from('cc_expenses').select('*').order('spent_on', { ascending: false }).limit(5000))
         .then((x) => { expenses = x; expensesReady = true; }).catch((e) => { expensesReady = false; problems.push('Expense log: ' + (/cc_expenses|schema cache|does not exist/i.test(e.message || '') ? 'not set up yet' : (e.message || 'unavailable'))); }),
+      // Tips are optional: before the database update the table doesn't exist, and that is not a problem.
+      rows(PA.db.from('cc_invoice_tips').select('amount,received_on').limit(5000)).then((x) => { tips = x; }).catch(() => { tips = []; }),
       rows(PA.db.from('cc_pricing').select('value').eq('key', 'finance'))
         .then((x) => { settings = normalize(x[0]?.value); }).catch(() => { settings = normalize(null); }),
     ]);
@@ -158,7 +166,7 @@ function mount() {
   }
 
   function draw() {
-    const s = summarize({ entries, expenses, settings, period, now: new Date() });
+    const s = summarize({ entries, expenses, settings, period, now: new Date(), tips });
     const max = Math.max(1, ...s.buckets.map((b) => b.amount), s.pressing);
     const bar = (amount, cls) => `<span class="mn-bar ${cls || ''}"><span style="width:${Math.round(Math.max(0, amount) / max * 100)}%"></span></span>`;
     const pct = pctTotal(settings);
@@ -175,6 +183,7 @@ function mount() {
         <div class="mn-step mn-minus"><span>− Your pressing pay</span><strong>${usd(s.pressing)}</strong><small>${s.pieces} × ${usd(s.perPiece)}${s.pressing < s.pressingOwed ? ' · owed ' + usd(s.pressingOwed) : ''}</small></div>
         <div class="mn-step mn-total"><span>= Left to split</span><strong>${usd(s.left)}</strong><small>profit after costs and your pay</small></div>
       </section>
+      ${s.tips > 0 ? `<p class="owner-mini mn-tips">💝 Tips: <strong>${usd(s.tips)}</strong> from ${s.tipCount} payment${s.tipCount === 1 ? '' : 's'}. Kept out of money in, sales and your split.</p>` : ''}
       ${s.short > 0 ? `<p class="owner-flag mn-short">⚠️ Spending is more than money in for ${esc(s.range.label.toLowerCase())}: you're ${usd(s.short)} short, so there's nothing to split yet.</p>` : ''}
 
       <section class="mn-keep" aria-label="What you keep">
@@ -302,5 +311,5 @@ function mount() {
   });
   draw(); load();
 }
-window.PersenMoney = { DEFAULTS, normalize, split, incomeEntries, summarize, range, mount };
+window.PersenMoney = { DEFAULTS, normalize, split, incomeEntries, summarize, tipTotals, range, mount };
 })();
