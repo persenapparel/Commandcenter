@@ -102,6 +102,31 @@ test('Money page: shows money in, spending, pressing pay, and what you keep', as
   } finally { await t.close(); }
 });
 
+test('tipTotals: counts tips in the period only, apart from money in', () => {
+  const now = new Date(2026, 11, 21);
+  const tips = [{ amount: 0.5, received_on: '2026-12-20' }, { amount: 5, received_on: '2026-11-03' }, { amount: 0, received_on: '2026-12-20' }];
+  const m = M.summarize({ entries: [{ day: '2026-12-20', amount: 153.5, pieces: 1, source: 'invoice' }], expenses: [], settings: null, period: 'month', now, tips });
+  assert.equal(m.tips, 0.5); assert.equal(m.tipCount, 1);
+  assert.equal(m.income, 153.5, 'tips are not money in');
+  assert.equal(M.summarize({ entries: [], expenses: [], settings: null, period: 'all', now, tips }).tips, 5.5);
+  assert.equal(M.summarize({ entries: [], expenses: [], settings: null, period: 'all', now }).tips, 0, 'no tips table yet');
+});
+
+test('Money page: tips show on their own line and do not change money in', async () => {
+  const tb = tables();
+  tb.cc_invoice_tips = [{ amount: 0.5, received_on: iso(today) }];
+  const t = await harness.open({ tables: tb });
+  try {
+    await withChristmas(t.page);
+    await t.go('money');
+    await t.page.waitForFunction(() => /Tips: \$0\.50/.test(document.querySelector('#money-root')?.innerText || ''));
+    const text = await t.page.innerText('#money-root');
+    assert.match(text, /Tips: \$0\.50 from 1 payment\. Kept out of money in, sales and your split\./);
+    assert.match(text, /\$230\.00/); assert.match(text, /\$157\.00/); // same as without the tip
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
 test('Money page: add, edit and delete an expense, and save the split', async () => {
   const t = await harness.open({ tables: tables() });
   try {

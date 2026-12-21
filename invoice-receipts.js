@@ -95,6 +95,9 @@
     const snapshot = official || inv;
     const total = Number(snapshot.total);
     const paidSoFar = official ? Number(official.total_paid) : running;
+    // A tip given with this payment (Dec 21). Shown on its own line; never part of the totals above.
+    const payId = payment?.id || official?.source_payment_id || '';
+    const tip = payId ? (Array.isArray(data.tips) ? data.tips : []).find((t) => t.payment_id === payId) : null;
     return {
       documentNumber: official?.document_number ?? inv.invoice_number,
       documentTitle: inv || official.source_type === 'invoice' ? 'Invoice' : 'Order',
@@ -104,6 +107,7 @@
       paymentDate: official?.payment_date ?? payment?.received_on,
       paymentMethod: official?.payment_method ?? payment?.method,
       paymentAmount: Number(official?.payment_amount ?? payment?.amount),
+      tip: tip ? Number(tip.amount) || 0 : 0,
       invoiceTotal: total,
       paidSoFar,
       balance: official ? Number(official.balance_due) : Math.max(0, cents(total) - cents(paidSoFar)) / 100,
@@ -176,6 +180,7 @@
       subtotal + discount + shipping + tax +
       row('Invoice / order total', receipt.invoiceTotal) +
       row('This payment', receipt.paymentAmount, 'main-total') +
+      (receipt.tip > 0 ? row('Tip · thank you!', receipt.tip) + row('Total received', (cents(receipt.paymentAmount) + cents(receipt.tip)) / 100) : '') +
       row('Total paid to date', receipt.paidSoFar) +
       row('Balance remaining', receipt.balance) +
       '<div class="status ' + titleClass + '">' + status + '</div>' +

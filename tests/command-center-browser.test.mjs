@@ -1729,3 +1729,79 @@ test('a settled invoice shows as closed: nothing owed, no Edit, Approve or Delet
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+// ---- Tips on invoice payments (cc_record_payment_tip, Dec 21) ----
+
+test('Record deposit with a tip: extra over the balance becomes a tip, sent once to cc_record_payment_tip', async () => {
+  const t = await harness.open({ tables: sampleData() }); // i1: $480 invoice, $100 paid, $380 owed
+  try {
+    await t.page.evaluate(() => { window.__fake.rpc.cc_record_payment_tip = { data: { ok: true, payment_id: 'new-pay', balance: 0, tip: 1 }, error: null }; });
+    await t.go('invoices');
+    const btn = t.page.locator('[data-px="deposit"][data-id="i1"]:visible').first();
+    await btn.waitFor();
+    await btn.click();
+    await t.page.waitForSelector('#px-deposit');
+    await t.page.fill('#px-deposit [name="amount"]', '381');
+    assert.match(await t.page.textContent('#px-deposit-sum'), /\$1\.00 more than the \$380\.00 still owed/);
+    await t.page.click('#px-deposit-sum [data-px="tip-extra"]');
+    assert.equal(await t.page.inputValue('#px-deposit [name="amount"]'), '380.00');
+    assert.equal(await t.page.inputValue('#px-deposit [name="tip"]'), '1.00');
+    assert.match(await t.page.textContent('#px-deposit-sum'), /They gave you \$381\.00: \$380\.00 toward the invoice and a \$1\.00 tip/);
+    const day = await t.page.inputValue('#px-deposit [name="received_on"]');
+    await submitTwice(t.page, '#px-deposit');
+    assert.match(await waitForToast(t, /tip/), /\$380\.00 recorded on PA-2026-000000001, plus a \$1\.00 tip\. Still owed \$0\.00\./);
+    const calls = await t.writes('rpc', 'cc_record_payment_tip');
+    assert.equal(calls.length, 1, 'sent once');
+    assert.deepEqual(calls[0].payload, { p_id: 'i1', p_amount: 380, p_method: 'Cash', p_received_on: day, p_notes: 'Deposit', p_tip: 1 });
+    assert.equal((await t.writes('rpc', 'cc_record_deposit')).length, 0, 'no second payment');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Record deposit without a tip still uses cc_record_deposit, and a tip bigger than the payment is stopped', async () => {
+  const t = await harness.open({ tables: sampleData() });
+  try {
+    await t.page.evaluate(() => { window.__fake.rpc.cc_record_deposit = { data: { ok: true, payment_id: 'new-pay', balance: 330 }, error: null }; });
+    await t.go('invoices');
+    const btn = t.page.locator('[data-px="deposit"][data-id="i1"]:visible').first();
+    await btn.waitFor();
+    await btn.click();
+    await t.page.waitForSelector('#px-deposit');
+    await t.page.fill('#px-deposit [name="amount"]', '50');
+    await t.page.fill('#px-deposit [name="tip"]', '60');
+    await t.page.evaluate(() => document.querySelector('#px-deposit').requestSubmit());
+    await t.page.waitForFunction(() => /tip is more than the payment/.test(document.querySelector('#px-deposit .pd-err')?.textContent || ''));
+    assert.equal((await t.writes('rpc', 'cc_record_payment_tip')).length, 0);
+    await t.page.fill('#px-deposit [name="tip"]', '');
+    const day = await t.page.inputValue('#px-deposit [name="received_on"]');
+    await submitTwice(t.page, '#px-deposit');
+    assert.match(await waitForToast(t, /recorded/), /\$50\.00 recorded on PA-2026-000000001\. Still owed \$330\.00\./);
+    const calls = await t.writes('rpc', 'cc_record_deposit');
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].payload, { p_id: 'i1', p_amount: 50, p_method: 'Cash', p_received_on: day, p_notes: 'Deposit' });
+    assert.equal((await t.writes('rpc', 'cc_record_payment_tip')).length, 0);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('A recorded tip shows on the invoice, in its payment history and on the thermal receipt, never in the balance', async () => {
+  const tables = sampleData();
+  tables.cc_invoice_tips = [{ id: 'tip1', invoice_id: 'i1', payment_id: 'pay1', amount: 2.5, method: 'Cash', received_on: '2026-11-15' }];
+  const t = await harness.open({ tables });
+  try {
+    await t.go('invoices');
+    await t.page.locator('.px-chip:visible', { hasText: 'tip' }).first().waitFor();
+    assert.match(await t.page.locator('.px-chip:visible', { hasText: 'tip' }).first().innerText(), /\$2\.50 tip/);
+    assert.equal(await t.page.evaluate(() => window.PersenCC.balance(window.PersenCC.data().invoices.find((i) => i.id === 'i1'))), 380, 'balance ignores the tip');
+    const history = await t.page.evaluate(() => [...document.querySelectorAll('.v4-timeline p')].map((p) => p.textContent).join('|'));
+    assert.match(history, /\$100\.00 · Cash · \+ \$2\.50 tip/);
+    await t.page.evaluate(() => { window.__written = ''; window.open = () => ({ document: { open() {}, write(h) { window.__written += h; }, close() {} } }); });
+    await t.page.waitForSelector('[data-boutique-receipt="invoice-payment"][data-id="pay1"]', { state: 'attached' });
+    await t.page.evaluate(() => document.querySelector('[data-boutique-receipt="invoice-payment"][data-id="pay1"]').click()); // sits under "More options"
+    const html = await t.page.evaluate(() => window.__written);
+    assert.match(html, /Tip · thank you!<\/span><strong>\$2\.50/);
+    assert.match(html, /Total received<\/span><strong>\$102\.50/);
+    assert.match(html, /Balance remaining<\/span><strong>\$380\.00/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
