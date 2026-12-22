@@ -60,3 +60,17 @@
 @media(max-width:930px){.hub-header{flex-direction:column;align-items:stretch}.hub-cards{grid-template-columns:1fr}}
 @media(max-width:650px){.hub-edit-form{grid-template-columns:1fr}.hub-size-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hub-event-products{grid-template-columns:1fr}.hub-summary span{padding:13px}.hub-toolbar{flex-wrap:wrap}.hub-toolbar>button{flex:1}.hub-header{padding:22px 17px}.hub-product{padding:17px}.hub-edit-form>.hub-colors{grid-column:1/-1}}
 @media(max-width:390px){.hub-summary{grid-template-columns:1fr 1fr}.hub-tabs{display:grid;grid-template-columns:1fr 1fr}.hub-tab:last-child{grid-column:1/-1}.hub-size-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Dec 22: youth sizes and Paste a count */
+.hub-check{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;margin:4px 0}
+.hub-paste-help{font-size:13px;margin:0 0 8px}
+.hub-paste-help code{background:#eef4fb;border-radius:6px;padding:1px 5px;font-size:12px}
+.hub-paste-text{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.hub-paste-opts{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}
+.hub-paste-preview{margin:12px 0}
+.hub-paste-sum{font-weight:800;margin:0 0 6px}
+.hub-paste-note{font-size:12px;color:#5a6f89;margin:2px 0}
+.hub-paste-problems{background:#fff3f1;border:1px solid #f2c1b9;border-radius:12px;padding:10px 14px;color:#8a2316}
+.hub-paste-problems ul{margin:6px 0 0;padding-left:18px;font-size:13px}
+.hub-paste-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.hub-paste-table th,.hub-paste-table td{text-align:left;padding:5px 8px;border-bottom:1px solid #e3ebf5}
+.hub-paste-table tr.changed td:last-child{font-weight:800;color:#175caa}

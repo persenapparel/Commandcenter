@@ -2,6 +2,15 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-22: Stock page, Paste a count, what an order already has (branch, not live)
+
+- 📦 Products > Inventory is now called Stock. Same page: Blanks, Sales Products, Event Quick Tiles.
+- 📋 Paste a count: paste or type a whole count, one line per product and color (`Gildan 64000 Softstyle Tee, Black, M, 12` or `Eagles Hoodie, Navy, YM 5, S 3, M 4`; commas or tabs, so a spreadsheet pastes straight in). Check it shows every line before saving: what Stock has now and after, new products, lines added together, and any line it can't read (nothing saves until those are fixed). Choose "What we counted" (replaces the number) or "A delivery that came in" (adds to it). One save, all or nothing. Sizes not in the paste stay as they are.
+- Youth sizes YXS, YS, YM, YL, YXL in Stock, the size editor (tick "Youth sizes") and the count.
+- Each product shows when it was last counted.
+- On estimates and invoices: "📦 In stock: 10 of 13" when Stock already has what the lines need. Tap it for each line: enough, some, or a "maybe" (same kind of blank in that color, not tied to the style). Matching uses the style number (64000, 18500) or the product's own name, plus color and size. It only reads Stock: nothing is held or taken out.
+- Database: new migration supabase/storefront-migrations/20261222_01_stock_count.sql (function inventory_import_count; inventory_save_size_grid takes youth sizes). No table changes. Rollback file next to it restores the size grid exactly as live before. Tests: tests/sql/stock_count_test.sql (34 checks on a local PostgreSQL, in CI), tests/stock-match.test.mjs, tests/command-center-browser.test.mjs.
+
 ## 2026-12-21: Tips on invoice payments (branch, not live)
 
 - 💝 Record deposit / payment now has a Tip field. If you type more than is owed, the dialog says how much over it is and offers "Count the extra as a tip", which puts exactly the balance toward the invoice and the rest in Tip (Liam: $154 on $153.50 becomes $153.50 paid + $0.50 tip).

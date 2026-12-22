@@ -15,6 +15,8 @@
      more than they owe, "Count the extra as a tip" moves the difference into the tip. The payment is
      saved as usual and the tip goes in cc_invoice_tips (cc_record_payment_tip), so the invoice total,
      balance, receipt balance and sales never include it.
+   - Stock on hand (Dec 22): estimates and invoices show what Stock already has for their lines
+     (stock-match.js). It only reads Stock. Nothing is held or taken out.
    All text is escaped before it reaches the page. */
 window.PersenExtras = (() => {
   const CC = () => window.PersenCC;
@@ -60,6 +62,7 @@ window.PersenExtras = (() => {
     if (settled(inv)) out.push(`<span class="px-chip" title="${esc(inv.settlement?.reason || '')}">🧾 Settled · ${esc(usd(forgiven(inv)))} forgiven</span>`);
     if (inProduction(inv) && !finished(inv)) out.push(`<button type="button" class="btn ghost sm" data-px="pickup" data-id="${id}">✍️ Pickup signature</button>`);
     if (pickupFor(inv)) out.push(`<button type="button" class="btn ghost sm" data-px="view-pickup" data-id="${id}">✍️ See pickup signature</button>`);
+    const st = stockChip(inv); if (st) out.push(st);
     return out.join('');
   }
   // Note shown on a Production line card.
@@ -284,6 +287,40 @@ window.PersenExtras = (() => {
       <figcaption><strong>${esc(p.signer_name)}</strong> · ${esc(when(p.signed_at))}${p.note ? ' · ' + esc(p.note) : ''}</figcaption></figure>`);
   }
 
+  // ---------- stock on hand for an order ----------
+  // Stock rows with their type (blanks / sales) from the Stock products list.
+  function stockRows() {
+    const types = new Map((data().stockCatalog || []).map((c) => [String(c.name || '').trim().toLowerCase(), c.inventory_type]));
+    return (data().stock || []).map((r) => ({ ...r, inventory_type: types.get(String(r.product_name || '').trim().toLowerCase()) || 'blanks' }));
+  }
+  function stockFor(inv) {
+    const SM = window.PersenStockMatch; if (!SM || !inv) return null;
+    return SM.matchOrder(inv.line_items, stockRows());
+  }
+  function stockChip(inv) {
+    if (inv.status === 'Void' || finished(inv) || settled(inv)) return '';
+    const m = stockFor(inv); if (!m || !m.lines.some((l) => l.matches.length)) return '';
+    const exact = m.lines.filter((l) => l.level === 'exact'), need = m.need;
+    const have = exact.reduce((n, l) => n + Math.min(l.need, l.have), 0);
+    const label = exact.length ? `📦 In stock: ${have} of ${need}` : '📦 Similar blanks in stock';
+    return `<button type="button" class="btn ghost sm" data-px="stock" data-id="${esc(inv.id)}" title="What Stock already has for this order">${esc(label)}</button>`;
+  }
+  function stockView(inv) {
+    const m = stockFor(inv) || { lines: [] };
+    const rows = m.lines.map((l) => {
+      const what = esc(l.name) + (l.size ? ' · ' + esc(l.size) : '') + ' · needs ' + l.need;
+      if (!l.matches.length) return `<li><strong>${what}</strong><br><span class="owner-mini">Nothing in Stock fits this line.</span></li>`;
+      const word = l.level === 'exact' ? (l.have >= l.need ? '✅ Enough in Stock' : `🟡 Stock has ${l.have} of ${l.need}`) : '🔎 Maybe: same kind of blank in this color';
+      const list = l.matches.filter((x) => x.level === l.level).slice(0, 8).map((x) => `${esc(x.product)} · ${esc(x.color || 'no color')} · ${esc(x.size)}: <strong>${x.have}</strong>`).join('<br>');
+      return `<li><strong>${what}</strong><br>${word}<br><span class="owner-mini">${list}</span></li>`;
+    }).join('');
+    const skipped = (inv.line_items || []).length - m.lines.length;
+    return `<h2 id="px-title">What's already in Stock</h2>${head(inv)}
+      <ul class="px-stock">${rows || '<li>No garment lines to check.</li>'}</ul>
+      <p class="owner-mini">Matched by style number or product name, color and size. "Maybe" means the same kind of blank (like a hoodie) in that color, with nothing tying it to the style. This only reads Stock: nothing is held or taken out.${skipped > 0 ? ' Fee and shipping lines are skipped.' : ''}</p>
+      <div class="pd-actions"><button type="button" class="btn ghost sm" data-px="open-stock" data-id="${esc(inv.id)}">Open Stock</button></div>`;
+  }
+
   // ---------- wiring ----------
   async function onClick(b) {
     const a = b.dataset.px;
@@ -297,6 +334,8 @@ window.PersenExtras = (() => {
     if (a === 'unpush') return unpush(inv);
     if (a === 'pickup') { show(pickupView(inv)); startPad(); return; }
     if (a === 'view-pickup') return viewPickup(inv);
+    if (a === 'stock') { show(stockView(inv)); return; }
+    if (a === 'open-stock') { close(); CC().go('stock'); return; }
   }
   let busy = false;
   document.addEventListener('click', async (e) => {
@@ -320,5 +359,5 @@ window.PersenExtras = (() => {
     const inv = doc(f.dataset.id), o = document.getElementById('px-settle-sum'); if (inv && o) o.textContent = settleSummary(inv, f.elements.amount.value);
   });
 
-  return Object.freeze({ buttons, cardNote, pickupFor, signed, _test: { balance, deposit, canSettle, settleSummary, checkSettle, tipped, depositSummary, checkDeposit } });
+  return Object.freeze({ buttons, cardNote, pickupFor, signed, _test: { balance, deposit, canSettle, settleSummary, checkSettle, tipped, depositSummary, checkDeposit, stockFor, stockChip } });
 })();
