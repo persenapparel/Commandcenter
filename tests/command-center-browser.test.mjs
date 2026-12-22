@@ -1869,3 +1869,87 @@ test('Stock: an invoice shows what Stock already has for its lines, and nothing 
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+// ---- Stock boxes, barcodes and labels (Dec 22) ----
+function boxTables() {
+  const tables = sampleData();
+  tables.stock_items = [
+    { id: 's1', sku: 'TEE-BLK-M', barcode: 'PA000001', product_name: 'Classic Tee', color: 'Black', size: 'M', quantity: 2, reorder_at: 5, box_id: 'b1', updated_at: '2026-12-21T12:00:00Z' },
+    { id: 's2', sku: 'TEE-BLK-L', barcode: 'PA000002', product_name: 'Classic Tee', color: 'Black', size: 'L', quantity: 9, reorder_at: 5, box_id: null, updated_at: '2026-12-22T12:00:00Z' }
+  ];
+  tables.stock_boxes = [{ id: 'b1', code: 'BX0001', name: 'Black tees', location: 'Shelf A', note: '' }];
+  return tables;
+}
+async function stockPage(t) {
+  await t.go('stock');
+  await t.page.waitForSelector('#inventory-hub-root .sb-facts');
+  await t.page.evaluate(() => { window.__printed = []; window.PersenThermal = { ...window.PersenThermal, printHere: (h) => { window.__printed.push(h); return true; } }; });
+}
+
+test('Stock at a glance, and scanning an item code shows it and its box; a box code opens the box', async () => {
+  const t = await harness.open({ tables: boxTables() });
+  try {
+    await stockPage(t);
+    const facts = await t.page.textContent('.sb-facts');
+    assert.match(facts, /11pieces on hand/); assert.match(facts, /1running low/); assert.match(facts, /1boxes · 1 sizes not boxed/);
+    assert.match(await t.page.textContent('.sb-glance'), /Running low: Classic Tee Black M: 2\./);
+    await t.page.fill('.sb-scan input', 'pa000001');
+    await t.page.press('.sb-scan input', 'Enter'); // what a USB scanner does
+    const hit = await t.page.textContent('#sb-result');
+    assert.match(hit, /ITEM · PA000001/); assert.match(hit, /Classic Tee/); assert.match(hit, /In box Black tees \(BX0001\), Shelf A\./);
+    await t.page.fill('.sb-scan input', 'BX0001');
+    await t.page.press('.sb-scan input', 'Enter');
+    assert.match(await t.page.textContent('#sb-result'), /BOX · BX0001Black teesShelf A2pieces · 1 sizes/);
+    await t.page.fill('.sb-scan input', 'PA999');
+    await t.page.press('.sb-scan input', 'Enter');
+    assert.match(await t.page.textContent('#sb-result'), /No item or box has the code PA999\./);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Boxes: make a box, put stock in and take it out in one save, print labels', async () => {
+  const t = await harness.open({ tables: boxTables() });
+  try {
+    await t.page.evaluate(() => { window.__fake.rpc.stock_box_set_items = { data: { put_in: 1, taken_out: 1 }, error: null }; });
+    await stockPage(t);
+    await t.page.click('.hub-tab:has-text("Boxes")');
+    await t.page.fill('.hub-event-new input[aria-label="Box name"]', 'Hoodies');
+    await t.page.fill('.hub-event-new input[aria-label="Where the box is"]', 'Shelf B');
+    await t.page.click('.hub-event-new button[type="submit"]');
+    await t.page.waitForFunction(() => /made: Hoodies/.test(document.getElementById('inventory-hub-message')?.textContent || ''));
+    const made = await t.writes('insert', 'stock_boxes');
+    assert.equal(made.length, 1); assert.deepEqual(made[0].payload, { name: 'Hoodies', location: 'Shelf B' });
+    await t.page.click('.sb-box[data-box="BX0001"] button:has-text("Open")');
+    await t.page.check('#sb-result input[name="take_out"][value="s1"]');
+    await t.page.click('#sb-result .sb-add summary');
+    await t.page.check('#sb-result input[name="put_in"][value="s2"]');
+    await t.page.click('#sb-result button:has-text("Save box")');
+    await t.page.waitForFunction(() => /1 put in, 1 taken out/.test(document.getElementById('inventory-hub-message')?.textContent || ''));
+    const moves = await t.writes('rpc', 'stock_box_set_items');
+    assert.equal(moves.length, 1); assert.deepEqual(moves[0].payload, { p_box: 'b1', p_add: ['s2'], p_remove: ['s1'] });
+    await t.page.click('.sb-box[data-box="BX0001"] button:has-text("Label")');
+    const box = await t.page.evaluate(() => window.__printed.at(-1));
+    assert.match(box, /<h1>Black tees<\/h1>/); assert.match(box, /BX0001/);
+    await t.page.click('.hub-tab:has-text("Blanks")');
+    await t.page.click('.hub-product button:has-text("Labels")');
+    await t.page.selectOption('.sb-labels select[name="label_copies"]', 'each');
+    await t.page.click('.sb-labels button:has-text("Print labels")');
+    const sheet = await t.page.evaluate(() => window.__printed.at(-1));
+    assert.equal((sheet.match(/class="lab"/g) || []).length, 11, 'one label per piece: 2 + 9');
+    assert.match(await t.page.textContent('#inventory-hub-message'), /Sent 11 labels to the printer\./);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Boxes before the database update: the Boxes tab says so and the rest of Stock still works', async () => {
+  const t = await harness.open({ tables: sampleData(), fail: { stock_boxes: 'relation "public.stock_boxes" does not exist' } });
+  try {
+    await t.go('stock');
+    await t.page.waitForSelector('#inventory-hub-root .hub-product');
+    await t.page.click('.hub-tab:has-text("Boxes")');
+    assert.match(await t.page.textContent('#inventory-hub-root'), /Boxes and barcodes need the new database update switched on first\./);
+    await t.page.click('.hub-tab:has-text("Blanks")');
+    assert.match(await t.page.textContent('.hub-product'), /Classic Tee/);
+    assert.deepEqual(t.errors.filter((e) => !/stock_boxes/.test(e)), []);
+  } finally { await t.close(); }
+});

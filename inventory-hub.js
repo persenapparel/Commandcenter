@@ -20,12 +20,14 @@
   if(!window.PA?.ready||!window.PA?.db){host.textContent='Connect to your Command Center to edit inventory.';return;}
   const db=PA.db;
   const [stock,catalog,events,tiles]=await Promise.all([
-   checked(db.from('stock_items').select('id,sku,product_name,color,size,quantity,reorder_at,updated_at').order('product_name').limit(2500)),
+   checked(db.from('stock_items').select('*').order('product_name').limit(2500)),
    checked(db.from('inventory_catalog').select('name,inventory_type,price_cents,is_active').order('name').limit(1000)),
    checked(db.from('inventory_event_profiles').select('id,name,event_date,active').order('event_date',{ascending:false}).limit(150)),
    checked(db.from('inventory_event_quick_products').select('event_id,product_name,sort_order').order('sort_order').limit(1200))
   ]);
-  state={stock,catalog,events,tiles};draw(host);
+  // Boxes need the Dec 22 database update; until it's in, the Boxes tab says so and the rest works.
+  let boxes=null;try{const r=await db.from('stock_boxes').select('id,code,name,location,note,updated_at').order('name').limit(500);if(!r.error&&Array.isArray(r.data))boxes=r.data}catch(_){}
+  state={stock,catalog,events,tiles,boxes};draw(host);
  }
  function groups(){
   const map=new Map();
@@ -36,10 +38,13 @@
  function draw(host){
   host.replaceChildren();host.className='inventory-hub';
   const header=node('header','hub-header');header.innerHTML='<div><span class="hub-eyebrow">PERSEN STOCK</span><h2>Everything in its place.</h2><p>One product, every size. Tap the pencil to edit quantities, or paste a whole count.</p></div>';
-  const tabs=node('div','hub-tabs');for(const [id,label] of [['blanks','Blanks'],['sales','Sales Products'],['events','Event Quick Tiles']]){
+  const tabs=node('div','hub-tabs');for(const [id,label] of [['blanks','Blanks'],['sales','Sales Products'],['boxes','Boxes'],['events','Event Quick Tiles']]){
    const b=node('button','hub-tab'+(tab===id?' selected':''),label);b.type='button';b.setAttribute('aria-pressed',String(tab===id));b.onclick=()=>{tab=id;draw(host)};tabs.append(b)
   }header.append(tabs);host.append(header);
   const status=node('p','hub-status');status.id='inventory-hub-message';status.setAttribute('role','status');status.setAttribute('aria-live','polite');host.append(status);
+  const SB=window.PersenStockBoxes;
+  if(SB){const glance=node('div','sb-glance');glance.innerHTML=SB.factsHtml(SB.facts(state.stock,state.catalog,state.boxes||[]));host.append(glance);scanBar(host)}
+  if(tab==='boxes'){showBoxes(host);return}
   if(tab==='events'){showEvents(host);return}
   const items=groups().filter(x=>(x.meta.inventory_type||'blanks')===tab);
   const total=sum(items.flatMap(x=>x.rows));
@@ -62,7 +67,7 @@
    const units=sum(g.rows),colors=[...new Set(g.rows.map(x=>x.color).filter(Boolean))];
    const counted=g.rows.reduce((m,r)=>r.updated_at&&r.updated_at>m?r.updated_at:m,'');
    info.append(node('p','',units+' total · '+(colors.length?colors.join(' / '):'No color set')+(tab==='sales'?' · '+(g.meta.price_cents!=null?dollars(g.meta.price_cents):'Set selling price'):'')+(counted?' · Counted '+shortDate(counted):'')));
-   const button=node('button','hub-pencil','✎ Edit');button.type='button';button.setAttribute('aria-label','Edit '+g.name+' stock and sizes');button.onclick=()=>editor(host,g);top.append(info,button);card.append(top);
+   const button=node('button','hub-pencil','✎ Edit');button.type='button';button.setAttribute('aria-label','Edit '+g.name+' stock and sizes');button.onclick=()=>editor(host,g);const labels=node('button','hub-pencil','🏷️ Labels');labels.type='button';labels.setAttribute('aria-label','Print barcode labels for '+g.name);labels.onclick=()=>labelDialog(host,g.rows,g.name);const acts=node('div','hub-card-acts');acts.append(labels,button);top.append(info,acts);card.append(top);
    const bySize=new Map(SIZES.map(x=>[x,0]));for(const r of g.rows)bySize.set(r.size.toUpperCase(),(bySize.get(r.size.toUpperCase())||0)+r.quantity);
    const pills=node('div','hub-size-pills');for(const size of SIZES){const count=bySize.get(size)||0;if(!count)continue;const el=node('span','hub-size-chip',size+'  '+count);pills.append(el)}
    if(!pills.childElementCount)pills.append(node('span','hub-size-chip','No stock on hand'));
@@ -174,6 +179,100 @@
    finally{working=false;check.disabled=false}
   };
   const target=$(host,'.hub-toolbar')||$(host,'.hub-header');target.insertAdjacentElement('afterend',wrap);wrap.scrollIntoView({behavior:'smooth',block:'nearest'});area.focus();
+ }
+
+ // ---------- scan, labels and boxes (stock-boxes.js, barcode.js) ----------
+ const boxesOn=()=>Array.isArray(state.boxes);
+ const NEEDS_DB='Boxes and barcodes need the new database update switched on first.';
+ function scanBar(host){
+  const form=node('form','sb-scan');form.setAttribute('role','search');
+  const input=node('input','field');input.type='search';input.name='code';input.placeholder='Scan a label or type a code (PA… or BX…)';input.setAttribute('aria-label','Scan a label or type a code');input.autocomplete='off';
+  const go=node('button','btn primary sm','Find');go.type='submit';form.append(input,go);host.append(form);
+  const out=node('div','sb-result');out.id='sb-result';out.setAttribute('aria-live','polite');host.append(out);
+  form.onsubmit=e=>{e.preventDefault();showCode(host,input.value);input.select()};
+  if(!scanBar.focused){scanBar.focused=true;setTimeout(()=>{if(!document.querySelector('.hub-editor'))input.focus()},50)}
+ }
+ function showCode(host,code){
+  const out=$(host,'#sb-result');if(!out)return;out.replaceChildren();
+  const SB=window.PersenStockBoxes;if(!SB)return;
+  if(!boxesOn()){out.append(node('p','hub-empty',NEEDS_DB));return}
+  const hit=SB.findCode(code,state.stock,state.boxes);
+  if(!String(code||'').trim())return;
+  if(!hit){out.append(node('p','hub-empty','No item or box has the code '+String(code).trim().toUpperCase()+'.'));return}
+  const card=node('article','sb-hit');out.append(card);
+  if(hit.kind==='box'){boxPanel(host,hit.box,card);return}
+  const r=hit.row;
+  card.innerHTML='<div class="sb-hit-top"><div><span class="hub-eyebrow">ITEM · '+esc(r.barcode)+'</span><h3>'+esc(r.product_name)+'</h3><p>'+esc(r.color)+' · '+esc(String(r.size).toUpperCase())+'</p></div><div class="sb-big"><strong>'+(Number(r.quantity)||0)+'</strong><small>on hand</small></div></div><p>'+(hit.box?'In box <strong>'+esc(hit.box.name)+'</strong> ('+esc(hit.box.code)+')'+(hit.box.location?', '+esc(hit.box.location):'')+'.':'Not in a box yet.')+(r.updated_at?' Counted '+esc(shortDate(r.updated_at))+'.':'')+'</p>';
+  const acts=node('div','sb-acts');card.append(acts);
+  if(hit.box){const open=node('button','btn ghost sm','Open box');open.type='button';open.onclick=()=>{out.replaceChildren();const c=node('article','sb-hit');out.append(c);boxPanel(host,hit.box,c)};acts.append(open)}
+  if(state.boxes.length){const sel=node('select','select');sel.setAttribute('aria-label','Box to put it in');const o0=node('option','','Put it in a box…');o0.value='';sel.append(o0);for(const b of state.boxes){if(b.id===r.box_id)continue;const o=node('option','',b.name+' ('+b.code+')');o.value=b.id;sel.append(o)}
+   const move=node('button','btn ghost sm','Move');move.type='button';move.onclick=async()=>{if(!sel.value||working)return;working=true;move.disabled=true;try{await checked(PA.db.rpc('stock_box_set_items',{p_box:sel.value,p_add:[r.id],p_remove:[]}));const b=state.boxes.find(x=>x.id===sel.value);await load(host);note(r.product_name+' '+r.color+' '+r.size+' is now in '+(b?b.name:'the box')+'.');showCode(host,r.barcode)}catch(e){note('Could not move it: '+(e?.message||e));move.disabled=false}finally{working=false}};acts.append(sel,move)}
+  const lab=node('button','btn ghost sm','🏷️ Print label');lab.type='button';lab.onclick=()=>labelDialog(host,[r],r.product_name+' '+r.color+' '+r.size);acts.append(lab);
+ }
+ function labelDialog(host,rows,title){
+  const old=$(host,'.hub-editor');if(old)old.remove();
+  const wrap=node('section','hub-editor sb-labels');wrap.setAttribute('aria-label','Print labels');
+  const heading=node('div','hub-editor-heading');heading.append(node('h3','','Labels: '+title));const cancel=node('button','btn ghost sm','Cancel');cancel.type='button';cancel.onclick=()=>wrap.remove();heading.append(cancel);wrap.append(heading);
+  if(!boxesOn()){wrap.append(node('p','hub-empty',NEEDS_DB));const t=$(host,'.hub-toolbar')||$(host,'.hub-header');t.insertAdjacentElement('afterend',wrap);return}
+  const list=rows.filter(r=>r.barcode);const pieces=list.reduce((n,r)=>n+(Number(r.quantity)||0),0);
+  const opts=node('div','hub-paste-opts');
+  const cl=node('label','hub-field');cl.append(node('span','','How many'));const copies=node('select','select');copies.name='label_copies';for(const [v,l] of [['one','One per size ('+list.length+')'],['each','One per piece ('+pieces+')']]){const o=node('option','',l);o.value=v;copies.append(o)}cl.append(copies);
+  const sl=node('label','hub-field');sl.append(node('span','','Printing on'));const size=node('select','select');size.name='label_size';for(const [v,l] of [['sheet','Sheet, 30 per page (2⅝ × 1 in)'],['roll','Label printer (2¼ × 1¼ in)']]){const o=node('option','',l);o.value=v;size.append(o)}sl.append(size);
+  opts.append(cl,sl);wrap.append(opts);
+  const preview=node('div','sb-label-preview');wrap.append(preview);
+  const paint=()=>{const r=list[0];if(!r){preview.textContent='Nothing here has a code yet.';return}preview.innerHTML='<div class="sb-label-sample"><div>'+esc(r.product_name)+'</div><strong>'+esc(r.color)+' · '+esc(String(r.size).toUpperCase())+'</strong>'+PersenBarcode.svg(r.barcode,{height:30})+'<code>'+esc(r.barcode)+'</code></div>'};paint();
+  const go=node('button','btn primary','Print labels');go.type='button';wrap.append(go);
+  go.onclick=()=>{const sheet=window.PersenStockBoxes.labelSheet(list,{copies:copies.value,size:size.value});if(!sheet.count){note('Nothing to print.');return}window.PersenStockBoxes.print(sheet.html);note('Sent '+sheet.count+' label'+(sheet.count===1?'':'s')+' to the printer.'+(sheet.count>=600?' That is the most at once; print the rest after.':''))};
+  const t=$(host,'.hub-toolbar')||$(host,'#sb-result')||$(host,'.hub-header');t.insertAdjacentElement('afterend',wrap);wrap.scrollIntoView({behavior:'smooth',block:'nearest'});
+ }
+ function boxRows(box){return state.stock.filter(r=>r.box_id===box.id).sort(window.PersenStockBoxes.bySize)}
+ function showBoxes(host){
+  if(!boxesOn()){host.append(node('p','hub-empty',NEEDS_DB));return}
+  const intro=node('div','hub-event-intro');intro.innerHTML='<h3>Label a box, scan it, see what\'s inside.</h3><p>Make a box, put sizes in it, and print its label. Scanning the label (or typing its code above) opens it. Each size sits in one box.</p>';host.append(intro);
+  const form=node('form','hub-event-new');const name=node('input','field');name.placeholder='Box name (e.g. Black tees S–L)';name.maxLength=80;name.required=true;name.setAttribute('aria-label','Box name');const where=node('input','field');where.placeholder='Where it is (optional, e.g. Shelf A)';where.maxLength=80;where.setAttribute('aria-label','Where the box is');const add=node('button','btn primary sm','+ New Box');add.type='submit';form.append(name,where,add);host.append(form);
+  form.onsubmit=async e=>{e.preventDefault();if(working)return;const n=name.value.trim();if(!n){note('Give the box a name.');return}if(state.boxes.some(b=>nameKey(b.name)===nameKey(n))){note('There is already a box called '+n+'.');return}
+   working=true;add.disabled=true;try{const b=await checked(PA.db.from('stock_boxes').insert({name:n,location:where.value.trim()}).select('id,code,name,location,note').single());await load(host);note('Box '+(b?.code||'')+' made: '+n+'. Open it to put stock in.');}catch(err){note('Could not make the box: '+(err?.message||err));add.disabled=false}finally{working=false}};
+  const loose=state.stock.filter(r=>Number(r.quantity)>0&&!r.box_id).length;
+  if(loose)host.append(node('p','hub-paste-note',loose+' size'+(loose===1?' is':'s are')+' not in a box yet.'));
+  const list=node('div','hub-cards');host.append(list);
+  if(!state.boxes.length){list.append(node('p','hub-empty','No boxes yet. Make one above.'));return}
+  for(const b of state.boxes){
+   const rows=boxRows(b),pieces=rows.reduce((n,r)=>n+(Number(r.quantity)||0),0);
+   const card=node('article','hub-product sb-box');card.dataset.box=b.code;
+   const top=node('div','hub-product-top');const info=node('div');info.append(node('span','hub-eyebrow',b.code),node('h3','',b.name),node('p','',pieces+' pieces · '+rows.length+' sizes'+(b.location?' · '+b.location:'')));
+   const acts=node('div','hub-card-acts');
+   const open=node('button','hub-pencil','Open');open.type='button';open.setAttribute('aria-label','Open box '+b.name);open.onclick=()=>{const out=$(host,'#sb-result');out.replaceChildren();const c=node('article','sb-hit');out.append(c);boxPanel(host,b,c);out.scrollIntoView({behavior:'smooth',block:'nearest'})};
+   const lab=node('button','hub-pencil','🏷️ Label');lab.type='button';lab.setAttribute('aria-label','Print the label for box '+b.name);lab.onclick=()=>{window.PersenStockBoxes.print(window.PersenStockBoxes.boxLabel([b],state.stock));note('Box label for '+b.name+' sent to the printer.')};
+   acts.append(lab,open);top.append(info,acts);card.append(top);
+   const pills=node('div','hub-size-pills');for(const r of rows.slice(0,8))pills.append(node('span','hub-size-chip',r.color+' '+r.size+'  '+r.quantity));if(rows.length>8)pills.append(node('span','hub-size-chip','+'+(rows.length-8)+' more'));if(!rows.length)pills.append(node('span','hub-size-chip','Empty'));card.append(pills);list.append(card);
+  }
+  if(state.boxes.length>1){const all=node('button','btn ghost sm','🏷️ Print all box labels');all.type='button';all.onclick=()=>{window.PersenStockBoxes.print(window.PersenStockBoxes.boxLabel(state.boxes,state.stock));note(state.boxes.length+' box labels sent to the printer.')};host.append(all)}
+ }
+ // One box: what's in it, take things out, put things in, rename, print, delete.
+ function boxPanel(host,box,card){
+  const rows=boxRows(box),pieces=rows.reduce((n,r)=>n+(Number(r.quantity)||0),0);
+  card.replaceChildren();card.classList.add('sb-boxpanel');
+  const top=node('div','sb-hit-top');top.innerHTML='<div><span class="hub-eyebrow">BOX · '+esc(box.code)+'</span><h3>'+esc(box.name)+'</h3><p>'+(box.location?esc(box.location):'No place set')+'</p></div><div class="sb-big"><strong>'+pieces+'</strong><small>pieces · '+rows.length+' sizes</small></div>';card.append(top);
+  const table=node('table','hub-paste-table');const thead=node('thead');const hr=node('tr');for(const h of ['','Product','Color','Size','On hand','Code'])hr.append(node('th','',h));thead.append(hr);table.append(thead);const tb=node('tbody');table.append(tb);
+  for(const r of rows){const tr=node('tr');const td=node('td');const cb=node('input');cb.type='checkbox';cb.value=r.id;cb.name='take_out';cb.setAttribute('aria-label','Take '+r.product_name+' '+r.color+' '+r.size+' out of the box');td.append(cb);tr.append(td,node('td','',r.product_name),node('td','',r.color),node('td','',r.size),node('td','',String(r.quantity)),node('td','',r.barcode||''));tb.append(tr)}
+  if(rows.length)card.append(table);else card.append(node('p','hub-empty','This box is empty.'));
+  const addWrap=node('details','sb-add');const sum=node('summary','','Put stock in this box');addWrap.append(sum);
+  const find=node('input','field');find.type='search';find.placeholder='Find a product, color or size';find.setAttribute('aria-label','Find stock to put in the box');addWrap.append(find);
+  const pick=node('div','sb-pick');addWrap.append(pick);
+  const others=state.stock.filter(r=>r.box_id!==box.id&&String(r.product_name||'').trim()).sort(window.PersenStockBoxes.bySize);
+  const paint=()=>{pick.replaceChildren();const q=find.value.trim().toLowerCase();const shown=others.filter(r=>!q||[r.product_name,r.color,r.size,r.barcode].join(' ').toLowerCase().includes(q)).slice(0,60);
+   for(const r of shown){const l=node('label','hub-event-pick');const cb=node('input');cb.type='checkbox';cb.name='put_in';cb.value=r.id;const inBox=state.boxes.find(b=>b.id===r.box_id);const t=node('span');t.append(node('strong','',r.product_name+' · '+r.color+' · '+r.size),node('small','',(Number(r.quantity)||0)+' on hand'+(inBox?' · now in '+inBox.name:'')));l.append(cb,t);pick.append(l)}
+   if(!shown.length)pick.append(node('p','hub-empty',others.length?'Nothing matches.':'Everything is already in this box.'))};
+  find.oninput=paint;paint();card.append(addWrap);
+  const acts=node('div','sb-acts');card.append(acts);
+  const save=node('button','btn primary sm','Save box');save.type='button';
+  save.onclick=async()=>{if(working)return;const add=$$(card,'input[name="put_in"]:checked').map(x=>x.value),remove=$$(card,'input[name="take_out"]:checked').map(x=>x.value);if(!add.length&&!remove.length){note('Tick what goes in or comes out first.');return}
+   working=true;save.disabled=true;try{const res=await checked(PA.db.rpc('stock_box_set_items',{p_box:box.id,p_add:add,p_remove:remove}));await load(host);note(box.name+': '+(res?.put_in??add.length)+' put in, '+(res?.taken_out??remove.length)+' taken out.');const fresh=state.boxes.find(b=>b.id===box.id);const out=$(host,'#sb-result');if(fresh&&out){out.replaceChildren();const c=node('article','sb-hit');out.append(c);boxPanel(host,fresh,c)}}catch(e){note('Could not save the box: '+(e?.message||e));save.disabled=false}finally{working=false}};
+  const lab=node('button','btn ghost sm','🏷️ Box label');lab.type='button';lab.onclick=()=>{window.PersenStockBoxes.print(window.PersenStockBoxes.boxLabel([box],state.stock));note('Box label for '+box.name+' sent to the printer.')};
+  const itemLabs=node('button','btn ghost sm','🏷️ Labels for what\'s inside');itemLabs.type='button';itemLabs.disabled=!rows.length;itemLabs.onclick=()=>labelDialog(host,rows,box.name);
+  const rename=node('button','btn ghost sm','Rename or move');rename.type='button';rename.onclick=async()=>{const n=prompt('Box name',box.name);if(n===null)return;const w=prompt('Where it is',box.location||'');if(w===null)return;if(!n.trim()){note('A box needs a name.');return}try{await checked(PA.db.from('stock_boxes').update({name:n.trim().slice(0,80),location:w.trim().slice(0,80),updated_at:new Date().toISOString()}).eq('id',box.id));await load(host);note('Box '+box.code+' saved.')}catch(e){note('Could not save: '+(e?.message||e))}};
+  const del=node('button','btn ghost sm','Delete box');del.type='button';del.onclick=async()=>{if(!confirm('Delete box '+box.name+' ('+box.code+')? Its '+rows.length+' sizes stay in Stock, just not in a box. Its printed label will stop working.'))return;try{await checked(PA.db.from('stock_boxes').delete().eq('id',box.id));await load(host);note('Box '+box.name+' deleted. Its stock is still in Stock.')}catch(e){note('Could not delete: '+(e?.message||e))}};
+  acts.append(save,lab,itemLabs,rename,del);
  }
  async function showEvents(host){
   const summary=node('div','hub-event-intro');summary.innerHTML='<h3>Pick what you are selling today.</h3><p>Choose your event, check the sales products you want on the cashier quick tiles, and save. You do not need to create duplicates or move inventory.</p>';host.append(summary);

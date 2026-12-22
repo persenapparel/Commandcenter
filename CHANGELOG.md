@@ -2,6 +2,15 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-22: Stock boxes, barcodes and labels (branch, not live)
+
+- 🏷️ Every product + color + size in Stock gets its own barcode (PA000123), made automatically, whichever screen adds it. All black medium 64000 tees share one code. Codes never change once made.
+- 📦 Boxes tab: make a box (name, where it is), open it to see what's inside, tick sizes to put in or take out, then Save box. Each size sits in one box. Deleting a box only empties it.
+- 🔎 Scan box at the top of Stock: a USB or Bluetooth scanner (or typing) finds the item (how many, which box, move it to another box, print its label) or opens the box.
+- Labels: on any product (🏷️ Labels) or box, one per size or one per piece, on a 30-per-page sheet (2⅝ × 1 in) or a label printer (2¼ × 1¼ in). Box labels print one per page with the name, place, big code and contents.
+- Stock at a glance: pieces on hand, blanks vs finished, products and sizes, boxes and sizes not boxed, running low and out, last counted, most on hand.
+- Database: supabase/storefront-migrations/20261222_02_stock_boxes.sql (table stock_boxes, stock_items.barcode and box_id, the code trigger, stock_box_set_items). Rollback next to it removes boxes and codes and keeps every quantity. Tests: tests/sql/stock_boxes_test.sql (28 checks), tests/stock-boxes.test.mjs (barcode checked against python-barcode), tests/command-center-browser.test.mjs.
+
 ## 2026-12-22: Stock page, Paste a count, what an order already has (branch, not live)
 
 - 📦 Products > Inventory is now called Stock. Same page: Blanks, Sales Products, Event Quick Tiles.
