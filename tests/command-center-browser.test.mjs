@@ -1805,3 +1805,67 @@ test('A recorded tip shows on the invoice, in its payment history and on the the
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+
+// ---- Stock: paste a count and see what an order already has (Dec 22) ----
+test('Stock: Paste a count shows a preview, then saves the whole count once through inventory_import_count', async () => {
+  const t = await harness.open({ tables: sampleData() }); // Classic Tee, Black, M: 2 on hand
+  try {
+    await t.page.evaluate(() => { window.__fake.rpc.inventory_import_count = { data: { added: 2, changed: 1, unchanged: 0, new_products: 1, units: 20 }, error: null }; });
+    await t.go('stock');
+    assert.equal(await t.page.textContent('.owner-nav button[data-id="stock"]'), 'Stock');
+    const paste = t.page.locator('.hub-toolbar button', { hasText: 'Paste a count' });
+    await paste.waitFor();
+    await paste.click();
+    await t.page.fill('.hub-paste-text', 'Classic Tee, Black, M, 7\nEagles Hoodie, Navy, Banana 4');
+    await t.page.click('.hub-paste button:has-text("Check it")');
+    assert.match(await t.page.textContent('.hub-paste-problems'), /Line 2: "Banana 4" isn't a size and a number/);
+    assert.ok(await t.page.isDisabled('.hub-paste button:has-text("Save count")'), 'a paste with problems cannot be saved');
+    await t.page.fill('.hub-paste-text', 'Classic Tee, Black, M, 7\nEagles Hoodie, Navy, YM 5, L 8');
+    await t.page.selectOption('.hub-paste [name="paste_type"]', 'sales');
+    await t.page.click('.hub-paste button:has-text("Check it")');
+    const sum = await t.page.textContent('.hub-paste-sum');
+    assert.match(sum, /3 sizes, 20 pieces\. 1 new product \(Sales Products\)\. Sizes you leave out stay as they are\./);
+    const rows = await t.page.$$eval('.hub-paste-table tbody tr', (r) => r.map((x) => [...x.cells].map((c) => c.textContent)));
+    assert.deepEqual(rows, [['Classic Tee', 'Black', 'M', '2', '7'], ['Eagles Hoodie (new)', 'Navy', 'YM', '0', '5'], ['Eagles Hoodie (new)', 'Navy', 'L', '0', '8']]);
+    await t.page.selectOption('.hub-paste [name="paste_mode"]', 'add');
+    assert.match(await t.page.textContent('.hub-paste-table tbody tr'), /Classic TeeBlackM29/, 'a delivery adds on top');
+    await t.page.click('.hub-paste button:has-text("Save count")');
+    await t.page.waitForFunction(() => /Count saved/.test(document.getElementById('inventory-hub-message')?.textContent || ''));
+    assert.match(await t.page.textContent('#inventory-hub-message'), /Count saved: 2 new sizes, 1 changed, 0 already right, 1 new product\. New products are under Sales Products\./);
+    const calls = await t.writes('rpc', 'inventory_import_count');
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].payload, { p_mode: 'add', p_type: 'sales', p_items: [
+      { product: 'Classic Tee', color: 'Black', size: 'M', quantity: 7 },
+      { product: 'Eagles Hoodie', color: 'Navy', size: 'YM', quantity: 5 },
+      { product: 'Eagles Hoodie', color: 'Navy', size: 'L', quantity: 8 }] });
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Stock: an invoice shows what Stock already has for its lines, and nothing is written', async () => {
+  const tables = sampleData();
+  tables.stock_items.push({ id: 's2', sku: 'G64-BLK-L', product_name: 'Gildan 64000 Softstyle Tee', color: 'Black', size: 'L', quantity: 9, reorder_at: 5 });
+  tables.business_invoices[0].line_items = [
+    { name: 'Team tees', size: 'L', quantity: 12, unit_price: 20, description: '64000 Black' },
+    { name: 'Classic Tee', size: 'M', quantity: 1, unit_price: 20, description: 'Black' },
+    { name: 'Shipping', quantity: 1, unit_price: 12 }
+  ];
+  const t = await harness.open({ tables });
+  try {
+    await t.go('invoices');
+    const chip = t.page.locator('[data-px="stock"][data-id="i1"]:visible').first();
+    await chip.waitFor();
+    assert.equal((await chip.textContent()).trim(), '📦 In stock: 10 of 13');
+    const before = await t.page.evaluate(() => window.__fake.calls.length);
+    await chip.click();
+    await t.page.waitForSelector('#px-dialog[open] .px-stock');
+    const text = await t.page.textContent('#px-dialog .px-stock');
+    assert.match(text, /Team tees · L · needs 12🟡 Stock has 9 of 12Gildan 64000 Softstyle Tee · Black · L: 9/);
+    assert.match(text, /Classic Tee · M · needs 1✅ Enough in StockClassic Tee · Black · M: 2/);
+    assert.doesNotMatch(text, /Shipping/);
+    assert.equal(await t.page.evaluate(() => window.__fake.calls.length), before, 'opening the stock view writes nothing');
+    await t.page.click('#px-dialog [data-px="open-stock"]');
+    await t.page.waitForSelector('#inventory-hub-root .hub-product');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});

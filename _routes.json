@@ -55,6 +55,7 @@
     "/workflow.css",
     "/receipt-snap.js",
     "/receipt-snap.css",
-    "/bookkeeper.js"
+    "/bookkeeper.js",
+    "/stock-match.js"
   ]
 }
