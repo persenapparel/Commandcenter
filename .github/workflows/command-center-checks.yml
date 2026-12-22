@@ -57,6 +57,14 @@ jobs:
           sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/payment_tips_test.sql 2>&1 | grep -q 'ALL TIP CHECKS PASSED'
       - name: Stock helpers (pasted counts, matching an order to stock)
         run: node --test tests/stock-match.test.mjs
+      - name: Barcodes, boxes and labels (helpers)
+        run: node --test tests/stock-boxes.test.mjs
+      - name: Stock boxes and barcodes database rules (local PostgreSQL, no live data)
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/stock_boxes_test.sql 2>&1 | grep -E 'ok  |FAIL|ERROR|PASSED'
+          sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/stock_boxes_test.sql 2>&1 | grep -q 'ALL STOCK BOX CHECKS PASSED'
       - name: Stock count database rules (local PostgreSQL, no live data)
         run: |
           set -euo pipefail
