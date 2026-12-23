@@ -58,6 +58,7 @@
     "/bookkeeper.js",
     "/stock-match.js",
     "/barcode.js",
-    "/stock-boxes.js"
+    "/stock-boxes.js",
+    "/quote-details.js"
   ]
 }

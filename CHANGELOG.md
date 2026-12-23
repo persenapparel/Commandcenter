@@ -2,6 +2,11 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-23: Quote requests open properly, with pictures (branch, not live)
+- Quote requests: "Show design summary" (a small box of raw code) is replaced by **Open full request**, a readable panel: each garment with size, color and quantity, every print location with its words and font, the customer's contact details, and the pictures.
+- Pictures: from the matching website change, a Design Lab quote saves a preview of each printed side and any logo or photo the customer added to a new private storage bucket, quote-artwork. The panel shows them with one-hour signed links, and only from that customer's own folder. Older requests that had a picture say plainly that it was never saved.
+- Database: supabase/storefront-migrations/20261223_01_quote_artwork.sql (bucket + 3 storage rules) and its ROLLBACK. Tests: tests/sql/quote_artwork_test.sql, tests/quote-details.test.mjs, one browser test.
+
 ## 2026-12-22: Stock boxes, barcodes and labels (branch, not live)
 
 - 🏷️ Every product + color + size in Stock gets its own barcode (PA000123), made automatically, whichever screen adds it. All black medium 64000 tees share one code. Codes never change once made.

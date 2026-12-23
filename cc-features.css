@@ -257,3 +257,15 @@ tr.pr-loss td{background:#fff4f2}tr.pr-thin td{background:#fffaf0}
 .px-sig img{width:100%;max-width:640px;border:1px solid #e3e9f2;border-radius:10px;background:#fff}
 .px-stock{list-style:none;padding:0;margin:10px 0;display:grid;gap:10px}
 .px-stock li{background:#f5f8fc;border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.45}
+
+/* Quote request details (Dec 23) */
+.qd-panel{margin:12px 0 4px;padding:14px 16px;border:1px solid #d6e3f3;border-radius:14px;background:#fbfdff}
+.qd-panel h3{margin:0 0 6px;font-size:16px}.qd-panel h4{margin:0 0 4px;font-size:15px;color:#0b2a52}
+.qd-row{margin:4px 0;overflow-wrap:anywhere}.qd-muted{color:#5f7390;font-size:13px}
+.qd-item{margin-top:12px;padding-top:12px;border-top:1px solid #e3ebf5}
+.qd-swatch{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #0002;vertical-align:-2px;margin-right:6px}
+.qd-layers{margin:6px 0 8px;padding-left:18px}.qd-layers li{margin:3px 0;overflow-wrap:anywhere}
+.qd-pics{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}.qd-pic{margin:0;width:150px;max-width:44vw}
+.qd-pic img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#eef3fa;border-radius:10px;border:1px solid #d6e3f3}
+.qd-pic figcaption{font-size:12px;color:#5f7390;margin-top:3px}
+.qd-note{margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff6e5;color:#6b4a00;font-size:13px}.qd-note.qd-calm{background:#f1f5fb;color:#45607f}
