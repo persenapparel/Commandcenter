@@ -1953,3 +1953,30 @@ test('Boxes before the database update: the Boxes tab says so and the rest of St
     assert.deepEqual(t.errors.filter((e) => !/stock_boxes/.test(e)), []);
   } finally { await t.close(); }
 });
+
+test('Quote requests: Open full request shows the design in words and its pictures', async () => {
+  const tables = sampleData();
+  const uid = tables.quote_requests[0].user_id;
+  tables.quote_requests.push({ id: 'q2', user_id: uid, name: 'cust@example.com', email: 'cust@example.com', category: 'Multiple apparel designs', quantity: 1, details: 'Quote requested for: 1. Full-Zip Hoodie', status: 'New', created_at: '2026-12-23T01:03:01Z',
+    design_summary: [{ product: 'Full-Zip Hoodie', size: 'XL', color: '#142a49', quantity: 1, layers: { front: [{ type: 'text', text: 'EST. 2011', font: 'manrope' }], back: [] },
+      files: [{ kind: 'preview', side: 'front', path: `${uid}/k1/1-front-preview.png` }, { kind: 'artwork', side: 'front', path: `${uid}/k1/1-front-art-1.webp` }] }] });
+  const t = await harness.open({ tables });
+  try {
+    await t.go('quotes');
+    assert.equal(await t.page.$('#quote-detail-q2'), null, 'closed until opened');
+    await t.page.click('[data-click="quote-open"][data-id="q2"]');
+    await t.page.waitForSelector('#quote-detail-q2');
+    const text = await t.page.textContent('#quote-detail-q2');
+    assert.match(text, /Full-Zip Hoodie · Size XL · Qty 1/);
+    assert.match(text, /Front: “EST\. 2011”/);
+    await t.page.waitForFunction(() => [...document.querySelectorAll('#quote-detail-q2 img[data-quote-img]')].every((i) => i.getAttribute('src')));
+    const signed = await t.page.evaluate(() => window.__fake.calls.filter((c) => c.op === 'signed-url').map((c) => c.table + ':' + c.payload.path));
+    assert.deepEqual(signed, [`quote-artwork:${uid}/k1/1-front-preview.png`, `quote-artwork:${uid}/k1/1-front-art-1.webp`]);
+    assert.equal(await t.page.getAttribute('[data-click="quote-open"][data-id="q2"]', 'aria-expanded'), 'true');
+    await t.page.click('[data-click="quote-open"][data-id="q2"]');
+    assert.equal(await t.page.$('#quote-detail-q2'), null, 'second press closes it');
+    await t.page.click('[data-click="quote-open"][data-id="q1"]');
+    assert.match(await t.page.textContent('#quote-detail-q1'), /came from the quote form/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
