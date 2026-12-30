@@ -106,8 +106,3 @@ jobs:
           path: ${{ runner.temp }}/soundside-shots
           if-no-files-found: warn
           retention-days: 14
-      - name: Print preview pictures into the log (temporary, for review)
-        if: always()
-        run: |
-          cd "$RUNNER_TEMP/soundside-shots" || exit 0
-          for f in *.png; do echo "SHOT-BEGIN $f"; base64 -w 76 "$f"; echo "SHOT-END $f"; done
