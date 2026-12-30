@@ -29,7 +29,7 @@ html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode)>header 
 html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode)>header strong :is(span,em),
 html:root:not([data-pos-appearance="simple"]) body.sq-page header.top .brand span,
 html:root:not([data-pos-appearance="simple"]) body.sq-page>header strong em{color:var(--ss-orange)!important;font-style:normal}
-html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode)>header .brand small{color:var(--ss-sand)!important;font-family:var(--ss-mono)}
+html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode)>header small{color:var(--ss-sand)!important;opacity:.85;font-family:var(--ss-mono)}
 .pos-brand-logo,header img.logo,header .brand img,.st-brand img{background:transparent!important;border-radius:50%!important;padding:0!important}
 html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .st-brand strong{color:var(--ss-sand)}
 html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .st-brand strong span{color:var(--ss-orange)}
