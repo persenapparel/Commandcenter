@@ -1,0 +1,45 @@
+/* Soundside Print Co. look for the POS (Dec 30, 2026). Visual only: no checkout, cash, tax or payment logic.
+   Navy #14284B, sand #EADFC8, orange #E4602A (orange ink #C4501E for small text and buttons on white).
+   Fonts are served from this site (pos/fonts, SIL Open Font License), so the register never waits on
+   another website for them. Simple (black, high-contrast) mode is left exactly as it was.
+   Loaded last on each POS page. Removing this file and the color swap brings back the old look. */
+@font-face{font-family:'Archivo';font-style:normal;font-weight:700 800;font-stretch:125%;font-display:swap;src:url(fonts/archivo-expanded-latin.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/inter-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Mono';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/space-mono-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Mono';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/space-mono-700-latin.woff2) format('woff2')}
+:root,:root[data-pos-look="clean"],:root[data-pos-appearance="clean"]{
+ --ss-navy:#14284B;--ss-navy-2:#1F3A66;--ss-sand:#EADFC8;--ss-sand-soft:#F6F1E6;--ss-cream:#FBF8F2;
+ --ss-orange:#E4602A;--ss-orange-ink:#C4501E;
+ --ss-display:'Archivo','Arial Black',system-ui,sans-serif;--ss-mono:'Space Mono',ui-monospace,Menlo,monospace;--ss-body:'Inter',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+ --clean-navy:#14284B;--clean-navy-hover:#1F3A66;--clean-bg:#F7F3EA;--clean-line:#E8E0D0;--clean-soft:#F6F1E6;--clean-muted:#5E6573;
+ --sq-ink:#14284B;--sq-accent:#C4501E;--sq-bg:#F7F3EA;--sq-soft:#FBF8F2;--sq-line:#E8E0D0;--sq-muted:#5E6573
+}
+html:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode){font-family:var(--ss-body)}
+html:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) :is(h1,h2){font-family:var(--ss-display);font-stretch:125%;letter-spacing:-.01em}
+html:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) :is(.eyebrow,.cashier-stage-badge,.experience-overline){font-family:var(--ss-mono);letter-spacing:.14em}
+
+/* Top bar: navy, sand name, orange rule (every POS page) */
+html:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode)>header,
+html:not([data-pos-appearance="simple"]) body.sq-page>header,
+html:not([data-pos-appearance="simple"]) body.pos-square>header{background:var(--ss-navy)!important;color:var(--ss-sand)!important;border-bottom:3px solid var(--ss-orange)!important;box-shadow:0 6px 18px rgba(11,26,51,.16)!important}
+html:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode)>header :is(strong,.brand,a,button:not(.primary)),
+html:not([data-pos-appearance="simple"]) body.sq-page header.top .brand,
+html:not([data-pos-appearance="simple"]) body.sq-page>header strong{color:var(--ss-sand)!important}
+html:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode)>header :is(strong,.brand){font-family:var(--ss-display);font-stretch:125%;font-weight:800;letter-spacing:.03em}
+html:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode)>header strong :is(span,em),
+html:not([data-pos-appearance="simple"]) body.sq-page header.top .brand span,
+html:not([data-pos-appearance="simple"]) body.sq-page>header strong em{color:var(--ss-orange)!important;font-style:normal}
+html:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode)>header .brand small{color:var(--ss-sand)!important;font-family:var(--ss-mono)}
+.pos-brand-logo,header img.logo,header .brand img,.st-brand img{background:transparent!important;border-radius:50%!important;padding:0!important}
+html:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .st-brand strong{color:var(--ss-sand)}
+html:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .st-brand strong span{color:var(--ss-orange)}
+
+/* Primary actions in orange ink, focus in brand orange */
+html:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) :focus-visible{outline-color:var(--ss-orange)}
+
+/* Printed receipt preview (browser reprint) */
+.paper-brand{font-family:var(--ss-display);font-stretch:125%;letter-spacing:.04em}
+.paper-logo{filter:grayscale(1)}
+
+/* Customer welcome screen */
+.kiosk-body:not(.pos-simple-mode) .welcome-logo{border-radius:50%}

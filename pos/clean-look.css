@@ -4,7 +4,7 @@
    In December the holiday lights, garland and tree stay as small accents. */
 :root[data-pos-look="clean"]:not([data-pos-appearance="simple"]){
  --clean-bg:#f4f5f7;--clean-card:#ffffff;--clean-line:#e3e6eb;--clean-text:#1b1f24;
- --clean-muted:#6b7380;--clean-navy:#0c2547;--clean-navy-hover:#163a6b;--clean-soft:#eef1f5;
+ --clean-muted:#6b7380;--clean-navy:#112342;--clean-navy-hover:#1b3766;--clean-soft:#f3f2f0;
  --clean-red:#b3283a;--clean-radius:14px;
  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;color:var(--clean-text)
 }
@@ -57,7 +57,7 @@
 :root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-actions button:disabled{background:var(--clean-soft)!important;color:#9aa1ab!important}
 :root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .employee-home-actions small{color:var(--clean-muted)!important}
 :root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) #employee-home-sales{background:var(--clean-navy)!important;color:#fff!important;border-color:var(--clean-navy)!important}
-:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) #employee-home-sales small{color:#c9d5e6!important}
+:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) #employee-home-sales small{color:#dfdad0!important}
 /* Sales screen */
 :root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .pos-scan-form{background:var(--clean-soft)!important;border:1px solid var(--clean-line)!important}
 :root[data-pos-look="clean"]:not([data-pos-appearance="simple"]) .pos-scan-actions{display:flex;gap:8px;align-items:stretch}

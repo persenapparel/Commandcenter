@@ -8,7 +8,7 @@ const sample={sale_id:UUID1,items:[{name:'Hoodie',qty:1,unit_cents:4000,color:'R
 const queued=(id=UUID1)=>({id,state:'queued',created_at:new Date().toISOString()});
 test('Epson receipt prints totals and cuts, without a drawer-open command',()=>{
  const buf=escposReceipt(sample),str=buf.toString('latin1');
- assert.match(str,/PERSEN APPAREL/);
+ assert.match(str,/SOUNDSIDE PRINT CO\./);
  assert.match(str,/Change[\s]+\$10.00/);
  assert.ok(buf.subarray(-3).equals(Buffer.from([0x1d,0x56,0])));
  assert.equal(buf.includes(drawerKick()),false);

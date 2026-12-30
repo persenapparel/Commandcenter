@@ -19,7 +19,7 @@ const presets={
  valentines:{name:'Valentine’s Day',icon:'💌',secondary:'💗',accent:'#b3386e',background:'#fff0f6',message:'Made with love on Long Island'},
  spring:{name:'Spring',icon:'🌷',secondary:'🌼',accent:'#428469',background:'#eff9f2',message:'Fresh ideas. Custom-made here.'},
  summer:{name:'Summer',icon:'☀️',secondary:'🏖️',accent:'#c17725',background:'#fff9ea',message:'Long Island summer ready'},
- default:{name:'Persen Apparel',icon:'✦',secondary:'✦',accent:'#2563c9',background:'#f3f7fe',message:'Custom apparel, made for you'}
+ default:{name:'Soundside Print Co.',icon:'✦',secondary:'✦',accent:'#C4501E',background:'#FBF8F2',message:'Custom apparel, made for you'}
 };
 const safeHex=(s,backup)=>/^#[0-9a-f]{6}$/i.test(String(s||''))?s:backup;
 function presetFor(input){
@@ -28,7 +28,7 @@ function presetFor(input){
 }
 function palette(campaign){
  const k=campaign?.published===true?presetFor(campaign):'default',base=presets[k];
- const name=campaign?.published===true?String(campaign.title||base.name).trim().slice(0,80):'Persen Apparel';
+ const name=campaign?.published===true?String(campaign.title||base.name).trim().slice(0,80):'Soundside Print Co.';
  return {key:k,name,icon:base.icon,secondary:base.secondary,
   accent:campaign?.published===true?safeHex(campaign.accent,base.accent):presets.default.accent,
   background:campaign?.published===true?safeHex(campaign.background,base.background):presets.default.background,

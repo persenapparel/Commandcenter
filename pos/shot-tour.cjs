@@ -1,7 +1,7 @@
 /* Screenshot tour of every POS screen with fake data (not part of CI). */
 'use strict';
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),{chromium}=require('playwright');
-const OUT=process.argv[2];const root=path.resolve('pos-dist'),types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.png':'image/png','.svg':'image/svg+xml'};
+const OUT=process.argv[2];const root=path.resolve('pos-dist'),types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'};
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost');const file=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));fs.readFile(file,(e,b)=>e?res.writeHead(404).end():res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'}).end(b))});
 const vis=(p,s)=>p.waitForFunction(s=>{const e=document.querySelector(s);return e&&!e.hidden&&e.getClientRects().length>0},s,{timeout:11000});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const local='http://127.0.0.1:'+server.address().port+'/',url='https://persen-pos-staging.pages.dev/';
@@ -24,5 +24,6 @@ const vis=(p,s)=>p.waitForFunction(s=>{const e=document.querySelector(s);return 
  const tile=p.locator('.quick-product:not([disabled])').first();if(await tile.count()){await tile.click();await p.waitForTimeout(500);await shot(p,'09-size-picker');const opt=p.locator('dialog[open] button:not([disabled])').filter({hasNotText:/cancel|close|✕/i}).first();if(await opt.count()){await opt.click().catch(()=>{});await p.waitForTimeout(500)}}
  await p.keyboard.press('Escape').catch(()=>{});await shot(p,'10-cart');
  await p.setViewportSize({width:390,height:844});await shot(p,'11-phone-sales');
+ await p.setViewportSize({width:1194,height:834});const paper=p.locator('#receipt');if(await paper.count()){await p.evaluate(()=>{const r=document.getElementById('receipt');r.hidden=false;r.scrollIntoView()});await p.waitForTimeout(300);await paper.screenshot({path:OUT+'/13-receipt-header.png'}).catch(()=>{})}
  await p.goto(url+'display.html');await p.waitForTimeout(1500);await p.setViewportSize({width:1194,height:834});await shot(p,'12-display');
  console.log('errors:',JSON.stringify(errs));await b.close();server.close()})().catch(e=>{console.error(e);process.exit(1)});

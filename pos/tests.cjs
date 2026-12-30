@@ -124,7 +124,7 @@ test('Published holiday themes use Seasonal Studio palette',()=>{
 });
 test('Unpublished seasonal treatment remains classic',()=>{
  const p=Seasonal.palette({theme:'halloween',published:false});assert.equal(p.active,false);
- assert.equal(p.name,'Persen Apparel');
+ assert.equal(p.name,'Soundside Print Co.');
 });
 test('Unsupported seasonal accent falls back safely',()=>{
  const p=Seasonal.palette({theme:'summer',published:true,accent:'red'});assert.equal(p.accent,'#c17725');

@@ -93,7 +93,7 @@
   const disc=dq.discountAmount>0?`<p class="sub">Standard price ${money(dq.listSubtotal)}</p>${dq.inPersonAmount?`<p class="sub">In-person discount (${dq.inPersonPct}%) −${money(dq.inPersonAmount)}</p>`:''}${dq.extraAmount?`<p class="sub">Discount${dq.extraType==='Percent'?'':''} −${money(dq.extraAmount)}</p>`:''}`:'';
   return `<!doctype html><html><head><meta charset="utf-8"><title>Persen Apparel quote</title><style>
 body{font:14px/1.45 -apple-system,Segoe UI,Arial,sans-serif;color:#111;max-width:720px;margin:24px auto;padding:0 18px}
-h1{font-size:24px;margin:0;color:#0c2547;letter-spacing:.06em}header{border-bottom:4px solid #174eb5;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end}
+h1{font-size:24px;margin:0;color:#112342;letter-spacing:.06em}header{border-bottom:4px solid #bd4a1c;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end}
 table{width:100%;border-collapse:collapse;margin:14px 0}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #ddd;vertical-align:top}th:nth-child(n+2),td:nth-child(n+2){text-align:right}
 small{color:#555}.sub{text-align:right;margin:2px 0}.total{font-size:20px;text-align:right;font-weight:700}.note{color:#444;font-size:12px;margin-top:18px}
 @media print{body{margin:0}}</style></head><body><header><div><h1>PERSEN APPAREL</h1><div>Custom apparel · Long Island, NY · persenapparel.com</div></div><div><strong>QUOTE</strong><br>${esc(date)}</div></header>

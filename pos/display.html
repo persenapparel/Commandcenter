@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#0e2c5c">
-<title>Persen Apparel | Customer Checkout</title>
+<meta name="theme-color" content="#162d54">
+<title>Soundside Print Co. | Customer Checkout</title>
 <link rel="stylesheet" href="pos.css">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="../config.js"></script>
@@ -14,21 +14,21 @@
 <script defer src="pos-experience.js"></script>
 <script defer src="checkout-flow.js"></script>
 <script defer src="display.js"></script>
-<link rel="stylesheet" href="square-look.css"></head>
+<link rel="stylesheet" href="square-look.css"><link rel="icon" href="assets/brand/soundside-mark.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png"><link rel="stylesheet" href="soundside-pos.css"></head>
 <body class="kiosk-body">
 <header class="kiosk-header">
-  <img class="pos-brand-logo" src="assets/persen-logo.png" alt="Persen Apparel logo" onerror="this.hidden=true">
-  <strong>PERSEN <span>APPAREL</span></strong>
+  <img class="pos-brand-logo" src="assets/brand/soundside-mark.svg" alt="Soundside Print Co. logo" onerror="this.hidden=true">
+  <strong>SOUNDSIDE <span>PRINT CO.</span></strong>
   <small>SECURE CUSTOMER DISPLAY</small>
 </header>
 <main class="customer-device customer-wizard">
-<section id="customer-welcome" class="customer-welcome" hidden aria-label="Welcome to Persen Apparel">
+<section id="customer-welcome" class="customer-welcome" hidden aria-label="Welcome to Soundside Print Co.">
   <div class="welcome-orbit welcome-orbit-a" aria-hidden="true"></div>
   <div class="welcome-orbit welcome-orbit-b" aria-hidden="true"></div>
   <div class="welcome-content">
-    <img class="welcome-logo" src="assets/persen-logo.png" alt="Persen Apparel" onerror="this.hidden=true">
+    <img class="welcome-logo" src="assets/brand/soundside-mark.svg" alt="Soundside Print Co." onerror="this.hidden=true">
     <span class="welcome-eyebrow">CUSTOM APPAREL · MADE FOR YOU</span>
-    <h1>Welcome to<br><span>Persen Apparel.</span></h1>
+    <h1>Welcome to<br><span>Soundside Print Co.</span></h1>
     <p class="welcome-description">Custom apparel for your business, school, team, and every special moment.</p>
     <div class="welcome-divider" aria-hidden="true"><span></span> ✦ <span></span></div>
     <p class="welcome-thank-you">Thank you for shopping local!</p>
@@ -37,7 +37,7 @@
   </div>
 </section>
 <section class="panel kiosk-shell" id="kiosk-shell">
-  <div class="experience-overline"><span data-season-icon aria-hidden="true">✦</span><span data-season-label>Persen Apparel</span><span data-season-easter-egg hidden aria-hidden="true"></span></div>
+  <div class="experience-overline"><span data-season-icon aria-hidden="true">✦</span><span data-season-label>Soundside Print Co.</span><span data-season-easter-egg hidden aria-hidden="true"></span></div>
   <div id="seasonal-banner" class="display-season-banner" hidden><strong id="seasonal-banner-title"></strong><p id="seasonal-banner-description"></p></div>
   <div class="kiosk-order-summary">
     <div class="order-summary-head">
@@ -133,7 +133,7 @@
       <p class="step-subtitle">For your business, team, club, school, or an upcoming event?</p>
       <div class="wizard-choice-stack" role="radiogroup" aria-label="Custom apparel interest">
         <label class="wizard-choice"><input type="radio" name="interest" value="yes"><span class="choice-icon">✓</span><span class="choice-copy"><strong>Yes, I'd love more information</strong><small>Tell me about custom apparel</small></span><span class="choice-tick" aria-hidden="true">✓</span></label>
-        <label class="wizard-choice"><input type="radio" name="interest" value="maybe"><span class="choice-icon">?</span><span class="choice-copy"><strong>Maybe in the future</strong><small>I'll keep Persen Apparel in mind</small></span><span class="choice-tick" aria-hidden="true">✓</span></label>
+        <label class="wizard-choice"><input type="radio" name="interest" value="maybe"><span class="choice-icon">?</span><span class="choice-copy"><strong>Maybe in the future</strong><small>I'll keep Soundside Print Co. in mind</small></span><span class="choice-tick" aria-hidden="true">✓</span></label>
         <label class="wizard-choice"><input type="radio" name="interest" value="no"><span class="choice-icon">×</span><span class="choice-copy"><strong>Not right now</strong><small>Thanks for asking!</small></span><span class="choice-tick" aria-hidden="true">✓</span></label>
       </div>
       <p class="step-helper">You can skip this question.</p>
@@ -161,7 +161,7 @@
   </form>
   <div id="waiting-payment" class="kiosk-finished" hidden><span class="finished-icon" aria-hidden="true">⌛</span><h2>Waiting for your cashier</h2><p>Your choices were saved. Please give the cashier your cash. Your order is not finished yet.</p></div>
   <div id="waiting-change" class="kiosk-finished" hidden role="status" aria-live="polite"><span class="finished-icon" aria-hidden="true">💵</span><h2>Cash received</h2><p id="customer-change-message">Please wait while your cashier prepares your change.</p><strong id="customer-change" class="customer-change-amount">$0.00</strong><p>Please collect your change and receipt. Your cashier will finish the order.</p></div>
-  <div id="thanks" class="kiosk-finished" hidden><span class="finished-icon" aria-hidden="true">✓</span><h2>You're all set!</h2><p>Thank you for shopping local with Persen Apparel. Have a great day!</p></div>
+  <div id="thanks" class="kiosk-finished" hidden><span class="finished-icon" aria-hidden="true">✓</span><h2>You're all set!</h2><p>Thank you for shopping local with Soundside Print Co. Have a great day!</p></div>
 </section>
 </main>
 </body>

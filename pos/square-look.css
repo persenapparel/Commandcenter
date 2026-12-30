@@ -5,7 +5,7 @@
    back-office pages (body.sq-page) always use it. */
 body.pos-square,body.sq-page{
  --sq-bg:#f3f4f6;--sq-surface:#fff;--sq-ink:#121417;--sq-muted:#5f6670;--sq-line:#e3e5e9;
- --sq-soft:#f7f8fa;--sq-accent:#1460f2;--sq-good:#11845b;--sq-warn:#a35c00;--sq-radius:14px;
+ --sq-soft:#f9f9f8;--sq-accent:#d65320;--sq-good:#11845b;--sq-warn:#a35c00;--sq-radius:14px;
  background:var(--sq-bg)!important;color:var(--sq-ink);
  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,Arial,sans-serif;
  -webkit-font-smoothing:antialiased;
@@ -30,8 +30,8 @@ body.pos-square input:focus,body.pos-square select:focus,body.sq-page input:focu
 body.pos-square .panel,body.sq-page .surface{background:var(--sq-surface)!important;border:1px solid var(--sq-line)!important;border-radius:var(--sq-radius)!important;box-shadow:none!important}
 body.pos-square .hint,body.sq-page .muted{color:var(--sq-muted)}
 body.pos-square .eyebrow,body.sq-page .eyebrow{color:var(--sq-muted)!important;letter-spacing:.08em}
-body.pos-square dialog,body.sq-page dialog{border:0;border-radius:18px;box-shadow:0 24px 60px rgba(10,14,20,.22)}
-body.pos-square dialog::backdrop{background:rgba(15,18,24,.45);backdrop-filter:blur(2px)}
+body.pos-square dialog,body.sq-page dialog{border:0;border-radius:18px;box-shadow:0 24px 60px rgba(10,14,20,.22}
+body.pos-square dialog::backdrop{background:rgba(15,18,24,.45;backdrop-filter:blur(2px)}
 
 /* ---------- register: top bar ---------- */
 body.pos-square>header{background:#fff!important;color:var(--sq-ink)!important;border-bottom:1px solid var(--sq-line);box-shadow:none}

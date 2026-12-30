@@ -252,7 +252,7 @@ function render(session,preview){
   if(completedSince===null)completedSince=Date.now();
  }else completedSince=null;
  if(Wizard.customerStage(status,completedSince===null?0:Date.now()-completedSince)==='welcome'){
-  showWelcome('Thank you for shopping with Persen Apparel! Ready for the next customer.');
+  showWelcome('Thank you for shopping with Soundside Print Co.! Ready for the next customer.');
   lastStatus=status;
   return;
  }
