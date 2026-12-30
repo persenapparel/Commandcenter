@@ -45,3 +45,13 @@ html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) :focus-
 .kiosk-body:not(.pos-simple-mode) .welcome-logo{border-radius:50%}
 .kiosk-body:not(.pos-simple-mode) .customer-welcome h1{color:#fff}
 .kiosk-body:not(.pos-simple-mode) .customer-welcome h1 span{color:var(--ss-sand)}
+
+/* Polish pass (Dec 30, 2026): finish only, every button keeps its size and place.
+   Home tiles and product tiles read like shop work tickets: sand hairline, navy edge on touch. */
+html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .employee-home-actions button{border:1px solid #E8E0D0;border-left:4px solid #E8E0D0;border-radius:14px;box-shadow:0 1px 0 rgba(20,40,75,.04),0 6px 18px -12px rgba(20,40,75,.25)}
+html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .employee-home-actions button:hover:not(:disabled){border-left-color:var(--ss-orange);background:var(--ss-cream)}
+html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .employee-home-actions strong{font-weight:750;letter-spacing:-.005em}
+html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .quick-product{border:1px solid #E8E0D0;border-radius:14px;background:#fff}
+html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .quick-product:hover:not(:disabled){transform:none;border-color:var(--ss-navy);box-shadow:0 8px 20px -12px rgba(20,40,75,.35)}
+html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .quick-product .quick-name{font-weight:750}
+@media(prefers-reduced-motion:reduce){.employee-home-actions button,.quick-product{transition:none}}
