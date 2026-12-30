@@ -218,8 +218,8 @@ tr.pr-loss td{background:#fff4f2}tr.pr-thin td{background:#fffaf0}
 .pd-state.waiting{background:#fff4dc;color:#8a5a00}.pd-state.signed{background:#dff3e8;color:#1d6b43}.pd-state.void{background:#f3e3e3;color:#8a2020}
 .pd-del{color:#a32020}
 .pd-more{margin:6px 0 10px}.pd-more>summary{cursor:pointer;font-weight:700;color:#334d7a;padding:6px 0}
-.pd-dialog{border:0;border-radius:18px;padding:0;width:min(760px,96vw);max-height:92vh;box-shadow:0 24px 60px rgba(13,26,49,.3}
-.pd-dialog::backdrop{background:rgba(13,26,49,.45}
+.pd-dialog{border:0;border-radius:18px;padding:0;width:min(760px,96vw);max-height:92vh;box-shadow:0 24px 60px rgba(13,26,49,.3)}
+.pd-dialog::backdrop{background:rgba(13,26,49,.45)}
 .pd-close-row{display:flex;justify-content:flex-end;padding:10px 10px 0}
 .pd-body{padding:0 22px 22px}.pd-body h2{margin:0 0 6px}
 .pd-form{display:grid;gap:12px}.pd-form label{display:grid;gap:4px}.pd-form label>span{font-weight:700;font-size:13px;color:#334d7a}

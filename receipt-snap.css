@@ -1,5 +1,5 @@
 /* Snap a receipt card and the bookkeeper screen (makeover phase 1). */
-.rs-overlay{position:fixed;inset:0;z-index:120;background:rgba(10,20,37,.55;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.rs-overlay{position:fixed;inset:0;z-index:120;background:rgba(10,20,37,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px}
 @media(min-width:700px){.rs-overlay{align-items:center}}
 .rs-card{background:#fff;border-radius:18px;box-shadow:0 25px 65px #081b3545;width:min(480px,100%);max-height:calc(100vh - 24px);overflow:auto;padding:18px 18px 20px}
 .rs-top{display:flex;align-items:center;justify-content:space-between;gap:12px}

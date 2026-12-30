@@ -100,13 +100,3 @@ test('phone view and sign-in screen', async () => {
   await s.page.screenshot({ path: shot('10-sign-in.png') });
   await s.close();
 });
-
-test('phone measurements (header height, small buttons) written for review', async () => {
-  const t = await harness.open({ viewport: { width: 390, height: 844 } });
-  const m = {};
-  m.header = await t.page.evaluate(() => { const h = document.querySelector('.owner-header'); const r = h.getBoundingClientRect(); return { h: r.height, kids: [...h.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().height > 30).map((e) => [e.tagName, e.className, Math.round(e.getBoundingClientRect().height), getComputedStyle(e).fontFamily]) }; });
-  await t.go('all-orders'); await t.page.waitForTimeout(800);
-  m.small = await t.page.$$eval('#all-orders-root .ao-card .btn', (bs) => bs.filter((b) => b.getBoundingClientRect().height < 40).map((b) => [b.textContent, b.className, b.parentElement.className, Math.round(b.getBoundingClientRect().height), getComputedStyle(b).fontFamily, getComputedStyle(b).minHeight, getComputedStyle(b).lineHeight]));
-  fs.writeFileSync(shot('measure.json'), JSON.stringify(m, null, 1));
-  await t.close();
-});
