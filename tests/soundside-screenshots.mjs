@@ -39,6 +39,10 @@ test('dashboard, menu and header (desktop)', async () => {
   await t.page.screenshot({ path: shot('01-dashboard-desktop.png') });
   await t.go('invoices'); await settle(t.page);
   await t.page.screenshot({ path: shot('02-invoices-list.png') });
+  for (const [view, name] of [['all-orders', '11-orders'], ['estimates', '12-estimates'], ['quotes', '13-quote-requests'], ['contacts', '14-customers'], ['money', '15-money'], ['stock', '16-stock'], ['tasks', '17-follow-ups'], ['products', '18-products']]) {
+    await t.go(view); await t.page.waitForTimeout(500); await settle(t.page);
+    await t.page.screenshot({ path: shot(name + '.png') });
+  }
   assert.match(await t.page.locator('.owner-logo').innerText(), /Soundside Print Co\./i);
   assert.deepEqual(t.errors, []);
   await t.close();
