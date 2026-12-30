@@ -57,7 +57,6 @@ test('invoice, receipt and Epson ticket print pages', async () => {
     if (!html) continue;
     const p = await t.page.context().newPage();
     await p.setViewportSize({ width: w, height: 900 });
-    await p.goto(harness.base + '/robots.txt');
     await p.setContent(html, { waitUntil: 'load' });
     await settle(p);
     await p.screenshot({ path: shot(name), fullPage: true });

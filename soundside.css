@@ -8,7 +8,7 @@
  --ss-orange:#E4602A;--ss-orange-ink:#C4501E;--ss-orange-dark:#A8431A;
  --ss-display:'Archivo','Arial Black',system-ui,sans-serif;
  --ss-mono:'Space Mono',ui-monospace,Menlo,Consolas,monospace;
- --ss-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+ --ss-body:'Inter',Arial,system-ui,sans-serif;
  --ss-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 10'%3E%3Cpath d='M2 6 C7 1, 12 1, 17 6 S 27 11, 32 6 S 42 1, 47 6 S 55 9, 58 6' fill='none' stroke='%23E4602A' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E");
  --navy:#14284B;--deep:#0B1A33;--blue:#C4501E;--blue2:#E4602A;--ice:#F6F1E6;--bg:#FBF8F2;
  --display:var(--ss-display);--font:var(--ss-body)
@@ -21,7 +21,8 @@
 .owner-loader{font-family:var(--ss-display);font-stretch:125%;color:var(--ss-navy)}
 
 /* Header: navy bar, sand name, orange rule */
-.owner-header{background:var(--ss-navy);color:var(--ss-sand);border-bottom:3px solid var(--ss-orange);box-shadow:0 10px 28px rgba(11,26,51,.18)}
+/* The orange rule is an inset shadow, so the header keeps its old height (pages scroll records to just below it). */
+.owner-header{background:var(--ss-navy);color:var(--ss-sand);box-shadow:inset 0 -3px 0 var(--ss-orange),0 10px 28px rgba(11,26,51,.18)}
 .owner-logo{color:var(--ss-sand)}
 .owner-logo img,.owner-header .owner-logo img{background:transparent;border-radius:50%;object-fit:contain}
 .ss-name{display:flex;flex-direction:column;font-family:var(--ss-display);font-stretch:125%;font-weight:800;font-size:16px;line-height:1.05;letter-spacing:.02em;text-transform:uppercase;color:var(--ss-sand);white-space:nowrap}
@@ -56,7 +57,8 @@
 /* Big numbers use the heading face */
 .owner-body .metric strong{font-family:var(--ss-display);font-stretch:125%;letter-spacing:-.02em}
 
-@media(max-width:560px){
- .ss-name{font-size:13px}
- .ss-name small{font-size:9px;letter-spacing:.18em}
+/* Phones: one short line, so the header stays one row */
+@media(max-width:640px){
+ .ss-name{font-size:12px;letter-spacing:.01em}
+ .ss-name .ss-co,.ss-name small{display:none}
 }

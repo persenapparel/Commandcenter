@@ -1656,7 +1656,7 @@ test('Receipts and estimates: receipt PDF in the classic invoice look; estimates
     await t.page.evaluate(() => { window.__written = ''; window.open = () => ({ document: { write(h) { window.__written += h; }, close() {} } }); });
     await t.page.click('[data-pd="receipt-pdf-r"][data-id="r1"]');
     const html = await t.page.evaluate(() => window.__written);
-    assert.match(html, /RECEIPT/); assert.match(html, /PA-2026-000000001/); assert.match(html, /Balance: \$380\.00/); assert.match(html, /border-bottom:4px solid #174eb5/);
+    assert.match(html, /RECEIPT/); assert.match(html, /PA-2026-000000001/); assert.match(html, /Balance: \$380\.00/); assert.match(html, /border-bottom:4px solid #E4602A/);
     await t.go('estimates');
     await t.page.waitForSelector('.pd-bar [data-pd="approve"][data-id="e1"]');
     const bar = await t.page.textContent('.pd-bar:has([data-id="e1"])');
