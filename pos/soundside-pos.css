@@ -60,3 +60,15 @@ html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .quick-
 html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .quick-product:hover:not(:disabled){transform:none;border-color:var(--ss-navy);box-shadow:0 8px 20px -12px rgba(20,40,75,.35)}
 html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .quick-product .quick-name{font-weight:750}
 @media(prefers-reduced-motion:reduce){.employee-home-actions button,.quick-product{transition:none}}
+
+/* ---- Polish pass 2 (Dec 30): shift sign-in, phone toolbar, focus, motion ---- */
+html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .swivel-shift-dialog{border:0;border-top:6px solid var(--ss-orange);border-radius:20px;box-shadow:0 30px 80px #14284b33}
+html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .swivel-shift-dialog h2{font-family:var(--ss-display);font-stretch:125%;font-weight:800;color:var(--ss-navy);padding-left:52px;min-height:40px;display:flex;align-items:center;background:url(assets/brand/soundside-mark.svg) no-repeat left center/40px 40px}
+html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .swivel-shift-dialog::backdrop{background:#14284b8c;backdrop-filter:blur(3px)}
+@media(max-width:640px){
+ html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .quick-event-label{flex:1 1 100%;display:flex;align-items:center;gap:8px}
+ html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) .quick-event-label select{flex:1;min-width:0;width:100%}
+}
+html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) :focus-visible{outline:3px solid var(--ss-orange);outline-offset:2px}
+::selection{background:#F5C8B3;color:#14284B}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

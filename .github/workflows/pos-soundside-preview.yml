@@ -38,6 +38,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pos-shots"
           node pos/shot-tour.cjs "$RUNNER_TEMP/pos-shots"
+      - name: Print the pictures into the log (temporary, for review)
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/pos-shots" || exit 0
+          for f in *.png; do echo "SHOT-BEGIN $f"; base64 -w 76 "$f"; echo "SHOT-END $f"; done
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v4
