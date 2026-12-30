@@ -43,3 +43,5 @@ html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) :focus-
 
 /* Customer welcome screen */
 .kiosk-body:not(.pos-simple-mode) .welcome-logo{border-radius:50%}
+.kiosk-body:not(.pos-simple-mode) .customer-welcome h1{color:#fff}
+.kiosk-body:not(.pos-simple-mode) .customer-welcome h1 span{color:var(--ss-sand)}
