@@ -59,6 +59,8 @@
     "/stock-match.js",
     "/barcode.js",
     "/stock-boxes.js",
-    "/quote-details.js"
+    "/quote-details.js",
+    "/soundside.css",
+    "/doc-prefix.js"
   ]
 }
