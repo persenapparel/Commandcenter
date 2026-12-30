@@ -14,6 +14,11 @@
  --clean-navy:#14284B;--clean-navy-hover:#1F3A66;--clean-bg:#F7F3EA;--clean-line:#E8E0D0;--clean-soft:#F6F1E6;--clean-muted:#5E6573;
  --sq-ink:#14284B;--sq-accent:#C4501E;--sq-bg:#F7F3EA;--sq-soft:#FBF8F2;--sq-line:#E8E0D0;--sq-muted:#5E6573
 }
+/* clean-look.css sets its colors with :root[...]:not([...]), which outranks the block above; match it so the sand page and navy ink win. Simple mode is left alone. */
+html:root[data-pos-look="clean"]:not([data-pos-appearance="simple"]),html:root[data-pos-appearance="clean"]:not([data-pos-appearance="simple"]){
+ --clean-bg:#F7F3EA;--clean-line:#E8E0D0;--clean-soft:#F6F1E6;--clean-muted:#5E6573;--clean-text:#14284B
+}
+html:root:not([data-pos-appearance="simple"]) body.pos-square,html:root:not([data-pos-appearance="simple"]) body.sq-page{--sq-ink:#14284B;--sq-accent:#C4501E;--sq-bg:#F7F3EA;--sq-soft:#FBF8F2;--sq-line:#E8E0D0;--sq-muted:#5E6573}
 html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode){font-family:var(--ss-body)}
 html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) :is(h1,h2){font-family:var(--ss-display);font-stretch:125%;letter-spacing:-.01em}
 html:root:not([data-pos-appearance="simple"]) body:not(.pos-simple-mode) :is(.eyebrow,.cashier-stage-badge,.experience-overline){font-family:var(--ss-mono);letter-spacing:.14em}
