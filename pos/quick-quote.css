@@ -1,6 +1,6 @@
 /* Quick Quote screen (clean look: white card, Persen navy, big tap targets). */
-.qq-dialog{width:min(980px,96vw);max-height:94vh;border:0;border-radius:18px;padding:0;box-shadow:0 24px 60px rgba(17,35,66,.28;color:#1b1f24;background:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif}
-.qq-dialog::backdrop{background:rgba(10,21,40,.45}
+.qq-dialog{width:min(980px,96vw);max-height:94vh;border:0;border-radius:18px;padding:0;box-shadow:0 24px 60px rgba(17,35,66,.28);color:#1b1f24;background:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif}
+.qq-dialog::backdrop{background:rgba(10,21,40,.45)}
 .qq-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 22px 12px;border-bottom:1px solid #e3e6eb;position:sticky;top:0;background:#fff;z-index:1}
 .qq-eyebrow{font:700 11px/1 Inter,system-ui,sans-serif;letter-spacing:.14em;color:#6b7380}
 .qq-head h2{margin:4px 0 2px;font-size:26px;color:#112342}

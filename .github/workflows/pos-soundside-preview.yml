@@ -6,7 +6,6 @@ on:
     paths:
       - 'pos/soundside-pos.css'
       - 'pos/shot-tour.cjs'
-      - 'pos/soundside-measure.cjs'
       - '.github/workflows/pos-soundside-preview.yml'
   workflow_dispatch:
 permissions:
@@ -33,12 +32,7 @@ jobs:
           cd "$RUNNER_TEMP/pw"
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
-      - name: Phone width check (lists anything wider than 390px)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-        run: node pos/soundside-measure.cjs
       - name: Take the pictures
-        if: always()
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
         run: |

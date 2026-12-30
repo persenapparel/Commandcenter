@@ -47,10 +47,10 @@ h1{margin:6px 0 4px;font-size:30px;color:#112342}
 .st-primary{background:#112342!important;border:1px solid #112342!important;color:#fff!important}
 button{font:inherit}
 .st-card form button,.st-savebar button,.st-dialog button{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid #dfdad0;background:#fff;color:#112342;font-weight:700;cursor:pointer}
-.st-savebar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e3e6eb;padding:12px 16px;display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;box-shadow:0 -6px 20px rgba(17,35,66,.08;z-index:6}
+.st-savebar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e3e6eb;padding:12px 16px;display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;box-shadow:0 -6px 20px rgba(17,35,66,.08);z-index:6}
 .st-savebar span{margin-right:auto;font-weight:650;color:#3b4350}
-.st-dialog{border:0;border-radius:16px;padding:20px;width:min(380px,92vw);box-shadow:0 24px 60px rgba(17,35,66,.3}
-.st-dialog::backdrop{background:rgba(10,21,40,.45}
+.st-dialog{border:0;border-radius:16px;padding:20px;width:min(380px,92vw);box-shadow:0 24px 60px rgba(17,35,66,.3)}
+.st-dialog::backdrop{background:rgba(10,21,40,.45)}
 .st-dialog h2{margin:0 0 6px;color:#112342}
 .st-dialog input{width:100%;min-height:52px;border-radius:12px;border:1px solid #dfdad0;font-size:24px;text-align:center;letter-spacing:.3em}
 .st-dialog-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
