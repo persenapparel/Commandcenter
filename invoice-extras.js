@@ -253,7 +253,7 @@ window.PersenExtras = (() => {
     const ctx = c.getContext('2d'), strokes = []; let cur = null;
     const paint = () => {
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-      ctx.strokeStyle = '#0b1b33'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#0d1a31'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       for (const s of strokes) { ctx.beginPath(); s.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); if (s.length === 1) ctx.lineTo(s[0][0] + 0.1, s[0][1]); ctx.stroke(); }
     };
     const at = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };

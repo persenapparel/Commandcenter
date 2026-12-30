@@ -27,7 +27,7 @@ test('pay page: once signed, paying and the classic PDF buttons show', () => {
 test('classic invoice look: same layout as the original Print / PDF, escaped, PAID stamp and receipt mode', () => {
   const h = CL.html(inv, { paid: 0 });
   assert.match(h, /<h1>INVOICE <\/h1>/); assert.match(h, /Bill to:/); assert.match(h, /Sam &lt;b&gt;/); assert.match(h, /Total: \$200\.00/);
-  assert.match(h, /border-bottom:4px solid #174eb5/, 'original header style');
+  assert.match(h, /border-bottom:4px solid #E4602A/, 'Soundside orange header rule'); assert.match(h, /<strong>SOUNDSIDE PRINT CO\.<\/strong>/, 'Soundside name in the header');
   const r = CL.html(inv, { paid: 200, balance: 0, receipt: true, payments: [{ amount: 200, method: 'venmo', received_on: '2026-12-10' }] });
   assert.match(r, /RECEIPT <span class="stamp">PAID<\/span>/); assert.match(r, /Venmo/); assert.match(r, /Paid in full/);
   assert.match(CL.html({ ...inv, document_type: 'Estimate' }), /ESTIMATE/);

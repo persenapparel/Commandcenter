@@ -63,6 +63,8 @@ jobs:
           sudo systemctl start postgresql.service
           sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/quote_artwork_test.sql 2>&1 | grep -E 'ok|blocked|FAIL|ERROR|PASSED'
           sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/quote_artwork_test.sql 2>&1 | grep -q 'QUOTE ARTWORK: ALL CHECKS PASSED'
+      - name: Invoice number letters (default PA, new numbers only)
+        run: node --test tests/doc-prefix.test.mjs
       - name: Stock helpers (pasted counts, matching an order to stock)
         run: node --test tests/stock-match.test.mjs
       - name: Barcodes, boxes and labels (helpers)
@@ -90,3 +92,17 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
         run: node --test tests/command-center-browser.test.mjs tests/customer-hub.test.mjs tests/money.test.mjs tests/workflow.test.mjs tests/receipt-snap.test.mjs
+      - name: Soundside preview pictures (sample data, fake Supabase)
+        if: always()
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOT_DIR: ${{ runner.temp }}/soundside-shots
+        run: node --test tests/soundside-screenshots.mjs
+      - name: Keep the preview pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soundside-cc-preview
+          path: ${{ runner.temp }}/soundside-shots
+          if-no-files-found: warn
+          retention-days: 14

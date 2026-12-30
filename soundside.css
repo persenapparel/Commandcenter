@@ -1,0 +1,62 @@
+/* Soundside Print Co. look for the Command Center (Dec 30, 2026). Visual only: no data, money or logic.
+   Palette: navy #14284B, sand #EADFC8, orange #E4602A. Orange ink #C4501E is the same orange, darkened
+   so small text and button labels stay readable on white (4.6:1).
+   Fonts: Archivo Expanded for headings, Space Mono for labels, Inter for everything else.
+   Loaded last in index.html, so removing this file and the color remap brings back the old look. */
+:root{
+ --ss-navy:#14284B;--ss-navy-deep:#0B1A33;--ss-sand:#EADFC8;--ss-sand-soft:#F6F1E6;--ss-cream:#FBF8F2;
+ --ss-orange:#E4602A;--ss-orange-ink:#C4501E;--ss-orange-dark:#A8431A;
+ --ss-display:'Archivo','Arial Black',system-ui,sans-serif;
+ --ss-mono:'Space Mono',ui-monospace,Menlo,Consolas,monospace;
+ --ss-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+ --ss-wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 10'%3E%3Cpath d='M2 6 C7 1, 12 1, 17 6 S 27 11, 32 6 S 42 1, 47 6 S 55 9, 58 6' fill='none' stroke='%23E4602A' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E");
+ --navy:#14284B;--deep:#0B1A33;--blue:#C4501E;--blue2:#E4602A;--ice:#F6F1E6;--bg:#FBF8F2;
+ --display:var(--ss-display);--font:var(--ss-body)
+}
+.owner-body{background:var(--ss-cream);color:var(--ss-navy);font-family:var(--ss-body)}
+.owner-body h1,.owner-body h2,.owner-login h1,.cc-page-head h1{font-family:var(--ss-display);font-stretch:125%;font-weight:800;letter-spacing:-.01em}
+.owner-body h3{font-family:var(--ss-display);font-stretch:125%;font-weight:700;letter-spacing:0}
+.owner-body .eyebrow,.owner-body .form-label,.owner-login label{font-family:var(--ss-mono);font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.owner-body .eyebrow{color:var(--ss-orange-ink)}
+.owner-loader{font-family:var(--ss-display);font-stretch:125%;color:var(--ss-navy)}
+
+/* Header: navy bar, sand name, orange rule */
+.owner-header{background:var(--ss-navy);color:var(--ss-sand);border-bottom:3px solid var(--ss-orange);box-shadow:0 10px 28px rgba(11,26,51,.18)}
+.owner-logo{color:var(--ss-sand)}
+.owner-logo img,.owner-header .owner-logo img{background:transparent;border-radius:50%;object-fit:contain}
+.ss-name{display:flex;flex-direction:column;font-family:var(--ss-display);font-stretch:125%;font-weight:800;font-size:16px;line-height:1.05;letter-spacing:.02em;text-transform:uppercase;color:var(--ss-sand);white-space:nowrap}
+.ss-name small{font-family:var(--ss-mono);font-weight:700;font-size:10px;letter-spacing:.24em;color:var(--ss-orange);margin-top:5px}
+.owner-header-right span{color:var(--ss-sand)}
+.owner-header .btn.ghost{background:transparent;color:var(--ss-sand);border-color:rgba(234,223,200,.4)}
+.owner-header .btn.ghost:hover{background:rgba(234,223,200,.12)}
+
+/* Page heading with the Soundside wave under the eyebrow */
+.cc-page-head .eyebrow{display:inline-flex;flex-direction:column;gap:6px}
+.cc-page-head .eyebrow:after{content:'';display:block;width:46px;height:8px;background:var(--ss-wave) no-repeat left center/contain}
+
+/* Buttons and focus */
+.owner-body .btn.primary{background:var(--ss-orange-ink);color:#fff;box-shadow:0 8px 18px rgba(196,80,30,.22)}
+.owner-body .btn.primary:hover{background:var(--ss-orange-dark)}
+.owner-body .btn.dark{background:var(--ss-navy);color:var(--ss-sand)}
+.owner-body .btn.soft{background:var(--ss-sand-soft);color:var(--ss-navy)}
+.owner-body button:focus-visible,.owner-body a:focus-visible,.owner-body input:focus-visible,.owner-body select:focus-visible,.owner-body textarea:focus-visible{outline:3px solid var(--ss-orange);outline-offset:2px}
+
+/* Menu: navy for the page you're on, with an orange edge */
+.cc-side button.active:not(.cc-close),.cc-side button.active:not(.cc-close):hover{background:var(--ss-navy)!important;color:var(--ss-sand)!important;box-shadow:inset 4px 0 0 var(--ss-orange)}
+.cc-side button.cc-top:not(.cc-close){font-family:var(--ss-body)}
+.cc-bottom button{font-family:var(--ss-body)}
+.cc-bottom button.active{color:var(--ss-navy);background:var(--ss-sand-soft);box-shadow:inset 0 3px 0 var(--ss-orange)}
+
+/* Sign-in card */
+.owner-login{border-top:6px solid var(--ss-orange)}
+.owner-login img{display:block}
+.owner-login .eyebrow{display:block;margin-top:16px}
+.owner-login h1{margin-top:6px}
+
+/* Big numbers use the heading face */
+.owner-body .metric strong{font-family:var(--ss-display);font-stretch:125%;letter-spacing:-.02em}
+
+@media(max-width:560px){
+ .ss-name{font-size:13px}
+ .ss-name small{font-size:9px;letter-spacing:.18em}
+}

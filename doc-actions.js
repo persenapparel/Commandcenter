@@ -148,13 +148,13 @@ window.PersenDocs=(()=>{
   if(a==='del-line'){const rows=document.querySelectorAll('#pd-lines .pd-line');if(rows.length>1)b.closest('.pd-line').remove();return updateTotal()}
   if(a==='receipt-pdf-r'){const r=(CC().data().receipts||[]).find(x=>x.id===b.dataset.id);if(!r)return CC().toast('Receipt not found. Refresh and try again.');
    const doc={invoice_number:r.document_number,document_type:'Invoice',status:'Paid',customer_name:r.customer_name,customer_email:r.customer_email,line_items:r.line_items,subtotal:r.subtotal,discount_amount:r.discount_amount,shipping:r.shipping,tax_amount:r.tax_amount,total:r.total,created_at:r.payment_date||r.created_at,public_notes:''};
-   if(!window.PersenClassic?.open(doc,{logo:new URL('assets/persen-logo.png',location.href).href,paid:r.total_paid,balance:r.balance_due,receipt:true,payments:[{amount:r.payment_amount,method:r.payment_method,received_on:r.payment_date}]}))CC().toast('Please allow pop-ups to open the PDF.');return}
+   if(!window.PersenClassic?.open(doc,{logo:new URL('assets/brand/soundside-mark.svg',location.href).href,paid:r.total_paid,balance:r.balance_due,receipt:true,payments:[{amount:r.payment_amount,method:r.payment_method,received_on:r.payment_date}]}))CC().toast('Please allow pop-ups to open the PDF.');return}
   if(!inv)return CC().toast('Not found. Refresh and try again.');
   if(a==='approve')return show(approveView(inv));
   if(a==='send')return openSend(inv);
   if(a==='edit'){show(editView(inv));return updateTotal()}
   if(a==='delete')return show(deleteView(inv));
-  if(a==='receipt-pdf'){const pays=paidFor(inv),paid=pays.reduce((n,p)=>n+Number(p.amount||0),0);if(!window.PersenClassic?.open(inv,{logo:new URL('assets/persen-logo.png',location.href).href,paid,balance:CC().balance(inv),payments:pays,receipt:true}))CC().toast('Please allow pop-ups to open the PDF.');return}
+  if(a==='receipt-pdf'){const pays=paidFor(inv),paid=pays.reduce((n,p)=>n+Number(p.amount||0),0);if(!window.PersenClassic?.open(inv,{logo:new URL('assets/brand/soundside-mark.svg',location.href).href,paid,balance:CC().balance(inv),payments:pays,receipt:true}))CC().toast('Please allow pop-ups to open the PDF.');return}
   const f=document.getElementById('pd-send');
   if(a==='gmail'&&f){const u='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(f.elements.to.value)+'&su='+encodeURIComponent(f.elements.subject.value)+'&body='+encodeURIComponent(f.elements.body.value);if(!window.open(u,'_blank','noopener'))CC().toast('Allow pop-ups to open Gmail.');return}
   if(a==='copy-link'&&f){try{await navigator.clipboard.writeText(f.elements.url.value);CC().toast('Link copied.')}catch(_){f.elements.url.select();CC().toast('Press Copy on your keyboard to copy the link.')}return}
