@@ -20,7 +20,7 @@ function tables() {
   const t = sampleData();
   t.cc_pricing = [{ key: 'settings', value: { inhouse: { labor: 2.25, supplies: 0.25 }, minProfit: 6, roundTo: 0.5 } }];
   t.quote_requests = [{
-    id: 'shop-1111-2222', user_id: OWNER_ID, name: 'Sample Customer', email: 'sam@example.com', category: 'Shop order', quantity: 13, status: 'New', created_at: '2026-12-31T15:00:00Z',
+    id: 'shop-1111-2222', user_id: OWNER_ID, name: 'Sample Customer', email: 'sam@example.com', category: 'Shop order', quantity: 13, status: 'New', created_at: '2026-12-31T15:00:00Z', contact_phone: '5555550100', sms_consent: true,
     details: 'Shop order from the website (estimated prices, not charged).\n1. Heavy Blend Hoodie (premium) | Navy | S×2, M×10, 2XL×1',
     design_summary: {
       kind: 'shop_order', estimated_total: 416.9, all_priced: true, pricing_version: 'placeholder-2026-12-31', fulfillment: 'Local pickup', needed_by: '2027-01-20',
@@ -172,6 +172,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       assert.match(text, /SHOP ORDER/);
       assert.match(text, /\$416\.90/);
       assert.match(text, /Not charged/);
+      assert.match(await t.page.locator('.sp-sms').first().innerText(), /TEXT WHEN READY/);
       assert.match(text, /M × 10/);
       await shop.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await shot(t.page, `cc-${tag}-shop-order`);
