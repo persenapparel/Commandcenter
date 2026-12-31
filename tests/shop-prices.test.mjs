@@ -28,6 +28,12 @@ function tables() {
         estimate: { each_before_size_fees: 31.88, quantity_savings_pct: 5, size_fees: 2.5, line_total: 416.94, prints: [{ side: 'front', size: 'small', add_on: 0 }, { side: 'back', size: 'full', add_on: 5 }] }, files: [] }],
     },
   }];
+  t.quote_requests.push({
+    id: 'grp-3333-4444', user_id: OWNER_ID, name: 'Coach Sam', email: 'coach@example.com', category: 'Group order', quantity: 3, status: 'New', created_at: '2026-12-31T16:00:00Z',
+    details: 'Group order "Rocky Tigers 12U" from the website (estimated prices, not charged).',
+    design_summary: { kind: 'group_order', group_title: 'Rocky Tigers 12U', estimated_total: 52.5, all_priced: true, items: [{ product: 'Essential T-Shirt', color_name: 'Navy', sizes: { M: 1, L: 2 }, print_locations: ['Front'], estimate: { each_before_size_fees: 17.5, line_total: 52.5, prints: [] }, files: [] }],
+      roster: [{ name: 'Jamie R', size: 'M', quantity: 1, number: '7', name_on_back: '' }, { name: 'Alex P', size: 'L', quantity: 2, number: '12', name_on_back: '' }] },
+  });
   return t;
 }
 
@@ -72,19 +78,42 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
     } finally { await t.close(); }
   });
 
+  test(`group order in the quote inbox shows who's in and makes a draft invoice (${tag})`, async () => {
+    const t = await harness.open({ tables: tables(), viewport });
+    try {
+      await t.go('quotes');
+      const panel = t.page.locator('.sp-order', { hasText: 'GROUP ORDER' });
+      await panel.waitFor();
+      const text = await panel.innerText();
+      assert.match(text, /Rocky Tigers 12U/);
+      assert.match(text, /2 people/);
+      await panel.locator('.sp-roster > summary').click();
+      assert.match(await panel.innerText(), /Jamie R/);
+      await panel.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await shot(t.page, `cc-${tag}-group-order`);
+      await panel.locator('button[data-sp="invoice"]').click();
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'insert' && c.table === 'business_invoices'));
+      const [w] = await t.writes('insert', 'business_invoices');
+      assert.deepEqual(w.payload.line_items.map((l) => [l.size, l.quantity, l.unit_price]), [['M', 1, 17.5], ['L', 2, 17.5]]);
+      assert.match(w.payload.public_notes, /Website group order grp-3333/);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.close(); }
+  });
+
   test(`shop order in the quote inbox makes a draft invoice (${tag})`, async () => {
     const t = await harness.open({ tables: tables(), viewport });
     try {
       await t.go('quotes');
-      await t.page.waitForSelector('.sp-order');
-      const text = await t.page.locator('.sp-order').innerText();
+      const shop = t.page.locator('.sp-order', { hasText: 'SHOP ORDER' });
+      await shop.waitFor();
+      const text = await shop.innerText();
       assert.match(text, /SHOP ORDER/);
       assert.match(text, /\$416\.90/);
       assert.match(text, /Not charged/);
       assert.match(text, /M × 10/);
-      await t.page.evaluate(() => document.querySelector('.sp-order').scrollIntoView({ block: 'center' }));
+      await shop.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await shot(t.page, `cc-${tag}-shop-order`);
-      await t.page.click('button[data-sp="invoice"]');
+      await shop.locator('button[data-sp="invoice"]').click();
       await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'insert' && c.table === 'business_invoices'));
       const [w] = await t.writes('insert', 'business_invoices');
       const inv = w.payload;

@@ -14,3 +14,4 @@
 .sp-grid label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px}
 .sp-grid input[type=number]{width:84px;border:1px solid #d9dee8;border-radius:8px;padding:6px 8px;font-weight:700}
 .sp-order{margin:10px 0;display:grid;gap:10px}
+.sp-roster{margin-top:4px}.sp-roster>summary{cursor:pointer;font-weight:800;padding:6px 0}
