@@ -80,3 +80,35 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
     } finally { await t.close(); }
   });
 }
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+  const tag = viewport.width < 700 ? 'phone' : 'desktop';
+  test(`reviews & instagram: rating badge and picked posts (${tag})`, async () => {
+    const t0 = tables();
+    t0.site_content = [...(t0.site_content || []), { key: 'instagram_posts_v1', value: JSON.stringify([{ id: 'p1', link: 'https://www.instagram.com/p/AAA/', imageUrl: 'https://example.invalid/a.png', caption: 'Fishing club back print', published: true }]) }];
+    const t = await harness.open({ tables: t0, viewport });
+    try {
+      await t.go('social');
+      await t.page.waitForSelector('#sc-rating');
+      assert.match(await t.page.textContent('#sc-root'), /Fishing club back print/, 'saved post listed');
+      await t.page.fill('#sc-rating input[name="rating"]', '4.9');
+      await t.page.fill('#sc-rating input[name="count"]', '23');
+      await t.page.click('#sc-rating button[type="submit"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'upsert' && c.payload[0].key === 'google_rating_v1'));
+      const r = JSON.parse((await calls(t.page, 'upsert', 'site_content')).find((p) => p[0].key === 'google_rating_v1')[0].value);
+      assert.deepEqual([r.rating, r.count], [4.9, 23]);
+      await t.page.fill('#sc-ig input[name="link"]', 'https://www.instagram.com/p/BBB123/');
+      await t.page.setInputFiles('#sc-ig input[name="pic"]', { name: 'post.png', mimeType: 'image/png', buffer: PNG });
+      await t.page.fill('#sc-ig input[name="caption"]', 'New hoodies');
+      await shot(t.page, `cc-social-${tag}`);
+      await t.page.click('#sc-ig button[type="submit"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'upsert' && c.payload[0].key === 'instagram_posts_v1'));
+      assert.match((await calls(t.page, 'upload', 'site-photos'))[0].path, /^site\/ig-/);
+      const posts = JSON.parse((await calls(t.page, 'upsert', 'site_content')).find((p) => p[0].key === 'instagram_posts_v1')[0].value);
+      assert.equal(posts.length, 2); assert.equal(posts[0].link, 'https://www.instagram.com/p/BBB123/'); assert.equal(posts[0].published, true);
+      const wide = await t.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(wide <= 2, `no sideways scroll (${wide}px)`);
+    } finally { await t.close(); }
+  });
+}
