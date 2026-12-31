@@ -117,7 +117,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
   const tag = viewport.width < 700 ? 'phone' : 'desktop';
   test(`spirit stores: create a store and see orders by batch (${tag})`, async () => {
     const t0 = tables();
-    t0.site_content = [...(t0.site_content || []), { key: 'spirit_stores_v1', value: JSON.stringify([{ slug: 'rp-lacrosse', name: 'Rocky Lacrosse', org: 'Youth lacrosse', accent: '#7a1f2b', batches: ['2027-02-15'], items: [{ id: 'tee', price: 18 }], published: true }]) }];
+    t0.site_content = [...(t0.site_content || []), { key: 'spirit_stores_v1', value: JSON.stringify([{ slug: 'rp-lacrosse', code: 'Xy7Kq2Lm9Pw4', name: 'Rocky Lacrosse', org: 'Youth lacrosse', accent: '#7a1f2b', batches: ['2027-02-15'], items: [{ id: 'tee', price: 18 }], published: true }]) }];
     t0.quote_requests = [...t0.quote_requests,
       { id: 'sp-1', name: 'Parent A', email: 'a@example.com', status: 'New', created_at: '2026-12-31T10:00:00Z', design_summary: { kind: 'spirit_order', store: 'rp-lacrosse', batch: '2027-02-15', estimated_total: 36, items: [{ product: 'Essential T-Shirt', sizes: { M: 2 } }] } },
       { id: 'sp-2', name: 'Parent B', email: 'b@example.com', status: 'New', created_at: '2026-12-31T11:00:00Z', design_summary: { kind: 'spirit_order', store: 'rp-lacrosse', batch: '2027-02-15', estimated_total: 18, items: [{ product: 'Essential T-Shirt', sizes: { M: 1, L: 1 } }] } }];
@@ -138,6 +138,8 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       const list = JSON.parse((await calls(t.page, 'upsert', 'site_content')).find((p) => p[0].key === 'spirit_stores_v1')[0].value);
       assert.equal(list.length, 2);
       assert.deepEqual([list[1].slug, list[1].batches, list[1].items[0].price, list[1].published], ['miller-place-band', ['2027-03-01', '2027-05-01'], 35, true]);
+      assert.match(list[1].code, /^[A-Za-z0-9]{12}$/, 'new store gets a private code');
+      assert.match(await t.page.textContent('#sp-root'), /#\/spirit\/[A-Za-z0-9]{12}/, 'private link shown to copy');
     } finally { await t.close(); }
   });
 }
