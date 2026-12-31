@@ -12,3 +12,4 @@
 .rw-off{padding:14px;border-radius:12px;background:#fff6e8;border:1px solid #f0d3a8}
 .sc-setup{margin-top:12px}.sc-setup summary{cursor:pointer;font-weight:600;font-size:13px}
 .sc-posts{display:grid;gap:10px;margin-top:10px}.sc-post{display:flex;gap:10px;align-items:center}.sc-post img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none}.sc-post>div{min-width:0}.sc-post small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc-btns{display:flex;gap:6px;margin-top:6px}
+.spirit-form textarea{width:100%;font-family:monospace}.spirit-form .rw-table input[type=number]{width:80px}.spirit-form .rw-table input:not([type]){width:140px}

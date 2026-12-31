@@ -112,3 +112,32 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
     } finally { await t.close(); }
   });
 }
+
+for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+  const tag = viewport.width < 700 ? 'phone' : 'desktop';
+  test(`spirit stores: create a store and see orders by batch (${tag})`, async () => {
+    const t0 = tables();
+    t0.site_content = [...(t0.site_content || []), { key: 'spirit_stores_v1', value: JSON.stringify([{ slug: 'rp-lacrosse', name: 'Rocky Lacrosse', org: 'Youth lacrosse', accent: '#7a1f2b', batches: ['2027-02-15'], items: [{ id: 'tee', price: 18 }], published: true }]) }];
+    t0.quote_requests = [...t0.quote_requests,
+      { id: 'sp-1', name: 'Parent A', email: 'a@example.com', status: 'New', created_at: '2026-12-31T10:00:00Z', design_summary: { kind: 'spirit_order', store: 'rp-lacrosse', batch: '2027-02-15', estimated_total: 36, items: [{ product: 'Essential T-Shirt', sizes: { M: 2 } }] } },
+      { id: 'sp-2', name: 'Parent B', email: 'b@example.com', status: 'New', created_at: '2026-12-31T11:00:00Z', design_summary: { kind: 'spirit_order', store: 'rp-lacrosse', batch: '2027-02-15', estimated_total: 18, items: [{ product: 'Essential T-Shirt', sizes: { M: 1, L: 1 } }] } }];
+    const t = await harness.open({ tables: t0, viewport });
+    try {
+      await t.go('spirit');
+      await t.page.waitForSelector('[data-sp="new"]');
+      assert.match(await t.page.textContent('#sp-root'), /Batch 2027-02-15 · 2 orders/, 'orders grouped by batch');
+      assert.match(await t.page.textContent('#sp-root'), /Essential T-Shirt: M×3, L×1/, 'sizes added up for the batch');
+      await t.page.click('[data-sp="new"]');
+      await t.page.fill('#sp-store input[name="name"]', 'Miller Place Band');
+      await t.page.fill('#sp-store textarea[name="batches"]', '2027-03-01\n2027-05-01');
+      await t.page.check('#sp-store input[name="on_hoodie"]'); await t.page.fill('#sp-store input[name="price_hoodie"]', '35');
+      await t.page.check('#sp-store input[name="published"]');
+      await shot(t.page, `cc-spirit-${tag}`);
+      await t.page.click('#sp-store button[type="submit"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'upsert' && c.payload[0].key === 'spirit_stores_v1'));
+      const list = JSON.parse((await calls(t.page, 'upsert', 'site_content')).find((p) => p[0].key === 'spirit_stores_v1')[0].value);
+      assert.equal(list.length, 2);
+      assert.deepEqual([list[1].slug, list[1].batches, list[1].items[0].price, list[1].published], ['miller-place-band', ['2027-03-01', '2027-05-01'], 35, true]);
+    } finally { await t.close(); }
+  });
+}
