@@ -1,0 +1,98 @@
+// Web shop prices page and website shop orders in the quote inbox.
+// Run: node --test tests/shop-prices.test.mjs   (needs Playwright + Chromium)
+// Uses the FAKE Supabase client from tests/helpers/command-center-harness.mjs; no real data is read or written.
+// Set SHOP_SHOTS_LOG=1 to print screenshots to the log as "SHOT name base64" lines.
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { startHarness, sampleData, OWNER_ID } from './helpers/command-center-harness.mjs';
+
+let harness;
+before(async () => { harness = await startHarness(); });
+after(async () => { await harness?.close(); });
+
+async function shot(page, name) {
+  if (!process.env.SHOP_SHOTS_LOG) return;
+  const buf = await page.screenshot({ fullPage: false });
+  console.log(`SHOT ${name} ${buf.toString('base64')}`);
+}
+
+function tables() {
+  const t = sampleData();
+  t.cc_pricing = [{ key: 'settings', value: { inhouse: { labor: 2.25, supplies: 0.25 }, minProfit: 6, roundTo: 0.5 } }];
+  t.quote_requests = [{
+    id: 'shop-1111-2222', user_id: OWNER_ID, name: 'Sample Customer', email: 'sam@example.com', category: 'Shop order', quantity: 13, status: 'New', created_at: '2026-12-31T15:00:00Z',
+    details: 'Shop order from the website (estimated prices, not charged).\n1. Heavy Blend Hoodie (premium) | Navy | S×2, M×10, 2XL×1',
+    design_summary: {
+      kind: 'shop_order', estimated_total: 416.9, all_priced: true, pricing_version: 'placeholder-2026-12-31', fulfillment: 'Local pickup', needed_by: '2027-01-20',
+      items: [{ product: 'Heavy Blend Hoodie', option: 'premium', color: '#14284b', color_name: 'Navy', sizes: { S: 2, M: 10, '2XL': 1 }, print_locations: ['Front', 'Back'],
+        estimate: { each_before_size_fees: 31.88, quantity_savings_pct: 5, size_fees: 2.5, line_total: 416.94, prints: [{ side: 'front', size: 'small', add_on: 0 }, { side: 'back', size: 'full', add_on: 5 }] }, files: [] }],
+    },
+  }];
+  return t;
+}
+
+for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+  const tag = viewport.width < 700 ? 'phone' : 'desktop';
+
+  test(`web shop prices: cheapest blank, calculator price and publish (${tag})`, async () => {
+    const t = await harness.open({ tables: tables(), viewport });
+    try {
+      await t.go('shop-prices');
+      await t.page.waitForSelector('#sp-form');
+      const rows = await t.page.$$eval('#sp-form tr[data-sp-row]', (r) => r.map((x) => x.dataset.spRow));
+      assert.equal(rows.length, 14, 'one row per website garment');
+      const teeBlank = await t.page.$eval('select[name="blank_tee"]', (s) => s.options[s.selectedIndex].text);
+      assert.match(teeBlank, /cheapest/, 'cheapest blank picked first');
+      assert.match(teeBlank, /Gildan 5000/, 'cheapest tee in the starting list');
+      assert.equal(await t.page.inputValue('input[name="base_tee"]'), '15', 'starts from the website starting price');
+      await shot(t.page, `cc-${tag}-shop-prices`);
+      await t.page.click('button[data-sp="use-calc"]');
+      const filled = Number(await t.page.inputValue('input[name="base_tee"]'));
+      assert.ok(filled > 5 && filled < 40, `calculator price filled in (${filled})`);
+      await t.page.selectOption('select[name="blank_hoodie"]', 'g18500');
+      assert.equal(await t.page.inputValue('select[name="blank_hoodie"]'), 'g18500', 'blank choice kept after redraw');
+      await t.page.fill('input[name="z_2XL"]', '3');
+      await t.page.click('button[data-sp="publish"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'upsert' && c.table === 'site_content'));
+      const [w] = await t.writes('upsert', 'site_content');
+      const row = w.payload[0];
+      assert.equal(row.key, 'shop_pricing_v1');
+      const v = JSON.parse(row.value);
+      assert.equal(v.base.tee, filled);
+      assert.equal(v.sizeFee['2XL'], 3);
+      assert.equal(v.blanks.hoodie, 'Gildan 18500 Heavy Blend Hoodie');
+      assert.deepEqual(v.options, [['tee', 'premium-tee'], ['hoodie', 'hoodie-heavy']]);
+      assert.ok(t.dialogs.some((d) => /Nobody is charged online/.test(d)), 'asks before publishing');
+      const overflow = await t.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(overflow <= 1, `page is ${overflow}px wider than the screen`);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.close(); }
+  });
+
+  test(`shop order in the quote inbox makes a draft invoice (${tag})`, async () => {
+    const t = await harness.open({ tables: tables(), viewport });
+    try {
+      await t.go('quotes');
+      await t.page.waitForSelector('.sp-order');
+      const text = await t.page.locator('.sp-order').innerText();
+      assert.match(text, /SHOP ORDER/);
+      assert.match(text, /\$416\.90/);
+      assert.match(text, /Not charged/);
+      assert.match(text, /M × 10/);
+      await t.page.evaluate(() => document.querySelector('.sp-order').scrollIntoView({ block: 'center' }));
+      await shot(t.page, `cc-${tag}-shop-order`);
+      await t.page.click('button[data-sp="invoice"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'insert' && c.table === 'business_invoices'));
+      const [w] = await t.writes('insert', 'business_invoices');
+      const inv = w.payload;
+      assert.equal(inv.status, 'Draft');
+      assert.equal(inv.customer_email, 'sam@example.com');
+      assert.equal(inv.contact_id, 'c1', 'matched to the saved customer');
+      assert.deepEqual(inv.line_items.map((l) => [l.size, l.quantity, l.unit_price]), [['S', 2, 31.88], ['M', 10, 31.88], ['XXL', 1, 34.38]]);
+      assert.equal(inv.total, 416.94);
+      assert.match(inv.public_notes, /Website shop order shop-111/);
+      assert.ok(t.dialogs.some((d) => /Nothing is sent or charged/.test(d)), 'asks before making the draft');
+      assert.deepEqual(t.errors, []);
+    } finally { await t.close(); }
+  });
+}

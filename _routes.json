@@ -59,6 +59,8 @@
     "/stock-match.js",
     "/barcode.js",
     "/stock-boxes.js",
-    "/quote-details.js"
+    "/quote-details.js",
+    "/shop-prices.js",
+    "/shop-prices.css"
   ]
 }

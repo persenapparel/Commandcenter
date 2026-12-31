@@ -1,0 +1,16 @@
+/* Web shop prices + shop orders (Dec 31). */
+.sp-table td{vertical-align:middle}
+.sp-table td small,.sp-order-table td small{display:block;font-size:11px;opacity:.7;margin-top:2px}
+.sp-table .sp-num{white-space:nowrap;font-weight:700}
+.sp-blank{min-width:220px;max-width:320px}
+.sp-tag{display:inline-block;margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:#14284b;color:#fff;border-radius:5px;padding:2px 6px;vertical-align:middle}
+.sp-price{display:inline-flex;align-items:center;gap:4px;border:1px solid #d9dee8;border-radius:10px;padding:4px 8px;background:#fff}
+.sp-price input{width:76px;border:0;font-size:15px;font-weight:800;background:transparent}
+.sp-price.sp-low{border-color:#d99a2b;background:#fff8ea}
+.sp-warn{display:block;color:#9a5b00;font-size:11px;font-weight:700;margin-top:3px}
+.sp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:16px}
+.sp-grid fieldset{border:1px solid #e3e7ef;border-radius:14px;padding:12px 14px;margin:0;display:grid;gap:8px}
+.sp-grid legend{font-weight:800;padding:0 6px}
+.sp-grid label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px}
+.sp-grid input[type=number]{width:84px;border:1px solid #d9dee8;border-radius:8px;padding:6px 8px;font-weight:700}
+.sp-order{margin:10px 0;display:grid;gap:10px}
