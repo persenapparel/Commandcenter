@@ -41,11 +41,11 @@ window.PersenShopPrices=(()=>{
  const calc=(s,g,q,ids)=>{try{return P().quote(s,g.id,q,ids)?.price??null}catch(_){return null}};
  async function load(){
   try{
-   const [a,b]=await Promise.all([PA.db.from('cc_pricing').select('key,value'),PA.db.from('site_content').select('key,value,updated_at').eq('key',KEY)]);
+   const [a,b]=await Promise.all([PA.db.from('cc_pricing').select('key,value'),PA.db.from('site_content').select('key,value,updated_at').in('key',[KEY,'venmo_username'])]);
    if(a.error)throw a.error;if(b.error)throw b.error;
    state.settings=(a.data||[]).find(r=>r.key==='settings')?.value||null;
    const row=(b.data||[]).find(r=>r.key===KEY);let v=row?.value;if(typeof v==='string'){try{v=JSON.parse(v)}catch(_){v=null}}
-   state.site=v&&typeof v==='object'?v:null;state.published=row?.updated_at||null;state.where='account';state.issue='';
+   state.site=v&&typeof v==='object'?v:null;state.venmo=String((b.data||[]).find(r=>r.key==='venmo_username')?.value||'');state.published=row?.updated_at||null;state.where='account';state.issue='';
   }catch(e){state.where='';state.issue=String(e?.message||e).slice(0,160)}
   state.loaded=true;
  }
@@ -74,6 +74,7 @@ window.PersenShopPrices=(()=>{
    <p class="owner-mini">The first small print (like a left chest) is in the "from" price.</p></fieldset>
   <fieldset><legend>Bigger sizes (per piece, never discounted)</legend>${['2XL','3XL','4XL'].map(z=>`<label><span>${z}</span><input name="z_${z}" type="number" min="0" max="100" step="0.5" value="${site.sizeFee[z]??0}"></label>`).join('')}<p class="owner-mini">Your Pricing page uses ${esc(['XXL','XXXL','XXXXL'].map((z,i)=>['2XL','3XL','4XL'][i]+' +'+usd(s.ups?.[z])).join(' · '))}.</p></fieldset>
   <fieldset><legend>Quantity savings (same design)</legend>${site.breaks.map((b,i)=>`<label><span>${i===0?'1+ pieces':esc(b[0])+'+ pieces'} · % off</span><input type="hidden" name="bmin_${i}" value="${esc(b[0])}"><input name="b_${i}" type="number" min="0" max="60" step="1" value="${esc(b[1])}"${i===0?' readonly':''}></label>`).join('')}<p class="owner-mini">Comes off the garment and print, not the size fees.</p></fieldset></div></form>
+  <form id="sp-venmo" class="sp-venmo"><fieldset><legend>Venmo for team stores</legend><p class="owner-mini">Players who pick Venmo see this name. Leave it empty and they're told you'll send it.</p><label><span>Your Venmo username</span><span class="sp-at">@<input name="venmo" maxlength="30" value="${esc(state.venmo||'')}" placeholder="username" autocomplete="off" spellcheck="false"></span></label><button type="button" class="btn ghost sm" data-sp="save-venmo">Save Venmo name</button></fieldset></form>
   </section>`;
  }
  function read(){
@@ -95,6 +96,8 @@ window.PersenShopPrices=(()=>{
    const {error}=await PA.db.from('site_content').upsert([{key:KEY,value:JSON.stringify(value),updated_at:now}],{onConflict:'key'});
    if(error)throw error;state.site=value;state.published=now;CC().toast('Web shop prices published.');draw();return}
   if(a==='invoice')return makeInvoice(btn.dataset.id);
+  if(a==='save-venmo'){const v=String(document.querySelector('#sp-venmo input[name="venmo"]')?.value||'').trim().replace(/^@/,'');if(v&&!/^[A-Za-z0-9_-]{5,30}$/.test(v))return CC().toast('A Venmo username is 5 to 30 letters, numbers, dashes or underscores.');if(!confirm(v?'Show @'+v+' to players who pick Venmo?':'Remove the Venmo name from the website?'))return;const {error}=await PA.db.from('site_content').upsert([{key:'venmo_username',value:v,updated_at:new Date().toISOString()}],{onConflict:'key'});if(error)throw error;state.venmo=v;CC().toast(v?'Venmo name saved.':'Venmo name removed.');return}
+  if(a==='team-price'){const id=btn.dataset.id,el=document.querySelector(`input[data-team-price="${CSS.escape(id)}"]`),v=Number(el?.value);if(!Number.isFinite(v)||v<0||v>1000)return CC().toast('Check the price.');const {error}=await PA.db.rpc('group_order_set_price',{p_group:id,p_price:Math.round(v*100)/100,p_size_fees:null});if(error)throw error;CC().toast('Price saved. Players now see '+usd(v)+' each.');await loadTeams();return drawTeams()}
   if(a==='copy-roster'){const q=(CC().data().quotes||[]).find(x=>x.id===btn.dataset.id),r=q?.design_summary?.roster||[];const text=['Name\tSize\tQty\tNumber\tBack',...r.map(x=>[x.name,x.size,x.quantity,x.number||'',x.name_on_back||''].join('\t'))].join('\n');try{await navigator.clipboard.writeText(text);CC().toast('List copied. Paste it into a sheet.')}catch(_){CC().toast('Copy is blocked in this browser.')}return}
  }
  // ---------- shop orders in the quote inbox ----------
@@ -121,13 +124,26 @@ window.PersenShopPrices=(()=>{
   const {error}=await PA.db.from('business_invoices').insert(inv);if(error)throw error;
   CC().toast('Draft invoice '+inv.invoice_number+' made for '+inv.customer_name+'. Check it, then send it when you approve.');await CC().refresh();CC().go('invoices');
  }
+
+ // ---------- team stores (open group orders) in the quote inbox ----------
+ let teams={state:'idle',list:[]};
+ async function loadTeams(){try{const g=await PA.db.from('group_orders').select('id,title,organizer_name,status,closes_on,price_each,size_fees,design,quote_id,created_at').order('created_at',{ascending:false});if(g.error)throw g.error;const ids=(g.data||[]).map(x=>x.id);let e={data:[]};if(ids.length){e=await PA.db.from('group_order_entries').select('id,group_order_id,person_name,size,quantity,player_number,name_on_back,pay_method,paid,paid_at,created_at').in('group_order_id',ids);if(e.error)throw e.error}teams={state:'ready',list:(g.data||[]).map(x=>({...x,entries:(e.data||[]).filter(y=>y.group_order_id===x.id)}))}}catch(err){const m=String(err?.message||err);teams={state:/group_order|does not exist|schema cache/i.test(m)||err?.code==='42P01'||err?.code==='PGRST205'?'off':'error',list:[],msg:m.slice(0,160)}}}
+ const amountOf=(g,e)=>g.price_each==null?null:r2((num(g.price_each)+num((g.size_fees||{})[e.size]))*(num(e.quantity,1)||1));
+ function teamCard(g){let owed=0,paid=0;for(const e of g.entries){const a=amountOf(g,e)||0;owed+=a;if(e.paid)paid+=a}const pieces=g.entries.reduce((n,e)=>n+(num(e.quantity,1)||1),0);
+  return `<article class="sp-team" data-team="${esc(g.id)}"><div class="owner-row"><div><h3>${esc(g.title)}</h3><p>${esc(g.organizer_name||'Organizer')} · ${esc(g.design?.product||'')}${g.design?.color_name?' · '+esc(g.design.color_name):''} · ${pieces} pieces · ${esc(g.status==='Sent'?'Sent to you':g.status==='Open'?'Taking sizes':'Closed')}${g.closes_on?' · last day '+esc(g.closes_on):''}</p></div><div class="sp-team-money"><span>Collected <b>${usd(paid)}</b></span><span>Still owed <b>${usd(Math.max(0,owed-paid))}</b></span></div></div>
+  <div class="owner-actions"><label class="owner-mini">PRICE EACH (ESTIMATE PLAYERS SEE) <span class="sp-price"><span>$</span><input type="number" min="0" max="1000" step="0.5" data-team-price="${esc(g.id)}" value="${g.price_each??''}"></span></label><button type="button" class="btn ghost sm" data-sp="team-price" data-id="${esc(g.id)}">Save price</button></div>
+  ${g.entries.length?`<div class="pr-scroll"><table class="pr-table"><thead><tr><th>Name</th><th>Size</th><th>Qty</th><th>#</th><th>Amount</th><th>Pays by</th><th>Paid</th></tr></thead><tbody>${g.entries.map(e=>`<tr><td>${esc(e.person_name)}</td><td>${esc(e.size)}</td><td>${esc(e.quantity)}</td><td>${esc(e.player_number||'')}</td><td>${usd(amountOf(g,e))}</td><td>${esc(e.pay_method||'Cash')}</td><td><label class="sp-paid"><input type="checkbox" data-team-paid="${esc(e.id)}" ${e.paid?'checked':''} aria-label="${esc(e.person_name)} paid"> ${e.paid?'Paid':'Not yet'}</label></td></tr>`).join('')}</tbody></table></div>`:'<p class="owner-mini">No one has added a size yet.</p>'}</article>`}
+ function teamsView(){return `<section class="owner-section sp-teams-wrap"><div class="owner-row"><div><span class="eyebrow">TEAM STORES</span><h2>Group orders and who has paid</h2><p>Players pay you by cash or Venmo. Check Paid when the money reaches you. Nothing is charged on the website.</p></div></div><div id="sp-teams">Loading team stores…</div></section>`}
+ function drawTeams(){const el=document.getElementById('sp-teams');if(!el)return;if(teams.state==='off'){el.innerHTML='<div class="owner-empty">Team stores switch on after the group order database setup runs.</div>';return}if(teams.state==='error'){el.innerHTML=`<div class="owner-flag">Could not load team stores: ${esc(teams.msg)}</div>`;return}if(teams.state!=='ready'){el.textContent='Loading team stores…';return}el.innerHTML=teams.list.length?teams.list.map(teamCard).join(''):'<div class="owner-empty">No group orders yet.</div>'}
+ async function mountTeams(){wire();await loadTeams();drawTeams()}
  function draw(){const root=document.getElementById('sp-root');if(root)root.innerHTML=shell()}
  let wired=false,busy=false;
  function wire(){if(wired)return;wired=true;
   document.addEventListener('click',async e=>{const b=e.target.closest('button[data-sp]');if(!b)return;e.preventDefault();if(busy)return;busy=true;b.disabled=true;try{await act(b)}catch(err){CC().toast(String(err?.message||err||'Something went wrong.').slice(0,200))}finally{busy=false;if(document.body.contains(b))b.disabled=false}});
-  document.addEventListener('change',e=>{if(e.target.matches?.('#sp-form select.sp-blank')){state.picks[e.target.name.slice(6)]=e.target.value;let keep={};try{keep=read()||{}}catch(_){}state.site={...siteNow(),...keep,picked:{...(siteNow().picked||{}),...state.picks}};draw()}});
+  document.addEventListener('change',async e=>{if(e.target.matches?.('input[data-team-paid]')){const box=e.target,want=box.checked;box.disabled=true;try{const {error}=await PA.db.rpc('group_order_mark_paid',{p_entry:box.dataset.teamPaid,p_paid:want,p_method:null});if(error)throw error;CC().toast(want?'Marked paid.':'Marked not paid.');await loadTeams();drawTeams()}catch(err){box.checked=!want;box.disabled=false;CC().toast(String(err?.message||err).slice(0,200))}return}
+   if(e.target.matches?.('#sp-form select.sp-blank')){state.picks[e.target.name.slice(6)]=e.target.value;let keep={};try{keep=read()||{}}catch(_){}state.site={...siteNow(),...keep,picked:{...(siteNow().picked||{}),...state.picks}};draw()}});
  }
  async function mount(){wire();if(!state.loaded){draw();await load()}draw()}
- return Object.freeze({view,mount,orderPanel,wire,ITEMS,_state:()=>state});
+ return Object.freeze({view,mount,orderPanel,teamsView,mountTeams,wire,ITEMS,_state:()=>state});
 })();
 document.addEventListener('DOMContentLoaded',()=>window.PersenShopPrices?.wire());

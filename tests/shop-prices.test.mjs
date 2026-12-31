@@ -34,6 +34,10 @@ function tables() {
     design_summary: { kind: 'group_order', group_title: 'Rocky Tigers 12U', estimated_total: 52.5, all_priced: true, items: [{ product: 'Essential T-Shirt', color_name: 'Navy', sizes: { M: 1, L: 2 }, print_locations: ['Front'], estimate: { each_before_size_fees: 17.5, line_total: 52.5, prints: [] }, files: [] }],
       roster: [{ name: 'Jamie R', size: 'M', quantity: 1, number: '7', name_on_back: '' }, { name: 'Alex P', size: 'L', quantity: 2, number: '12', name_on_back: '' }] },
   });
+  t.group_orders = [{ id: 'team-1', title: 'Rocky Tigers 12U', organizer_name: 'Coach Sam', status: 'Open', closes_on: '2027-01-15', price_each: 15, size_fees: { '2XL': 2.5 }, design: { product: 'Essential T-Shirt', color_name: 'Navy' }, created_at: '2026-12-31T16:00:00Z' }];
+  t.group_order_entries = [
+    { id: 'te-1', group_order_id: 'team-1', person_name: 'Jamie R', size: 'M', quantity: 1, player_number: '7', pay_method: 'Venmo', paid: true },
+    { id: 'te-2', group_order_id: 'team-1', person_name: 'Alex P', size: '2XL', quantity: 2, player_number: '12', pay_method: 'Cash', paid: false }];
   return t;
 }
 
@@ -74,6 +78,37 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       assert.ok(t.dialogs.some((d) => /Nobody is charged online/.test(d)), 'asks before publishing');
       const overflow = await t.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow <= 1, `page is ${overflow}px wider than the screen`);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.close(); }
+  });
+
+  test(`team stores: who paid, collected vs owed, price and Venmo name (${tag})`, async () => {
+    const t = await harness.open({ tables: tables(), viewport });
+    try {
+      await t.go('quotes');
+      await t.page.waitForSelector('.sp-team');
+      const text = await t.page.locator('.sp-team').innerText();
+      assert.match(text, /Collected \$15\.00/);
+      assert.match(text, /Still owed \$35\.00/);
+      assert.match(text, /Venmo/);
+      await t.page.locator('.sp-team').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await shot(t.page, `cc-${tag}-team-store`);
+      await t.page.check('input[data-team-paid="te-2"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'rpc' && c.table === 'group_order_mark_paid'));
+      const paid = await t.page.evaluate(() => window.__fake.calls.find((c) => c.op === 'rpc' && c.table === 'group_order_mark_paid').payload);
+      assert.deepEqual(paid, { p_entry: 'te-2', p_paid: true, p_method: null });
+      await t.page.fill('input[data-team-price="team-1"]', '17.5');
+      await t.page.click('button[data-sp="team-price"][data-id="team-1"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'rpc' && c.table === 'group_order_set_price'));
+      const price = await t.page.evaluate(() => window.__fake.calls.find((c) => c.op === 'rpc' && c.table === 'group_order_set_price').payload);
+      assert.equal(price.p_price, 17.5);
+      await t.go('shop-prices');
+      await t.page.waitForSelector('#sp-venmo');
+      await t.page.fill('#sp-venmo input[name="venmo"]', '@Sample-Venmo-Name');
+      await t.page.click('button[data-sp="save-venmo"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'upsert' && c.table === 'site_content' && c.payload[0].key === 'venmo_username'));
+      const v = await t.page.evaluate(() => window.__fake.calls.find((c) => c.op === 'upsert' && c.payload[0].key === 'venmo_username').payload[0].value);
+      assert.equal(v, 'Sample-Venmo-Name');
       assert.deepEqual(t.errors, []);
     } finally { await t.close(); }
   });
