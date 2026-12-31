@@ -68,6 +68,9 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       await t.page.fill('input[name="e_large"]', '16');
       await t.page.click('.sp-products > summary');
       await t.page.fill('input[name="prod_banner-vinyl"]', '55');
+      await t.page.fill('input[name="t_e1"]', '15');
+      await t.page.fill('input[name="bd_0"]', '6');
+      await t.page.fill('textarea[name="pickup"]', 'Fridays 3 to 6 PM\nSaturday mornings');
       await t.page.click('button[data-sp="publish"]');
       await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'upsert' && c.table === 'site_content'));
       const [w] = await t.writes('upsert', 'site_content');
@@ -78,6 +81,9 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       assert.equal(v.sizeFee['2XL'], 3);
       assert.equal(v.emb.large, 16);
       assert.equal(v.products['banner-vinyl'], 55);
+      assert.deepEqual(v.turnaround.emb, [10, 15]);
+      assert.equal(v.bundles[0].pct, 6);
+      assert.deepEqual(v.pickup, ['Fridays 3 to 6 PM', 'Saturday mornings']);
       assert.equal(v.blanks.hoodie, 'Gildan 18500 Heavy Blend Hoodie');
       assert.deepEqual(v.options, [['tee', 'premium-tee'], ['hoodie', 'hoodie-heavy']]);
       assert.ok(t.dialogs.some((d) => /Nobody is charged online/.test(d)), 'asks before publishing');
