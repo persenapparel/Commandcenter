@@ -45,6 +45,9 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       assert.match(teeBlank, /cheapest/, 'cheapest blank picked first');
       assert.match(teeBlank, /Gildan 5000/, 'cheapest tee in the starting list');
       assert.equal(await t.page.inputValue('input[name="base_tee"]'), '15', 'starts from the website starting price');
+      assert.equal(await t.page.inputValue('select[name="blank_premium-tee"]'), 'bc3001', 'premium tee keeps its premium blank, not the cheapest tee');
+      assert.equal(await t.page.inputValue('select[name="blank_hoodie-heavy"]'), 'g18500', 'premium hoodie starts on Gildan 18500');
+      assert.equal(await t.page.inputValue('select[name="blank_hoodie"]'), 'j996m', 'standard hoodie is the cheapest hoodie');
       await shot(t.page, `cc-${tag}-shop-prices`);
       await t.page.click('button[data-sp="use-calc"]');
       const filled = Number(await t.page.inputValue('input[name="base_tee"]'));

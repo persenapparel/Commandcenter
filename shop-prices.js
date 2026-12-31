@@ -12,15 +12,16 @@ window.PersenShopPrices=(()=>{
  const usd=n=>n==null||!Number.isFinite(Number(n))?'—':'$'+Number(n).toFixed(2);
  const r2=n=>Math.round(Number(n||0)*100)/100;
  const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d};
- // Website garment -> blanks from your Pricing list that fit it (cheapest is picked unless you choose one).
+ // Website garment -> blanks from your Pricing list that fit it. Standard items also take any other garment in
+ // the same My garments category and are sorted cheapest first; premium and V-neck rows keep this list's order.
  const ITEMS=[
   ['tee','Essential T-Shirt','Tees',['g5000','h5250','g64000','g2000','pc54','nl3600','bc3001']],
-  ['premium-tee','Premium Fitted Tee','Tees',['bc3001','nl3600','bc3001cvc','cc1717']],
-  ['vneck',"Women's V-Neck Tee",'Tees',['nl3600','bc3001','g64000']],
+  ['premium-tee','Premium Fitted Tee','',['bc3001','nl3600','bc3001cvc','cc1717']],
+  ['vneck',"Women's V-Neck Tee",'',['nl3600','bc3001','g64000']],
   ['longsleeve','Performance Long Sleeve','Long sleeve',['g5400','st350ls','bc3501','cc6014']],
   ['kids','Kids & Toddler Tee','Youth',['g5000b','st350y']],
   ['hoodie','Pullover Hoodie (standard)','Hoodies',['j996m','g18500']],
-  ['hoodie-heavy','Heavy Blend Hoodie (premium)','Hoodies',['g18500','ss4500','bc3719','chs700','cc1567']],
+  ['hoodie-heavy','Heavy Blend Hoodie (premium)','',['g18500','ss4500','bc3719','chs700','cc1567']],
   ['crew','Classic Crewneck','Crewnecks',['j562m','g18000','ss3000','cc1566']],
   ['zip','Full-Zip Hoodie','Zip hoodies',['g18600','ss4500z']],
   ['jacket','Rain Jacket','Jackets',['tt75','j317']],
@@ -35,7 +36,7 @@ window.PersenShopPrices=(()=>{
  let state={loaded:false,settings:null,site:null,picks:{},where:'',issue:'',published:null};
  const S=()=>P().normalize(state.settings||{});
  function siteNow(){const v=state.site||{};return {...SITE_DEFAULTS,...v,base:{...SITE_DEFAULTS.base,...(v.base||{})},print:{...SITE_DEFAULTS.print,...(v.print||{})},sizeFee:{...SITE_DEFAULTS.sizeFee,...(v.sizeFee||{})},breaks:Array.isArray(v.breaks)&&v.breaks.length?v.breaks:SITE_DEFAULTS.breaks,blanks:{...(v.blanks||{})},options:Array.isArray(v.options)?v.options:SITE_DEFAULTS.options}}
- function candidates(s,item){const [, ,cat,ids]=item;const list=ids.map(id=>s.garments.find(g=>g.id===id)).filter(Boolean);for(const g of s.garments)if(g.cat===cat&&!list.includes(g))list.push(g);return list.filter(g=>num(g.cost)>0).sort((a,b)=>num(a.cost)-num(b.cost))}
+ function candidates(s,item){const [, ,cat,ids]=item;const list=ids.map(id=>s.garments.find(g=>g.id===id)).filter(Boolean);if(!cat)return list.filter(g=>num(g.cost)>0);for(const g of s.garments)if(g.cat===cat&&!list.includes(g))list.push(g);return list.filter(g=>num(g.cost)>0).sort((a,b)=>num(a.cost)-num(b.cost))}
  function pickFor(s,item){const c=candidates(s,item);const id=state.picks[item[0]]||state.site?.picked?.[item[0]];return c.find(g=>g.id===id)||c[0]||null}
  const calc=(s,g,q,ids)=>{try{return P().quote(s,g.id,q,ids)?.price??null}catch(_){return null}};
  async function load(){
@@ -54,7 +55,7 @@ window.PersenShopPrices=(()=>{
   const c1=g?calc(s,g,1,['front']):null,c12=g?calc(s,g,12,['front']):null,cf=g?calc(s,g,1,['front-full']):null;
   const low=c1!=null&&base>0&&base<c1;
   return `<tr data-sp-row="${esc(id)}"><td><strong>${esc(name)}</strong>${(site.options||[]).some(p=>p[1]===id)?'<span class="sp-tag">Premium option</span>':''}</td>
-  <td>${c.length?`<select class="select sp-blank" name="blank_${esc(id)}" aria-label="Blank for ${esc(name)}">${c.map((x,i)=>`<option value="${esc(x.id)}"${x.id===g?.id?' selected':''}>${esc(x.name)} · ${usd(x.cost)}${i===0?' (cheapest)':''}</option>`).join('')}</select>`:'<span class="owner-mini">No blank with a cost on My garments</span>'}</td>
+  <td>${c.length?`<select class="select sp-blank" name="blank_${esc(id)}" aria-label="Blank for ${esc(name)}">${c.map((x,i)=>`<option value="${esc(x.id)}"${x.id===g?.id?' selected':''}>${esc(x.name)} · ${usd(x.cost)}${i===0&&item[2]?' (cheapest)':''}</option>`).join('')}</select>`:'<span class="owner-mini">No blank with a cost on My garments</span>'}</td>
   <td class="sp-num">${usd(c1)}<small>12 pcs ${usd(c12)} · full front ${usd(cf)}</small></td>
   <td><label class="sp-price ${low?'sp-low':''}"><span>$</span><input name="base_${esc(id)}" type="number" min="0" max="500" step="0.5" value="${base||''}" inputmode="decimal" aria-label="Website from price for ${esc(name)}"></label>${low?'<small class="sp-warn">Below your calculator</small>':''}</td></tr>`;
  }
