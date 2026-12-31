@@ -65,6 +65,7 @@
     "/rewards.js",
     "/rewards.css",
     "/social.js",
-    "/spirit.js"
+    "/spirit.js",
+    "/gallery.js"
   ]
 }

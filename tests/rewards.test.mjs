@@ -141,3 +141,33 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
     } finally { await t.close(); }
   });
 }
+
+for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+  const tag = viewport.width < 700 ? 'phone' : 'desktop';
+  test(`gallery & directory: approve a customer photo and a listing (${tag})`, async () => {
+    const t0 = tables();
+    t0.quote_requests = [...t0.quote_requests,
+      { id: 'pw-1', email: 'fan@example.com', status: 'New', created_at: '2026-12-31T10:00:00Z', design_summary: { kind: 'photo_wall', photo: 'data:image/png;base64,' + PNG.toString('base64'), caption: 'Club tees on the boat', show_name: 'Sam', consent: true } },
+      { id: 'dl-1', email: 'shop@example.com', status: 'New', created_at: '2026-12-31T11:00:00Z', design_summary: { kind: 'directory_listing', listing: { name: 'Gifted Gifts Galore', town: 'Miller Place', kind: 'Gift shop', url: 'https://example.com', blurb: 'Gifts for every occasion' } } },
+      { id: 'dl-old', email: 'old@example.com', status: 'Closed', created_at: '2026-12-30T11:00:00Z', design_summary: { kind: 'directory_listing', listing: { name: 'Already Set Aside' } } }];
+    const t = await harness.open({ tables: t0, viewport });
+    try {
+      await t.go('gallery');
+      await t.page.waitForSelector('#gl-ba');
+      const text = await t.page.textContent('#gl-root');
+      assert.match(text, /Waiting for you \(2\)/); assert.doesNotMatch(text, /Already Set Aside/);
+      await shot(t.page, `cc-gallery-${tag}`);
+      await t.page.click('[data-gl="ok-photo"][data-id="pw-1"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'upsert' && c.payload[0].key === 'photo_wall_v1'));
+      assert.match((await calls(t.page, 'upload', 'site-photos'))[0].path, /^site\/wall-/);
+      const wall = JSON.parse((await calls(t.page, 'upsert', 'site_content')).find((p) => p[0].key === 'photo_wall_v1')[0].value);
+      assert.deepEqual([wall[0].caption, wall[0].name, wall[0].published, wall[0].fromRequest], ['Club tees on the boat', 'Sam', true, 'pw-1']);
+      await t.page.click('[data-gl="ok-dir"][data-id="dl-1"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'upsert' && c.payload[0].key === 'business_directory_v1'));
+      const dir = JSON.parse((await calls(t.page, 'upsert', 'site_content')).find((p) => p[0].key === 'business_directory_v1')[0].value);
+      assert.deepEqual([dir[0].name, dir[0].town, dir[0].url], ['Gifted Gifts Galore', 'Miller Place', 'https://example.com']);
+      const wide = await t.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(wide <= 2, `no sideways scroll (${wide}px)`);
+    } finally { await t.close(); }
+  });
+}
