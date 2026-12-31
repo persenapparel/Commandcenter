@@ -34,7 +34,7 @@ function tables() {
     design_summary: { kind: 'group_order', group_title: 'Rocky Tigers 12U', estimated_total: 52.5, all_priced: true, items: [{ product: 'Essential T-Shirt', color_name: 'Navy', sizes: { M: 1, L: 2 }, print_locations: ['Front'], estimate: { each_before_size_fees: 17.5, line_total: 52.5, prints: [] }, files: [] }],
       roster: [{ name: 'Jamie R', size: 'M', quantity: 1, number: '7', name_on_back: '' }, { name: 'Alex P', size: 'L', quantity: 2, number: '12', name_on_back: '' }] },
   });
-  t.group_orders = [{ id: 'team-1', title: 'Rocky Tigers 12U', organizer_name: 'Coach Sam', status: 'Open', closes_on: '2027-01-15', price_each: 15, size_fees: { '2XL': 2.5 }, design: { product: 'Essential T-Shirt', color_name: 'Navy' }, created_at: '2026-12-31T16:00:00Z' }];
+  t.group_orders = [{ id: 'team-1', title: 'Rocky Tigers 12U', organizer_name: 'Coach Sam', status: 'Open', closes_on: '2027-01-15', price_each: 15, size_fees: { '2XL': 2.5 }, fundraiser: true, fundraiser_goal: 500, fundraiser_each: 3, design: { product: 'Essential T-Shirt', color_name: 'Navy' }, created_at: '2026-12-31T16:00:00Z' }];
   t.group_order_entries = [
     { id: 'te-1', group_order_id: 'team-1', person_name: 'Jamie R', size: 'M', quantity: 1, player_number: '7', pay_method: 'Venmo', paid: true },
     { id: 'te-2', group_order_id: 'team-1', person_name: 'Alex P', size: '2XL', quantity: 2, player_number: '12', pay_method: 'Cash', paid: false }];
@@ -88,8 +88,9 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       await t.go('quotes');
       await t.page.waitForSelector('.sp-team');
       const text = await t.page.locator('.sp-team').innerText();
-      assert.match(text, /Collected \$15\.00/);
-      assert.match(text, /Still owed \$35\.00/);
+      assert.match(text, /Collected \$18\.00/);
+      assert.match(text, /Still owed \$41\.00/);
+      assert.match(text, /\$3\.00 raised for the team of \$500\.00 goal/);
       assert.match(text, /Venmo/);
       await t.page.locator('.sp-team').evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await shot(t.page, `cc-${tag}-team-store`);
@@ -102,6 +103,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'rpc' && c.table === 'group_order_set_price'));
       const price = await t.page.evaluate(() => window.__fake.calls.find((c) => c.op === 'rpc' && c.table === 'group_order_set_price').payload);
       assert.equal(price.p_price, 17.5);
+      assert.equal(price.p_fundraiser_each, 3);
       await t.go('shop-prices');
       await t.page.waitForSelector('#sp-venmo');
       await t.page.fill('#sp-venmo input[name="venmo"]', '@Sample-Venmo-Name');
@@ -109,6 +111,31 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'upsert' && c.table === 'site_content' && c.payload[0].key === 'venmo_username'));
       const v = await t.page.evaluate(() => window.__fake.calls.find((c) => c.op === 'upsert' && c.payload[0].key === 'venmo_username').payload[0].value);
       assert.equal(v, 'Sample-Venmo-Name');
+      assert.deepEqual(t.errors, []);
+    } finally { await t.close(); }
+  });
+
+  test(`send a proof from a quote request (${tag})`, async () => {
+    const t = await harness.open({ tables: { ...tables(), proofs: [{ id: 'pf-old', user_id: OWNER_ID, quote_id: 'shop-1111-2222', title: 'First try', status: 'Changes requested', customer_note: 'Bigger logo please', created_at: '2026-12-31T17:00:00Z' }] }, viewport });
+    try {
+      await t.go('quotes');
+      const slot = t.page.locator('[data-proofs-for="shop-1111-2222"]');
+      await slot.locator('.sp-proof').waitFor();
+      assert.match(await slot.innerText(), /Bigger logo please/);
+      await slot.locator('summary').click();
+      await slot.locator('input[name="title"]').fill('Front logo v2');
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+      await slot.locator('input[type="file"]').setInputFiles({ name: 'mockup.png', mimeType: 'image/png', buffer: png });
+      await slot.locator('button[type="submit"]').click();
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'insert' && c.table === 'proofs'));
+      const [w] = await t.writes('insert', 'proofs');
+      assert.equal(w.payload.user_id, OWNER_ID);
+      assert.equal(w.payload.quote_id, 'shop-1111-2222');
+      assert.equal(w.payload.title, 'Front logo v2');
+      assert.match(w.payload.image_data, /^data:image\/jpeg;base64,/);
+      assert.ok(t.dialogs.some((d) => /approve it or ask for changes/.test(d)), 'asks before sending');
+      await slot.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await shot(t.page, `cc-${tag}-proofs`);
       assert.deepEqual(t.errors, []);
     } finally { await t.close(); }
   });

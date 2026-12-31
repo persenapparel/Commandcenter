@@ -20,3 +20,7 @@
 .sp-team{border:1px solid #e3e7ef;border-radius:14px;padding:14px;margin:10px 0;display:grid;gap:10px}.sp-team h3{margin:0}
 .sp-team-money{display:flex;gap:8px;flex-wrap:wrap}.sp-team-money span{background:#f4f6fa;border-radius:9px;padding:6px 10px;font-size:13px}
 .sp-paid{display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:13px}
+.sp-fund{color:#a7441b;font-weight:800}
+.sp-proofs{margin:8px 0}.sp-proof-list{display:grid;gap:6px;margin-bottom:6px}.sp-proof{border:1px solid #e3e7ef;border-radius:10px;padding:8px 10px}
+.sp-tag.sp-ok{background:#2e7d4f}.sp-tag.sp-warn-tag{background:#b45309}
+.sp-proof-send>summary{cursor:pointer;font-weight:800;padding:6px 0}.sp-proof-send form{display:grid;gap:8px;max-width:520px}.sp-proof-send label{display:grid;gap:4px}
