@@ -1,0 +1,82 @@
+// Rewards & affiliates page: gift cards, friend referrals and affiliates. Fake Supabase only; nothing real is touched.
+// Run: node --test tests/rewards.test.mjs   (needs Playwright + Chromium). SHOP_SHOTS_LOG=1 prints screenshots.
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { startHarness, sampleData, OWNER_ID } from './helpers/command-center-harness.mjs';
+
+let harness;
+before(async () => { harness = await startHarness(); });
+after(async () => { await harness?.close(); });
+async function shot(page, name) { if (!process.env.SHOP_SHOTS_LOG) return; const buf = await page.screenshot({ fullPage: false }); console.log(`SHOT ${name} ${buf.toString('base64')}`); }
+const calls = (page, op, table) => page.evaluate(([o, t]) => window.__fake.calls.filter((c) => c.op === o && c.table === t).map((c) => c.payload), [op, table]);
+
+function tables() {
+  const t = sampleData();
+  t.gift_cards = [{ id: 'gc-1', code: 'SS-ABCD-2345', amount: 50, balance: 50, note: 'Venmo from Jane', active: true, created_at: '2026-12-31T12:00:00Z' }];
+  t.affiliates = [
+    { id: 'af-1', name: 'Sam Seller', phone: '555-0100', how_sell: 'Little league parents', payout_method: 'Venmo', status: 'Pending', code: null, rate_pct: 5, credit_rate_pct: 8, created_at: '2026-12-31T12:00:00Z' },
+    { id: 'af-2', name: 'Pat Partner', phone: '', how_sell: 'Gyms', payout_method: 'Store credit', status: 'Approved', code: 'PAT', rate_pct: 5, credit_rate_pct: 8, created_at: '2026-12-30T12:00:00Z' }];
+  t.affiliate_commissions = [{ id: 'cm-1', affiliate_id: 'af-2', quote_id: 'old-1', garment_subtotal: 300, rate_pct: 8, amount: 24, status: 'Earned', paid_at: null, created_at: '2026-12-30T12:00:00Z' }];
+  t.referral_credits = [];
+  t.site_content = [...(t.site_content || []), { key: 'referral_credit', value: '10' }];
+  t.quote_requests = [
+    { id: 'q-ref', user_id: OWNER_ID, contact_name: 'Friend Fran', status: 'Paid', created_at: '2026-12-31T14:00:00Z', design_summary: { kind: 'shop_order', referral_code: 'K7M2QX' } },
+    { id: 'q-aff', user_id: OWNER_ID, contact_name: 'Gym Owner', status: 'Paid', created_at: '2026-12-31T15:00:00Z', design_summary: { kind: 'shop_order', affiliate_code: 'PAT', gift_card: { code: 'SS-ABCD-2345', credit: 50 } } }];
+  return t;
+}
+
+for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+  const tag = viewport.width < 700 ? 'phone' : 'desktop';
+  test(`rewards: gift cards, friend credit, affiliates (${tag})`, async () => {
+    const t = await harness.open({ tables: tables(), viewport, rpc: { referral_owner: { data: 'user-referrer', error: null } } });
+    try {
+      await t.go('rewards');
+      await t.page.waitForSelector('#rw-gift');
+      const text = await t.page.textContent('#rw-root');
+      assert.match(text, /SS-ABCD-2345/, 'gift card listed');
+      assert.match(text, /Owed to affiliates\s*\$24\.00/, 'owed total');
+      assert.match(text, /Pat Partner.*8%/s, 'store-credit affiliate shows the 8% rate');
+      await shot(t.page, `cc-rewards-${tag}`);
+      const wide = await t.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(wide <= 2, `no sideways scroll (${wide}px)`);
+
+      await t.page.fill('#rw-gift input[name="amount"]', '40');
+      await t.page.fill('#rw-gift input[name="note"]', 'Cash Dec 31');
+      await t.page.click('#rw-gift button[type="submit"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'insert' && c.table === 'gift_cards'));
+      const gc = (await calls(t.page, 'insert', 'gift_cards'))[0];
+      assert.match(gc.code, /^SS-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/, 'code format');
+      assert.equal(gc.amount, 40); assert.equal(gc.balance, 40);
+
+      await t.page.click('[data-rw="ref"][data-id="q-ref"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'insert' && c.table === 'referral_credits'));
+      const rc = (await calls(t.page, 'insert', 'referral_credits'))[0];
+      assert.deepEqual([rc.referrer_id, rc.quote_id, rc.amount], ['user-referrer', 'q-ref', 10]);
+
+      await t.page.fill('.rw-sub[data-for="q-aff"]', '400');
+      await t.page.click('[data-rw="comm"][data-id="q-aff"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'insert' && c.table === 'affiliate_commissions'));
+      const cm = (await calls(t.page, 'insert', 'affiliate_commissions'))[0];
+      assert.deepEqual([cm.affiliate_id, cm.garment_subtotal, cm.rate_pct, cm.amount], ['af-2', 400, 8, 32], '8% store-credit rate on garments only');
+
+      await t.page.fill('.rw-code[data-for="af-1"]', 'sam12');
+      await t.page.click('[data-rw="approve"][data-id="af-1"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'rpc' && c.table === 'affiliate_decide'));
+      const ap = (await calls(t.page, 'rpc', 'affiliate_decide'))[0];
+      assert.deepEqual([ap.p_id, ap.p_status, ap.p_code], ['af-1', 'Approved', 'SAM12']);
+
+      await t.page.click('[data-rw="paid"][data-id="cm-1"]');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'update' && c.table === 'affiliate_commissions'));
+      assert.equal((await calls(t.page, 'update', 'affiliate_commissions'))[0].status, 'Paid');
+    } finally { await t.close(); }
+  });
+
+  test(`rewards: says it switches on after setup when tables are missing (${tag})`, async () => {
+    const t = await harness.open({ tables: tables(), viewport, fail: { gift_cards: 'relation "public.gift_cards" does not exist' } });
+    try {
+      await t.go('rewards');
+      await t.page.waitForSelector('.rw-off');
+      assert.match(await t.page.textContent('.rw-off'), /after setup/);
+    } finally { await t.close(); }
+  });
+}

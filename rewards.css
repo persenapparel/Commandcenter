@@ -1,0 +1,12 @@
+.rw-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.rw-tiles>div{background:var(--surface,#fff);border:1px solid rgba(20,40,75,.12);border-radius:12px;padding:12px}
+.rw-tiles span{display:block;font-size:12px;opacity:.7}.rw-tiles b{font-size:20px}
+.rw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.rw-card{background:var(--surface,#fff);border:1px solid rgba(20,40,75,.12);border-radius:14px;padding:16px;min-width:0}
+.rw-hint{font-size:13px;opacity:.75;margin:4px 0 10px}
+.rw-form{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:10px 0}.rw-form label{display:grid;gap:4px;font-size:12px;flex:1 1 140px}
+.rw-form textarea{width:100%}
+.rw-table{width:100%;border-collapse:collapse;font-size:13px;display:block;overflow-x:auto}.rw-table td,.rw-table th{padding:6px;border-bottom:1px solid rgba(20,40,75,.08);text-align:left;white-space:nowrap}
+.rw-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid rgba(20,40,75,.08)}.rw-row>div{min-width:0}
+.rw-row input{width:110px}.rw-dim{opacity:.5}.rw-ok{color:#1f7a4a;font-weight:700}
+.rw-off{padding:14px;border-radius:12px;background:#fff6e8;border:1px solid #f0d3a8}

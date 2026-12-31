@@ -61,6 +61,8 @@
     "/stock-boxes.js",
     "/quote-details.js",
     "/shop-prices.js",
-    "/shop-prices.css"
+    "/shop-prices.css",
+    "/rewards.js",
+    "/rewards.css"
   ]
 }
