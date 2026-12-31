@@ -179,14 +179,17 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
   test(`client payments: switched off by default, nothing saved (${tag})`, async () => {
     const t = await harness.open({ tables: tables(), viewport });
     try {
+      const WRITES = ['insert', 'update', 'upsert', 'delete', 'upload', 'invoke'];
+      const before = await t.page.evaluate((w) => window.__fake.calls.filter((c) => w.includes(c.op) && !String(c.table || '').startsWith('cc_web')).length, WRITES);
       await t.go('client-payments');
       await t.page.waitForSelector('#cp-root .cp-badge');
+      await t.page.waitForTimeout(400);
       assert.equal((await t.page.textContent('#cp-root .cp-badge')).trim(), 'Off');
       const text = await t.page.textContent('#cp-root');
       assert.match(text, /switched off/); assert.match(text, /own Stripe, Square or PayPal/); assert.match(text, /What turning it on would take/);
       assert.ok(await t.page.isDisabled('#cp-root .cp-off button'), 'sign-up button is off');
-      const writes = await t.page.evaluate(() => window.__fake.calls.filter((c) => ['insert', 'update', 'upsert', 'delete', 'upload', 'invoke'].includes(c.op)).length);
-      assert.equal(writes, 0, 'nothing saved or sent');
+      const after = await t.page.evaluate((w) => window.__fake.calls.filter((c) => w.includes(c.op)).map((c) => c.op + ':' + (c.table || '')), WRITES);
+      assert.equal(after.length, before, `nothing saved or sent by this page (${after.slice(before).join(', ')})`);
       await shot(t.page, `cc-client-payments-${tag}`);
       const wide = await t.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(wide <= 2, `no sideways scroll (${wide}px)`);
