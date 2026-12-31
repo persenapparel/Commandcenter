@@ -24,3 +24,5 @@
 .sp-proofs{margin:8px 0}.sp-proof-list{display:grid;gap:6px;margin-bottom:6px}.sp-proof{border:1px solid #e3e7ef;border-radius:10px;padding:8px 10px}
 .sp-tag.sp-ok{background:#2e7d4f}.sp-tag.sp-warn-tag{background:#b45309}
 .sp-proof-send>summary{cursor:pointer;font-weight:800;padding:6px 0}.sp-proof-send form{display:grid;gap:8px;max-width:520px}.sp-proof-send label{display:grid;gap:4px}
+.sp-products{margin-top:14px}.sp-products>summary{cursor:pointer;font-weight:800;padding:6px 0}.sp-prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px 16px;margin:8px 0}.sp-prod-grid label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}.sp-prod-grid .sp-price input{width:70px}
+.sp-embby{display:inline-flex;gap:8px;align-items:center;margin:4px 0}

@@ -31,7 +31,7 @@ function tables() {
   t.quote_requests.push({
     id: 'grp-3333-4444', user_id: OWNER_ID, name: 'Coach Sam', email: 'coach@example.com', category: 'Group order', quantity: 3, status: 'New', created_at: '2026-12-31T16:00:00Z',
     details: 'Group order "Rocky Tigers 12U" from the website (estimated prices, not charged).',
-    design_summary: { kind: 'group_order', group_title: 'Rocky Tigers 12U', estimated_total: 52.5, all_priced: true, items: [{ product: 'Essential T-Shirt', color_name: 'Navy', sizes: { M: 1, L: 2 }, print_locations: ['Front'], estimate: { each_before_size_fees: 17.5, line_total: 52.5, prints: [] }, files: [] }],
+    design_summary: { kind: 'group_order', group_title: 'Rocky Tigers 12U', estimated_total: 52.5, all_priced: true, items: [{ product: 'Essential T-Shirt', decoration: 'embroidery', color_name: 'Navy', sizes: { M: 1, L: 2 }, print_locations: ['Front'], estimate: { each_before_size_fees: 17.5, line_total: 52.5, prints: [] }, files: [] }],
       roster: [{ name: 'Jamie R', size: 'M', quantity: 1, number: '7', name_on_back: '' }, { name: 'Alex P', size: 'L', quantity: 2, number: '12', name_on_back: '' }] },
   });
   t.group_orders = [{ id: 'team-1', title: 'Rocky Tigers 12U', organizer_name: 'Coach Sam', status: 'Open', closes_on: '2027-01-15', price_each: 15, size_fees: { '2XL': 2.5 }, fundraiser: true, fundraiser_goal: 500, fundraiser_each: 3, design: { product: 'Essential T-Shirt', color_name: 'Navy' }, created_at: '2026-12-31T16:00:00Z' }];
@@ -65,6 +65,9 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       await t.page.selectOption('select[name="blank_hoodie"]', 'g18500');
       assert.equal(await t.page.inputValue('select[name="blank_hoodie"]'), 'g18500', 'blank choice kept after redraw');
       await t.page.fill('input[name="z_2XL"]', '3');
+      await t.page.fill('input[name="e_large"]', '16');
+      await t.page.click('.sp-products > summary');
+      await t.page.fill('input[name="prod_banner-vinyl"]', '55');
       await t.page.click('button[data-sp="publish"]');
       await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'upsert' && c.table === 'site_content'));
       const [w] = await t.writes('upsert', 'site_content');
@@ -73,6 +76,8 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       const v = JSON.parse(row.value);
       assert.equal(v.base.tee, filled);
       assert.equal(v.sizeFee['2XL'], 3);
+      assert.equal(v.emb.large, 16);
+      assert.equal(v.products['banner-vinyl'], 55);
       assert.equal(v.blanks.hoodie, 'Gildan 18500 Heavy Blend Hoodie');
       assert.deepEqual(v.options, [['tee', 'premium-tee'], ['hoodie', 'hoodie-heavy']]);
       assert.ok(t.dialogs.some((d) => /Nobody is charged online/.test(d)), 'asks before publishing');
@@ -149,6 +154,8 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       const text = await panel.innerText();
       assert.match(text, /Rocky Tigers 12U/);
       assert.match(text, /2 people/);
+      await panel.locator('select[data-emb-by]').selectOption('Nick (local)');
+      await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'update' && c.table === 'quote_requests' && c.payload.design_summary?.embroidery_by === 'Nick (local)'));
       await panel.locator('.sp-roster > summary').click();
       assert.match(await panel.innerText(), /Jamie R/);
       await panel.evaluate((el) => el.scrollIntoView({ block: 'center' }));
