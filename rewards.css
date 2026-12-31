@@ -15,3 +15,10 @@
 .spirit-form textarea{width:100%;font-family:monospace}.spirit-form .rw-table input[type=number]{width:80px}.spirit-form .rw-table input:not([type]){width:140px}
 .spirit-form .sp-pub{display:flex;gap:8px;align-items:center;margin:10px 0}.spirit-form .sp-pub input{width:auto}
 .sc-post img+img{margin-left:-20px;border:2px solid #fff}
+
+/* Client payments (Dec 31) */
+.cp-badge{align-self:flex-start;font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:5px 12px;border-radius:999px}
+.cp-badge.off{background:#eceff3;color:#4a5d78}.cp-badge.on{background:#e3f4e6;color:#2f6b3a}
+.cp-off{display:grid;gap:10px;max-width:760px}.cp-off ol{margin:0;padding-left:20px;display:grid;gap:6px}
+.cp-client{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #e6e9ee}
+.cp-client>div{display:grid}.cp-state{font-size:13px;font-weight:700}.cp-warn{color:#a33}
