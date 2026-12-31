@@ -93,7 +93,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
       assert.match(text, /Venmo/);
       await t.page.locator('.sp-team').evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await shot(t.page, `cc-${tag}-team-store`);
-      await t.page.check('input[data-team-paid="te-2"]');
+      await t.page.click('input[data-team-paid="te-2"]'); // the fake database does not change, so the box redraws unticked; the call is what matters
       await t.page.waitForFunction(() => window.__fake.calls.some((c) => c.op === 'rpc' && c.table === 'group_order_mark_paid'));
       const paid = await t.page.evaluate(() => window.__fake.calls.find((c) => c.op === 'rpc' && c.table === 'group_order_mark_paid').payload);
       assert.deepEqual(paid, { p_entry: 'te-2', p_paid: true, p_method: null });
