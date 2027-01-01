@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'all-orders', 'invoices', 'estimates', 'quotes', 'contacts', 'messages', 'tasks', 'money', 'transactions', 'receipts', 'products', 'stock', 'pricing', 'content', 'studio', 'shop-prices', 'rewards', 'social', 'spirit', 'gallery', 'client-payments', 'customer-messages', 'seasonal', 'seasonal-tracker', 'marketing', 'analytics', 'intelligence', 'tools'];
+const VIEWS = ['overview', 'all-orders', 'quotes', 'invoices', 'estimates', 'production', 'contacts', 'messages', 'tasks', 'accounts', 'money', 'transactions', 'receipts', 'pricing', 'products', 'stock', 'site-hub', 'shop-prices', 'spirit', 'rewards', 'social', 'gallery', 'customer-messages', 'content', 'studio', 'seasonal', 'seasonal-tracker', 'marketing', 'client-payments', 'reports', 'analytics', 'intelligence', 'tools'];
 const LINKED_VIEWS = ['approvals', 'orders']; // still open from links, no longer in the menu
 
 let harness;
@@ -81,14 +81,14 @@ test('Phone layout: bottom bar and More menu reach every section', async () => {
     await t.page.click('.cc-more');
     assert.equal(await t.page.getAttribute('.cc-more', 'aria-expanded'), 'true');
     assert.equal(await t.page.isVisible('#cc-menu button[data-id="seasonal-tracker"]'), false, 'pages inside a section stay folded');
-    await t.page.click('#cc-menu .cc-group-btn[data-to="content"]');
+    await t.page.click('#cc-menu .cc-group-btn[data-to="site-hub"]');
     assert.ok(await t.page.isVisible('#cc-menu button[data-id="seasonal-tracker"]'), 'tapping a section shows its pages');
     await t.page.keyboard.press('Escape');
     assert.equal(await t.page.isVisible('#cc-menu'), false, 'Escape closes the menu');
     await t.page.click('.cc-more'); await t.page.click('#cc-menu .cc-close');
     assert.equal(await t.page.isVisible('#cc-menu'), false, 'X closes the menu');
     await t.page.click('.cc-more');
-    if (!(await t.page.isVisible('#cc-menu button[data-id="seasonal-tracker"]'))) await t.page.click('#cc-menu .cc-group-btn[data-to="content"]');
+    if (!(await t.page.isVisible('#cc-menu button[data-id="seasonal-tracker"]'))) await t.page.click('#cc-menu .cc-group-btn[data-to="site-hub"]');
     await t.page.click('#cc-menu button[data-id="seasonal-tracker"]');
     assert.equal(await t.page.isVisible('#cc-menu'), false, 'choosing a screen closes the menu');
     assert.equal(await t.page.textContent('.cc-page-head h1'), 'Christmas store');

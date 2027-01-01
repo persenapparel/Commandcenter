@@ -433,7 +433,7 @@ test('Menu is one line per section; a section shows its pages when you are in it
   const t = await harness.open({ tables: withOrders() });
   try {
     const tops = await t.page.$$eval('.cc-side .cc-top', (b) => b.map((x) => x.textContent.trim()));
-    assert.deepEqual(tops, ['🏠 Home', '📦 Orders', '👥 Customers', '💵 Money', '👕 Products', '🏬 Website', '📈 Reports & apps']);
+    assert.deepEqual(tops, ['🏠 Home', '📦 Orders', '👥 Customers', '💵 Money', '👕 Products', '🏬 Website', '📈 Reports']);
     assert.equal(await t.page.isVisible('.cc-side button[data-id="invoices"]'), false);
     await t.page.click('.cc-side .cc-group-btn[data-to="all-orders"]');
     assert.equal(await t.page.textContent('.cc-page-head h1'), 'Orders');

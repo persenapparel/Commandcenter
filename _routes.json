@@ -70,6 +70,10 @@
     "/client-payments.js",
     "/customer-messages.js",
     "/soundside.css",
-    "/doc-prefix.js"
+    "/doc-prefix.js",
+    "/reports-core.js",
+    "/reports.js",
+    "/reports.css",
+    "/site-hub.js"
   ]
 }
