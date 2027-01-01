@@ -13,7 +13,7 @@ window.PersenReports = (() => {
   const TABS = [['summary', 'Summary'], ['sales', 'Sales'], ['products', 'Products'], ['customers', 'Customers'], ['towns', 'Towns'], ['quotes', 'Quotes & funnel'], ['traffic', 'Site traffic'], ['owed', 'Owed & profit']];
   const KEY = 'cc_reports_v1';
   let state = Object.assign({ tab: 'summary', preset: '30d', from: '', to: '', group: 'auto', drafts: true }, (() => { try { return JSON.parse(sessionStorage.getItem(KEY) || '{}'); } catch (_) { return {}; } })());
-  let rows = null, issues = {}, traffic = new Map(), trafficMode = '', tables = {}, loading = false;
+  let chartW = 720, rows = null, issues = {}, traffic = new Map(), trafficMode = '', tables = {}, loading = false;
   const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify({ tab: state.tab, preset: state.preset, from: state.from, to: state.to, group: state.group, drafts: state.drafts })); } catch (_) {} };
 
   // ---------- loading (own queries, paged, so reports are not cut at the 300 most recent rows) ----------
@@ -81,9 +81,9 @@ window.PersenReports = (() => {
   // Column chart with a hover tip on each column. Single series, navy. The table below it has the numbers.
   function columns(data, key, fmt, label) {
     if (!data.length) return '<p class="owner-mini">Nothing in this range.</p>';
-    const max = Math.max(1, ...data.map(d => Number(d[key]) || 0)), W = 720, H = 190, pad = 28, bw = (W - pad) / data.length, gap = Math.min(4, bw * 0.25);
+    const max = Math.max(1, ...data.map(d => Number(d[key]) || 0)), W = chartW, H = chartW < 500 ? 170 : 190, pad = 44, bw = (W - pad) / data.length, gap = Math.min(4, bw * 0.25);
     const ticks = [0, 0.5, 1].map(f => ({ y: H - 22 - f * (H - 40), v: max * f }));
-    const every = Math.ceil(data.length / 8);
+    const every = Math.ceil(data.length / (W < 500 ? 4 : 8));
     return `<figure class="rp-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}" preserveAspectRatio="none">${ticks.map(t => `<line x1="${pad}" x2="${W}" y1="${t.y}" y2="${t.y}" class="rp-grid"/><text x="${pad - 4}" y="${t.y + 4}" class="rp-axis" text-anchor="end">${esc(fmt(t.v, true))}</text>`).join('')}${data.map((d, i) => {
       const v = Number(d[key]) || 0, h = v ? Math.max(2, (v / max) * (H - 40)) : 0, x = pad + i * bw + gap / 2, y = H - 22 - h;
       return `<g class="rp-col" data-tip="${esc(d.bucket || d.label)}: ${esc(fmt(v))}"><rect x="${pad + i * bw}" y="0" width="${bw}" height="${H - 22}" class="rp-hit"/>${h ? `<path d="M${x},${H - 22}V${y + Math.min(4, h)}q0,-${Math.min(4, h)} ${Math.min(4, (bw - gap) / 2)},-${Math.min(4, h)}H${x + bw - gap - Math.min(4, (bw - gap) / 2)}q${Math.min(4, (bw - gap) / 2)},0 ${Math.min(4, (bw - gap) / 2)},${Math.min(4, h)}V${H - 22}Z" class="rp-bar"/>` : ''}${i % every === 0 ? `<text x="${x + (bw - gap) / 2}" y="${H - 6}" class="rp-axis" text-anchor="middle">${esc(String(d.bucket || d.label).replace(/^Wk of \d{4}-/, '').replace(/^\d{4}-(\d{2}-\d{2})$/, '$1'))}</text>` : ''}</g>`;
@@ -97,7 +97,7 @@ window.PersenReports = (() => {
   function table(id, title, list, cols, opts = {}) {
     tables[id] = { list, cols, title };
     const shown = opts.limit ? list.slice(0, opts.limit) : list;
-    return `<div class="rp-table-wrap"><div class="rp-table-head"><h3>${esc(title)}</h3><button type="button" class="btn ghost sm" data-rp-csv="${id}">Download CSV</button></div>${list.length ? `<div class="rp-scroll"><table class="rp-table"><thead><tr>${cols.map(c => `<th${c.num ? ' class="num"' : ''} scope="col">${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${shown.map(r => `<tr>${cols.map(c => { const v = c.value ? c.value(r) : r[c.key]; return `<td${c.num ? ' class="num"' : ''}>${c.fmt ? c.fmt(v, r) : esc(v)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>${opts.limit && list.length > opts.limit ? `<p class="owner-mini">Showing ${opts.limit} of ${list.length}. The CSV has all of them.</p>` : ''}` : '<p class="owner-mini">Nothing in this range.</p>'}</div>`;
+    return `<div class="rp-table-wrap"><div class="rp-table-head"><h3>${esc(title)}</h3><button type="button" class="btn ghost sm" data-rp-csv="${id}">Download CSV</button></div>${list.length ? `<div class="rp-scroll"><table class="rp-table"><thead><tr>${cols.map(c => `<th${c.num ? ' class="num"' : ''} scope="col">${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${shown.map(r => `<tr>${cols.map(c => { const v = c.value ? c.value(r) : r[c.key]; return `<td${c.num ? ' class="num"' : c.nowrap ? ' class="nw"' : ''}>${c.fmt ? c.fmt(v, r) : esc(v)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>${opts.limit && list.length > opts.limit ? `<p class="owner-mini">Showing ${opts.limit} of ${list.length}. The CSV has all of them.</p>` : ''}` : '<p class="owner-mini">Nothing in this range.</p>'}</div>`;
   }
   const yes = v => v ? 'Yes' : '—';
   const money = v => usd(v);
@@ -149,7 +149,7 @@ window.PersenReports = (() => {
     <p class="owner-mini">Overall: ${f.overall == null ? '—' : f.overall + '%'} of the first step ended up paid.${f.avgDaysToInvoice == null ? '' : ` Quotes that became invoices took ${f.avgDaysToInvoice} days on average.`} A quote counts as invoiced when the same customer got an invoice within 90 days.</p></div>
     ${table('by-kind', 'By kind of request', f.byKind, [{ key: 'kind', label: 'Kind' }, { key: 'quotes', label: 'Requests', num: 1 }, { key: 'invoiced', label: 'Invoiced', num: 1 }, { key: 'paid', label: 'Paid', num: 1 }, { key: 'closeRate', label: 'Close rate', num: 1, fmt: pct }, { key: 'revenue', label: 'Paid sales', num: 1, fmt: money }])}
     ${table('by-source', 'Where requests came from', f.bySource, [{ key: 'source', label: 'Source' }, { key: 'quotes', label: 'Requests', num: 1 }, { key: 'invoiced', label: 'Invoiced', num: 1 }, { key: 'paid', label: 'Paid', num: 1 }, { key: 'closeRate', label: 'Close rate', num: 1, fmt: pct }, { key: 'revenue', label: 'Paid sales', num: 1, fmt: money }])}
-    ${table('quote-list', 'Every request in this range', f.rows, [{ key: 'created', label: 'Date' }, { key: 'name', label: 'Name' }, { key: 'kind', label: 'Kind' }, { key: 'source', label: 'Source' }, { key: 'landing', label: 'First page' }, { key: 'invoice', label: 'Invoice' }, { key: 'invoiced', label: 'Invoiced', fmt: yes }, { key: 'paid', label: 'Paid', fmt: yes }, { key: 'revenue', label: 'Amount', num: 1, fmt: v => v ? usd(v) : '—' }], { limit: 60 })}
+    ${table('quote-list', 'Every request in this range', f.rows, [{ key: 'created', label: 'Date', nowrap: 1 }, { key: 'name', label: 'Name' }, { key: 'kind', label: 'Kind' }, { key: 'source', label: 'Source' }, { key: 'landing', label: 'First page' }, { key: 'invoice', label: 'Invoice', nowrap: 1 }, { key: 'invoiced', label: 'Invoiced', fmt: yes }, { key: 'paid', label: 'Paid', fmt: yes }, { key: 'revenue', label: 'Amount', num: 1, fmt: v => v ? usd(v) : '—' }], { limit: 60 })}
     <p class="owner-mini">"Not recorded" means the request came in before the site started saving where visitors came from.</p>`;
   }
   function site(t) {
@@ -175,7 +175,7 @@ window.PersenReports = (() => {
     const T = r.totals;
     return `<div class="rp-tiles">${tile('Owed to you now', usd(T.owed), `<small class="rp-delta">${T.owedInvoices} invoices, any date</small>`)}${tile('Gross profit', T.costedJobs ? usd(T.grossProfit) : '—', `<small class="rp-delta">${T.costedJobs ? `${T.costedJobs} job${T.costedJobs === 1 ? '' : 's'} with a cost · ${T.margin}% margin` : 'Add job costs in Pricing'}</small>`)}${tile('Expenses logged', usd(T.expenses))}${tile('Collected minus expenses', usd(T.netAfterExpenses))}</div>
     ${table('aging', 'How long money has been owed', r.aging, [{ key: 'label', label: 'Past the due date' }, { key: 'invoices', label: 'Invoices', num: 1 }, { key: 'amount', label: 'Amount', num: 1, fmt: money }])}
-    ${table('owed', 'Invoices with money owed', r.owed, [{ key: 'number', label: 'Invoice' }, { key: 'customer', label: 'Customer' }, { key: 'status', label: 'Status' }, { key: 'created', label: 'Made' }, { key: 'due', label: 'Due' }, { key: 'days', label: 'Days', num: 1 }, { key: 'total', label: 'Total', num: 1, fmt: money }, { key: 'balance', label: 'Owes', num: 1, fmt: money }])}
+    ${table('owed', 'Invoices with money owed', r.owed, [{ key: 'number', label: 'Invoice', nowrap: 1 }, { key: 'customer', label: 'Customer' }, { key: 'status', label: 'Status' }, { key: 'created', label: 'Made', nowrap: 1 }, { key: 'due', label: 'Due', nowrap: 1 }, { key: 'days', label: 'Days', num: 1 }, { key: 'total', label: 'Total', num: 1, fmt: money }, { key: 'balance', label: 'Owes', num: 1, fmt: money }])}
     ${table('expenses', 'Expenses by category', r.expensesByCategory, [{ key: 'category', label: 'Category' }, { key: 'amount', label: 'Amount', num: 1, fmt: money }])}
     <p class="owner-mini">Profit counts only jobs with a cost saved in Pricing, before tax. Drafts count as sales unless you turn them off above. This page reads your records and changes nothing.</p>`;
   }
@@ -194,6 +194,7 @@ window.PersenReports = (() => {
     const root = document.getElementById('rp-root'); if (!root) return;
     if (!rows) { root.innerHTML = '<p class="owner-mini">Loading your numbers…</p>'; return; }
     tables = {};
+    chartW = Math.max(300, Math.min(1100, (root.clientWidth || 720) - 34));
     const r = range(), prevR = C().previousRange(r), group = groupFor(r);
     const t = await loadTraffic(r);
     const built = C().build(rows, r, { includeDrafts: state.drafts, group }), prev = C().build(rows, prevR, { includeDrafts: state.drafts, group });
@@ -236,7 +237,7 @@ window.PersenReports = (() => {
       tip.style.left = x + 'px'; tip.style.top = y + 'px';
     });
   }
-  function view() { return `<section class="owner-section rp-wrap"><div class="owner-row"><div><span class="eyebrow">REPORTS</span><h2>How the business is doing</h2><p>Sales, customers, towns, quotes and site visits for any dates. Every table downloads as a CSV.</p></div></div><div id="rp-root"><p class="owner-mini">Loading your numbers…</p></div></section>`; }
+  function view() { return `<section class="owner-section rp-wrap"><div class="owner-row"><div><h2>How the business is doing</h2><p>Sales, customers, towns, quotes and site visits for any dates. Every table downloads as a CSV.</p></div></div><div id="rp-root"><p class="owner-mini">Loading your numbers…</p></div></section>`; }
   async function mount(opts = {}) { wire(); if (opts.tab) { state.tab = opts.tab; save(); } if (!rows && !loading) { loading = true; try { await load(); } finally { loading = false; } } await draw(); }
   return Object.freeze({ view, mount, _state: () => state, _set: o => { Object.assign(state, o); save(); return draw(); } });
 })();

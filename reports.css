@@ -23,7 +23,7 @@
 .rp-card h3,.rp-table-head h3{margin:0 0 10px;font-size:15px}
 .rp-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .rp-chart{margin:0}
-.rp-chart svg{width:100%;height:200px;display:block;overflow:visible}
+.rp-chart svg{width:100%;height:auto;display:block;overflow:visible}
 .rp-grid{stroke:#ECE4D5;stroke-width:1}
 .rp-axis{font:11px var(--ss-body,Inter,Arial,sans-serif);fill:#5A6884}
 .rp-bar{fill:var(--ss-navy,#14284B)}
@@ -45,6 +45,7 @@
 .rp-table{width:100%;border-collapse:collapse;font-size:14px}
 .rp-table th{background:var(--ss-sand-soft,#F6F1E6);color:var(--ss-navy,#14284B);font:700 11px var(--ss-mono,monospace);letter-spacing:.06em;text-transform:uppercase;text-align:left;padding:8px 10px;white-space:nowrap}
 .rp-table td{padding:8px 10px;border-bottom:1px solid var(--ss-line,#ECE4D5);vertical-align:top}
+.rp-table .nw{white-space:nowrap}
 .rp-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rp-table tbody tr:hover{background:#FBF8F2}
 .rp-note{margin:0}
@@ -73,7 +74,7 @@
  .rp-actions{margin-left:0;width:100%}
  .rp-actions .btn{flex:1}
  .rp-tile strong{font-size:21px}
- .rp-chart svg{height:160px}
+ .rp-rank{grid-template-columns:minmax(0,46%) 1fr auto}
  .rp-step{grid-template-columns:1fr 56px;row-gap:2px}
  .rp-step .rp-track{grid-column:1/-1;grid-row:2}
  .rp-step small{grid-column:1/-1}
