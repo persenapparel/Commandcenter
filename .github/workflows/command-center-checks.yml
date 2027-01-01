@@ -90,4 +90,4 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOP_SHOTS_LOG: ${{ startsWith(github.head_ref || github.ref_name, 'claude/web-shop') && '1' || '' }}
-        run: node --test tests/stripe-connect.test.mjs tests/command-center-browser.test.mjs tests/customer-hub.test.mjs tests/money.test.mjs tests/workflow.test.mjs tests/receipt-snap.test.mjs tests/shop-prices.test.mjs tests/rewards.test.mjs
+        run: node --test tests/stripe-connect.test.mjs tests/customer-messages.test.mjs tests/command-center-browser.test.mjs tests/customer-hub.test.mjs tests/money.test.mjs tests/workflow.test.mjs tests/receipt-snap.test.mjs tests/shop-prices.test.mjs tests/rewards.test.mjs

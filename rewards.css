@@ -22,3 +22,17 @@
 .cp-off{display:grid;gap:10px;max-width:760px}.cp-off ol{margin:0;padding-left:20px;display:grid;gap:6px}
 .cp-client{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #e6e9ee}
 .cp-client>div{display:grid}.cp-state{font-size:13px;font-weight:700}.cp-warn{color:#a33}
+/* Customer messages (Jan 1) */
+.cm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:14px}
+.cm-card{background:#fff;border:1px solid #E6DECF;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.cm-card p{margin:0}.cm-card h4{margin:6px 0 0;font-size:14px}
+.cm-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.cm-head h3{margin:0}
+.cm-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#EEF1F6;color:#14284B;white-space:nowrap}
+.cm-badge.off{background:#EEF1F6;color:#4A5B78}.cm-badge.on{background:#E2F3E6;color:#1F5130}
+.cm-warn{color:#8A2E12}
+.cm-line a{word-break:break-all}
+.cm-steps{margin:0;padding-left:20px;font-size:14px;display:grid;gap:4px}
+.cm-preview{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:#FAF7F0;border-radius:10px;padding:10px;margin:8px 0 0;overflow-wrap:anywhere}
+.cm-list{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px;max-height:280px;overflow:auto}
+.cm-list li{overflow-wrap:anywhere}
+.cm-card .btn{align-self:flex-start;margin-top:auto}

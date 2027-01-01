@@ -196,3 +196,28 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
     } finally { await t.close(); }
   });
 }
+
+for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+  const tag = viewport.width < 700 ? 'phone' : 'desktop';
+  test(`customer messages: both messages off by default, nothing sent (${tag})`, async () => {
+    const t = await harness.open({ tables: tables(), viewport });
+    try {
+      const WRITES = ['insert', 'update', 'upsert', 'delete', 'upload', 'invoke'];
+      const before = await t.page.evaluate((w) => window.__fake.calls.filter((c) => w.includes(c.op)).length, WRITES);
+      await t.go('customer-messages');
+      await t.page.waitForSelector('#cm-root #cm-review .cm-badge');
+      await t.page.waitForTimeout(400);
+      assert.equal((await t.page.textContent('#cm-review .cm-badge')).trim(), 'Off');
+      assert.equal((await t.page.textContent('#cm-text .cm-badge')).trim(), 'Off');
+      const text = await t.page.textContent('#cm-root');
+      assert.match(text, /Send update button/); assert.match(text, /ticked the box/); assert.match(text, /What turning it on takes/);
+      const sent = await t.page.evaluate(() => window.PersenCustomerMessages.after({ kind: 'invoice', id: 'i1', stage: 'picked_up', email: 'pat@example.com', name: 'Pat' }));
+      assert.deepEqual(sent, [], 'nothing goes out while switched off');
+      const after = await t.page.evaluate((w) => window.__fake.calls.filter((c) => w.includes(c.op)).map((c) => c.op + ':' + (c.table || '')), WRITES);
+      assert.equal(after.length, before, `nothing saved or sent by this page (${after.slice(before).join(', ')})`);
+      await shot(t.page, `cc-customer-messages-${tag}`);
+      const wide = await t.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(wide <= 2, `no sideways scroll (${wide}px)`);
+    } finally { await t.close(); }
+  });
+}

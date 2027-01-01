@@ -67,6 +67,7 @@
     "/social.js",
     "/spirit.js",
     "/gallery.js",
-    "/client-payments.js"
+    "/client-payments.js",
+    "/customer-messages.js"
   ]
 }

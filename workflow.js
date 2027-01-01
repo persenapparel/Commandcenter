@@ -818,6 +818,8 @@ window.PersenWorkflow = (() => {
       }
       const { data: rows, error } = await q;
       if (error) throw error; if (!rows || rows.length !== 1) throw Error('The change was not confirmed.');
+      { const inv = kind === 'invoice' ? (window.PersenCC?.data?.().invoices || []).find((x) => x.id === ref) : null; const stg = to === 'done' ? 'picked_up' : to;
+        if (stg === 'picked_up' || stg === 'ready') void window.PersenCustomerMessages?.after({ kind, id: ref, stage: stg, email: inv?.customer_email || '', name: inv?.customer_name || '', label: inv?.invoice_number || '' }); }
       busy = false; await after('Moved to ' + (STAGE_LABEL[to] || (to === 'shipped' ? 'Shipped' : 'Picked up')).replace(/^\S+ /, '') + '.');
     } catch (e) { CC().toast('Not moved: ' + (e.message || 'error') + '. Refresh to check.'); }
     finally { busy = false; }

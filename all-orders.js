@@ -818,6 +818,7 @@ function mount() {
       if (error) throw error; if (!data || data.length !== 1) throw Error('The change was not confirmed.');
       const inv = (window.PersenCC?.data?.().invoices || []).find((x) => x.id === o.id); if (inv) inv.production_stage = stage;
       busy = false; await load(); status.textContent = 'Saved. ' + status.textContent;
+      void window.PersenCustomerMessages?.after({ kind: 'invoice', id: o.id, stage, email: o.email, name: o.name, label: o.number });
     } catch (e) { busy = false; status.textContent = 'Not saved: ' + (e.message || 'error') + '. Refresh to check.'; }
   }
 
@@ -890,6 +891,7 @@ function mount() {
     try {
       const saved = await regOrders('update', { id: o.raw.id, ...change });
       if (!saved || saved.id !== o.raw.id) throw Error('The change was not confirmed.');
+      if (change.status === 'picked_up' || change.status === 'ready') void window.PersenCustomerMessages?.after({ kind: 'regorder', id: o.raw.id, stage: change.status, email: o.email, name: o.name, label: o.raw.order_number });
       busy = false; await load(); status.textContent = 'Saved. ' + status.textContent;
     } catch (e) { busy = false; status.textContent = 'Not saved: ' + (e.message || 'error') + '. Refresh to check.'; }
   }
