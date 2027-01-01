@@ -213,6 +213,7 @@ window.PersenExtras = (() => {
     const { data: rows, error } = await q.select('id');
     if (error) throw Error(String(error.message || error));
     if (!rows || rows.length !== 1) throw Error('The change was not confirmed. Refresh and check it.');
+    if (stage === 'picked_up' || stage === 'ready') void window.PersenCustomerMessages?.after({ kind: 'invoice', id: inv.id, stage, email: inv.customer_email || '', name: inv.customer_name || '', label: inv.invoice_number || '' });
   }
   async function push(inv) {
     if (inProduction(inv)) { close(); CC().toast(inv.invoice_number + ' is already in production.'); return; }

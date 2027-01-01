@@ -1,0 +1,20 @@
+'use strict';
+// Client payments (Dec 31 2026, preview branch). Stripe Connect for web design clients, SWITCHED OFF.
+// Turning it on takes two switches: site_content key stripe_connect_v1 = {"enabled":true} here, and the
+// cc-stripe-connect function's own secrets (STRIPE_CONNECT_ENABLED=true, STRIPE_SECRET_KEY) in Supabase.
+// Until then this page only explains what it does; nothing calls Stripe and nothing is saved.
+window.PersenClientPay=(()=>{
+ const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
+ let state={loaded:false,enabled:false,clients:null,error:''},wired=false;
+ async function load(){let enabled=false,clients=null,error='';try{const sc=await PA.db.from('site_content').select('key,value').eq('key','stripe_connect_v1');const v=JSON.parse((sc.data||[])[0]?.value||'{}');enabled=v&&v.enabled===true}catch{enabled=false}
+  if(enabled){const r=await PA.db.from('cc_web_clients').select('id,business_name,contact_email,plan,stripe_account_id,charges_enabled').order('created_at',{ascending:false});if(r.error)error='The client list needs its database script first.';else clients=r.data||[]}
+  state={loaded:true,enabled,clients,error}}
+ function view(){return `<section class="owner-section" id="cp-root"><div class="loading">Loading…</div></section>`}
+ function draw(){const el=document.getElementById('cp-root');if(!el)return;const s=state;
+  el.innerHTML=`<div class="owner-section-head"><div><span class="eyebrow">WEB DESIGN CLIENTS</span><h2>Client payments</h2><p class="muted">Card payments for the sites you build, through Stripe Connect. Each client owns their own Stripe account and their money goes straight to them.</p></div><span class="cp-badge ${s.enabled?'on':'off'}">${s.enabled?'On':'Off'}</span></div>
+  ${s.enabled?(s.error?`<p class="cp-warn">${esc(s.error)}</p>`:`<div class="cp-list">${(s.clients||[]).length?(s.clients||[]).map(c=>`<article class="cp-client"><div><b>${esc(c.business_name)}</b><span class="muted">${esc(c.contact_email||'')}</span></div><span class="cp-state">${c.charges_enabled?'Taking payments':c.stripe_account_id?'Sign-up started':'Not connected'}</span><button type="button" class="btn small" data-cp="onboard" data-id="${esc(c.id)}">${c.stripe_account_id?'Resend sign-up link':'Send Stripe sign-up link'}</button></article>`).join(''):'<p class="muted">No clients yet.</p>'}</div>`)
+  :`<div class="cp-off"><p><b>This is switched off.</b> Your clients can still take cards today with their own Stripe, Square or PayPal account hooked up to their site. Nothing here charges anyone or talks to Stripe.</p><h3>What turning it on would take</h3><ol><li>Open a Stripe account for Soundside and turn on Connect (Standard accounts).</li><li>Add the Stripe secret key and STRIPE_CONNECT_ENABLED=true to the Supabase function settings yourself. Never paste a key in chat.</li><li>Run the client list database script and deploy the cc-stripe-connect function.</li><li>Flip this switch on. Then each client gets a Stripe sign-up link from this page.</li></ol><button type="button" class="btn small" disabled aria-disabled="true">Send Stripe sign-up link</button><p class="muted">No per-sale fee is set. If you ever want one, that is your call later.</p></div>`}`}
+ function wire(){if(wired)return;wired=true;document.addEventListener('click',async e=>{const b=e.target.closest('[data-cp]');if(!b||!state.enabled)return;if(b.dataset.cp==='onboard'){b.disabled=true;try{const {data,error}=await PA.db.functions.invoke('cc-stripe-connect',{body:{action:'onboard',client_id:b.dataset.id}});if(error)throw error;if(data?.url){await navigator.clipboard?.writeText(data.url).catch(()=>{});window.PersenCC?.toast('Stripe sign-up link copied. Send it to your client.')}else window.PersenCC?.toast(data?.message||'Stripe Connect is switched off.')}catch(err){window.PersenCC?.toast('Could not get a link: '+(err.message||err))}finally{b.disabled=false}}})}
+ async function mount(){wire();draw();await load();draw()}
+ return {view,mount,_state:()=>state};
+})();
