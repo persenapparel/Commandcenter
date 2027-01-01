@@ -113,10 +113,6 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOT_DIR: ${{ runner.temp }}/soundside-shots/reports
         run: node --test tests/reports.test.mjs
-      - name: TEMP print report pictures (rebuild branch only)
-        if: always() && startsWith(github.head_ref || github.ref_name, 'claude/cc-rebuild')
-        run: |
-          cd "$RUNNER_TEMP/soundside-shots/reports" && tar czf /tmp/rp.tgz *.jpg && echo "RPSHOTS-BEGIN" && base64 -w 0 /tmp/rp.tgz && echo && echo "RPSHOTS-END"
       - name: Keep the preview pictures
         if: always()
         uses: actions/upload-artifact@v4
