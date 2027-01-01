@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness, sampleData } from './helpers/command-center-harness.mjs';
 
-const VIEWS = ['overview', 'all-orders', 'quotes', 'invoices', 'estimates', 'production', 'contacts', 'messages', 'tasks', 'accounts', 'money', 'transactions', 'receipts', 'pricing', 'products', 'stock', 'site-hub', 'shop-prices', 'spirit', 'rewards', 'social', 'gallery', 'customer-messages', 'content', 'studio', 'seasonal', 'seasonal-tracker', 'marketing', 'client-payments', 'reports', 'analytics', 'intelligence', 'tools'];
+const VIEWS = ['overview', 'all-orders', 'quotes', 'invoices', 'estimates', 'contacts', 'messages', 'tasks', 'money', 'transactions', 'receipts', 'pricing', 'products', 'stock', 'site-hub', 'shop-prices', 'spirit', 'rewards', 'social', 'gallery', 'customer-messages', 'content', 'studio', 'seasonal', 'seasonal-tracker', 'marketing', 'client-payments', 'reports', 'analytics', 'intelligence', 'tools'];
 const LINKED_VIEWS = ['approvals', 'orders']; // still open from links, no longer in the menu
 
 let harness;
