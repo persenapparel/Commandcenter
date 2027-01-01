@@ -19,7 +19,7 @@ const BLOCKED = [
   '/README.txt', '/PROJECT_STATUS.md', '/V5_3_HOLIDAY_INSTALL.md', '/_routes.json', '/_headers', '/.env', '/.gitignore', '/package.json', '/deploy.sh',
   '/supabase', '/supabase/', '/supabase/migrations/x.sql', '/supabase/functions/pos-guest-checkout/index.ts',
   '/tests/holiday-checkout-fixture.sql', '/tests/helpers/command-center-harness.mjs',
-  '/inventory/README.md', '/.github/workflows/command-center-checks.yml', '/functions/_middleware.js', '/.git/config', '/scripts/x.sh',
+  '/inventory/README.md', '/website-handoff/soundside-track.js', '/website-handoff/README-site-traffic.md', '/.github/workflows/command-center-checks.yml', '/functions/_middleware.js', '/.git/config', '/scripts/x.sh',
   // Bypass attempts: case, encoding, doubled or back slashes, dot segments.
   '/SUPABASE/migrations/x.sql', '/Readme.TXT', '/%73upabase/x.sql', '/supabase%2Fx.sql', '/%2573upabase/x.sql', '//supabase/x.sql',
   '/assets/../supabase/x.sql', '/assets/%2e%2e/tests/x.mjs', '/x/..%2F..%2Ftests/a.mjs', '/supabase\\x.sql', '/./PROJECT_STATUS.md',

@@ -2,6 +2,12 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2026-12-30: Soundside Print Co. look (branch, not live)
+- Look: navy #14284B, sand #EADFC8 and orange #E4602A in place of the old blues; Archivo Expanded headings, Space Mono labels, Inter text; the crosshair Press Mark as logo, favicon and phone icon (assets/brand/). soundside.css is loaded last; the blue-to-Soundside color swap was done by a script on blue colors only (reds, greens, ambers, greys, Christmas and Venmo colors untouched).
+- Name: "Soundside Print Co." in the header, sign-in screen, page title, phone icon name and the top of printed invoices, estimates, receipts and Epson tickets.
+- Left as they were on purpose (owner's call): legal wording that names Persen Apparel (agreements, "signed by", "recorded by", checks payable to), Persen Rewards, @persenapparel handles, persenapparel.com addresses, marketing templates, Christmas store.
+- Invoice number letters: Tools > Settings shows the letters in use (PA-INV-48271) and a preview for other letters (SPC gives SPC-INV-48271). Default stays PA. Saving writes one row (site_content cc_doc_prefix_v1) and only changes NEW numbers. Tests: tests/doc-prefix.test.mjs; preview pictures: tests/soundside-screenshots.mjs (CI artifact).
+
 ## 2026-12-23: Quote requests open properly, with pictures (branch, not live)
 - Quote requests: "Show design summary" (a small box of raw code) is replaced by **Open full request**, a readable panel: each garment with size, color and quantity, every print location with its words and font, the customer's contact details, and the pictures.
 - Pictures: from the matching website change, a Design Lab quote saves a preview of each printed side and any logo or photo the customer added to a new private storage bucket, quote-artwork. The panel shows them with one-hour signed links, and only from that customer's own folder. Older requests that had a picture say plainly that it was never saved.

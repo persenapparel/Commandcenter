@@ -37,7 +37,7 @@
  }
  function draw(host){
   host.replaceChildren();host.className='inventory-hub';
-  const header=node('header','hub-header');header.innerHTML='<div><span class="hub-eyebrow">PERSEN STOCK</span><h2>Everything in its place.</h2><p>One product, every size. Tap the pencil to edit quantities, or paste a whole count.</p></div>';
+  const header=node('header','hub-header');header.innerHTML='<div><span class="hub-eyebrow">STOCK</span><h2>Everything in its place.</h2><p>One product, every size. Tap the pencil to edit quantities, or paste a whole count.</p></div>';
   const tabs=node('div','hub-tabs');for(const [id,label] of [['blanks','Blanks'],['sales','Sales Products'],['boxes','Boxes'],['events','Event Quick Tiles']]){
    const b=node('button','hub-tab'+(tab===id?' selected':''),label);b.type='button';b.setAttribute('aria-pressed',String(tab===id));b.onclick=()=>{tab=id;draw(host)};tabs.append(b)
   }header.append(tabs);host.append(header);

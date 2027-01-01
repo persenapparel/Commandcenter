@@ -8,7 +8,7 @@
    Paths are decoded and normalized first, so encoded or doubled slashes can't slip past.
    When you add a new dashboard .js/.css file, add it to "exclude" in _routes.json
    (tests/command-center-routes.test.mjs checks this). */
-const BLOCKED_PREFIXES = ['/supabase', '/tests', '/inventory', '/.github', '/functions', '/scripts', '/node_modules', '/.git'];
+const BLOCKED_PREFIXES = ['/supabase', '/tests', '/website-handoff', '/inventory', '/.github', '/functions', '/scripts', '/node_modules', '/.git'];
 const BLOCKED_ROOT_FILE = /^\/[^/]+\.(md|txt|sql|ts|mjs|cjs|yml|yaml|json|sh|lock|log|env)$/;
 const BLOCKED_ROOT_NAMES = new Set(['/_headers', '/_redirects', '/_routes.json', '/.env', '/.gitignore']);
 const ALLOWED_ROOT_FILES = new Set(['/robots.txt']);

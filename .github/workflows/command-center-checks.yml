@@ -63,6 +63,8 @@ jobs:
           sudo systemctl start postgresql.service
           sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/quote_artwork_test.sql 2>&1 | grep -E 'ok|blocked|FAIL|ERROR|PASSED'
           sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/quote_artwork_test.sql 2>&1 | grep -q 'QUOTE ARTWORK: ALL CHECKS PASSED'
+      - name: Invoice number letters (default PA, new numbers only)
+        run: node --test tests/doc-prefix.test.mjs
       - name: Stock helpers (pasted counts, matching an order to stock)
         run: node --test tests/stock-match.test.mjs
       - name: Barcodes, boxes and labels (helpers)
@@ -79,6 +81,14 @@ jobs:
           sudo systemctl start postgresql.service
           sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/stock_count_test.sql 2>&1 | grep -E 'ok  |FAIL|ERROR|PASSED'
           sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/stock_count_test.sql 2>&1 | grep -q 'ALL STOCK COUNT CHECKS PASSED'
+      - name: Reports math and the website traffic snippet
+        run: node --test tests/reports-core.test.mjs tests/site-track.test.mjs
+      - name: Site traffic database rules (local PostgreSQL, no live data)
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/site_traffic_test.sql 2>&1 | grep -E 'ok  |FAIL|ERROR|PASSED'
+          sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/site_traffic_test.sql 2>&1 | grep -q 'SITE TRAFFIC: ALL CHECKS PASSED'
       - name: Install Playwright and Chromium (outside the checkout)
         run: |
           set -euo pipefail
@@ -89,4 +99,25 @@ jobs:
       - name: Dashboard browser tests
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
-        run: node --test tests/command-center-browser.test.mjs tests/customer-hub.test.mjs tests/money.test.mjs tests/workflow.test.mjs tests/receipt-snap.test.mjs
+          SHOP_SHOTS_LOG: ${{ startsWith(github.head_ref || github.ref_name, 'claude/web-shop') && '1' || '' }}
+        run: node --test tests/stripe-connect.test.mjs tests/customer-messages.test.mjs tests/command-center-browser.test.mjs tests/customer-hub.test.mjs tests/money.test.mjs tests/workflow.test.mjs tests/receipt-snap.test.mjs tests/shop-prices.test.mjs tests/rewards.test.mjs tests/reports.test.mjs
+      - name: Soundside preview pictures (sample data, fake Supabase)
+        if: always()
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOT_DIR: ${{ runner.temp }}/soundside-shots
+        run: node --test tests/soundside-screenshots.mjs
+      - name: Reports and Website hub pictures (stand-in data, fake Supabase)
+        if: always()
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOT_DIR: ${{ runner.temp }}/soundside-shots/reports
+        run: node --test tests/reports.test.mjs
+      - name: Keep the preview pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soundside-cc-preview
+          path: ${{ runner.temp }}/soundside-shots
+          if-no-files-found: warn
+          retention-days: 14
