@@ -113,7 +113,7 @@ export async function startHarness() {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
 
-  async function open({ tables = sampleData(), fail = {}, viewport = { width: 1366, height: 900 }, notAdmin = false, rpc = {}, functions = {}, waitFor = '[data-click="view"][data-id="overview"]:visible' } = {}) {
+  async function open({ tables = sampleData(), fail = {}, viewport = { width: 1366, height: 900 }, notAdmin = false, rpc = {}, functions = {}, realFonts = false, waitFor = '[data-click="view"][data-id="overview"]:visible' } = {}) {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
     const errors = [];
@@ -130,7 +130,7 @@ export async function startHarness() {
       const url = route.request().url();
       if (url.startsWith(base)) return route.continue();
       if (url.includes('supabase-js')) return route.fulfill({ contentType: 'text/javascript', body: fakeSupabaseSource({ tables, fail, notAdmin, rpc, functions }) });
-      if (/fonts\.(googleapis|gstatic)\.com/.test(url)) return route.fulfill({ contentType: 'text/css', body: '' });
+      if (/fonts\.(googleapis|gstatic)\.com/.test(url)) return realFonts ? route.continue() : route.fulfill({ contentType: 'text/css', body: '' }); // screenshots may load the real web fonts
       return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"external requests are refused in tests"}' });
     });
     await page.goto(base + '/index.html');

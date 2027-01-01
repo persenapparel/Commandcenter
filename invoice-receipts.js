@@ -61,7 +61,7 @@
       if (!entries.length || form.parentElement.querySelector('[data-invoice-receipt-actions]')) continue;
       const area = document.createElement('div');
       area.dataset.invoiceReceiptActions = inv.id;
-      area.style.cssText = 'margin:12px 0;padding:12px;border:1px solid #cbd5e1;border-radius:12px';
+      area.style.cssText = 'margin:12px 0;padding:12px;border:1px solid #dcd8d0;border-radius:12px';
       const title = document.createElement('div');
       title.className = 'owner-mini';
       title.style.marginBottom = '8px';
@@ -141,7 +141,7 @@
     const identity = receipt.receiptNumber ?
       'Receipt ' + receipt.receiptNumber :
       'Payment record' + (receipt.paymentId ? ' ' + receipt.paymentId.slice(0, 8).toUpperCase() : '');
-    const title = esc(identity + ' | Persen Apparel');
+    const title = esc(identity + ' | Soundside Print Co.');
     const safeDoc = esc(receipt.documentNumber);
     const safeCustomer = esc(receipt.customer);
     const safeMethod = esc(receipt.paymentMethod);
@@ -152,7 +152,7 @@
     return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<title>' + title + '</title><style>' +
-      '*{box-sizing:border-box}html{background:#f3f5f7}body{margin:20px auto;padding:0;width:76mm;max-width:100%;font:12px/1.4 Arial,Helvetica,sans-serif;color:#111;background:white;box-shadow:0 8px 35px #0002;overflow-wrap:anywhere}' +
+      '*{box-sizing:border-box}html{background:#f6f5f4}body{margin:20px auto;padding:0;width:76mm;max-width:100%;font:12px/1.4 Arial,Helvetica,sans-serif;color:#111;background:white;box-shadow:0 8px 35px #0002;overflow-wrap:anywhere}' +
       '.receipt{padding:4mm 3mm 9mm} .no-print{margin:12px auto 0;max-width:76mm;text-align:center;font:13px Arial,sans-serif}' +
       '.no-print button{background:#13391f;border:0;border-radius:8px;color:#fff;font-weight:700;padding:12px 14px;cursor:pointer;width:100%}' +
       '.no-print p{line-height:1.5;color:#333}' +
@@ -169,7 +169,7 @@
       '<div class="no-print"><button type="button" onclick="window.print()">PRINT / SAVE PDF</button>' +
       '<p>For Epson: select the Epson printer, 80mm receipt paper, no headers or footers, and no margins. Save as PDF is also available.</p></div>' +
       '<main class="receipt">' +
-      '<header class="mast"><div class="season">✦ ❄ ✦</div><div class="small">CUSTOM APPAREL • LONG ISLAND</div><h1>PERSEN APPAREL</h1><p class="tagline">Made for your moments.</p><div class="small">PERSENAPPAREL.COM</div></header>' +
+      '<header class="mast"><div class="season">✦ ❄ ✦</div><div class="small">CUSTOM APPAREL • LONG ISLAND</div><h1>SOUNDSIDE PRINT CO.</h1><p class="tagline">Made for your moments.</p><div class="small">PERSENAPPAREL.COM</div></header>' +
       '<div class="headline"><h2>PAYMENT RECEIPT</h2><p>' + esc(identity) + '</p></div>' +
       '<div class="info"><div><strong>Customer:</strong> ' + safeCustomer + '</div>' +
       '<div><strong>' + esc(receipt.documentTitle) + ':</strong> ' + safeDoc + '</div>' +

@@ -68,6 +68,8 @@
     "/spirit.js",
     "/gallery.js",
     "/client-payments.js",
-    "/customer-messages.js"
+    "/customer-messages.js",
+    "/soundside.css",
+    "/doc-prefix.js"
   ]
 }

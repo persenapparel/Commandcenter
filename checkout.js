@@ -21,7 +21,7 @@
  }
  function draw(inv){
   current=inv;
-  const p=PersenCheckout.page(inv,{needsSignature:!!inv.needs_signature,signUrl:String(cfg.storefrontUrl||'https://persenapparel.com').replace(/\/$/,'')+'/#/account',deposit:window.PersenTools?.deposit(inv,Number(inv.paid||0))||null,paid:Number(inv.paid||0),payTo:PAY_TO,mode:'live',logo:'assets/persen-logo.png',claimed:inv.claimed_method?{method:inv.claimed_method,at:inv.claimed_at}:null});
+  const p=PersenCheckout.page(inv,{needsSignature:!!inv.needs_signature,signUrl:String(cfg.storefrontUrl||'https://persenapparel.com').replace(/\/$/,'')+'/#/account',deposit:window.PersenTools?.deposit(inv,Number(inv.paid||0))||null,paid:Number(inv.paid||0),payTo:PAY_TO,mode:'live',logo:'assets/brand/soundside-mark.svg',claimed:inv.claimed_method?{method:inv.claimed_method,at:inv.claimed_at}:null});
   document.title=p.title;
   document.getElementById('co-style').textContent+=p.css;
   app.innerHTML=p.body;
@@ -37,7 +37,7 @@
  }
  document.addEventListener('click',async e=>{
   const c=e.target.closest('[data-classic]');
-  if(c&&current&&window.PersenClassic){const paid=Number(current.paid||0);if(!PersenClassic.open(current,{logo:new URL('assets/persen-logo.png',location.href).href,paid,balance:Math.max(0,Number(current.total||0)-paid),receipt:c.dataset.classic==='receipt',signed:!!current.signed}))alert('Please allow pop-ups to open the PDF.');return}
+  if(c&&current&&window.PersenClassic){const paid=Number(current.paid||0);if(!PersenClassic.open(current,{logo:new URL('assets/brand/soundside-mark.svg',location.href).href,paid,balance:Math.max(0,Number(current.total||0)-paid),receipt:c.dataset.classic==='receipt',signed:!!current.signed}))alert('Please allow pop-ups to open the PDF.');return}
   const b=e.target.closest('[data-claim]');if(!b)return;
   const out=document.getElementById('claim-msg');b.disabled=true;
   try{const ok=await rpc('checkout_mark_sent',{p_token:token,p_method:b.dataset.claim});if(out)out.textContent=ok?'Thanks! Persen Apparel will confirm your payment.':'Could not save that. Please reply to the message you got this link from.';if(ok)setTimeout(load,800)}

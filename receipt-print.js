@@ -43,7 +43,7 @@ function build(kind,record,links,printedAt=new Date()){
  const notes=(r.notes||[]).filter(([,v])=>v&&String(v).trim());
  const lists=(r.lists||[]).filter(([,l])=>l&&l.length);
  const line=(a,b,cls='')=>`<div class="row ${cls}"><span>${esc(a)}</span><span>${esc(b)}</span></div>`;
- return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(r.title)} ${esc(r.number)} | Persen Apparel</title><style>
+ return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(r.title)} ${esc(r.number)} | Soundside Print Co.</title><style>
 @page{size:80mm auto;margin:0}
 *{box-sizing:border-box}
 html,body{margin:0;background:#fff;color:#000}
@@ -64,10 +64,10 @@ ul{margin:0;padding-left:4mm}
 .note{white-space:pre-wrap;overflow-wrap:anywhere}
 .foot{text-align:center;font-size:10px;margin-top:4mm}
 .no-print{text-align:center;margin-top:5mm}
-.no-print button{font:700 14px Arial;padding:10px 18px;border:0;border-radius:8px;background:#0c2547;color:#fff;cursor:pointer}
+.no-print button{font:700 14px Arial;padding:10px 18px;border:0;border-radius:8px;background:#112342;color:#fff;cursor:pointer}
 @media print{.no-print{display:none}}
 </style></head><body>
-<div class="brand">PERSEN APPAREL</div><div class="sub">Long Island, New York · persenapparel.com</div>
+<div class="brand">SOUNDSIDE PRINT CO.</div><div class="sub">Long Island, New York · persenapparel.com</div>
 <h1>${esc(r.title)}</h1>${r.number?`<div class="num">#${esc(r.number)}</div>`:''}
 <hr>${rows.map(([a,b])=>line(a,b)).join('')}
 ${items.length?`<hr>${items.map(x=>`<div class="item">${line((x.qty?x.qty+' × ':'')+x.name,Number.isFinite(Number(x.amount))&&x.amount!==undefined&&x.amount!==null&&x.amount!==''?money(x.amount):'')}${x.detail?`<div class="detail">${esc(x.detail)}</div>`:''}</div>`).join('')}`:''}
