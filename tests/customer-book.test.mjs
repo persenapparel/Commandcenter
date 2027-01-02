@@ -123,7 +123,7 @@ test('customer page: spend, last order, last contact and every order from every 
     await t.page.click('[data-click="select-contact"][data-id="c1"]');
     await t.page.waitForSelector('#cust-book-summary .cb-tiles');
     const sam = await t.page.textContent('#cust-book-summary');
-    assert.match(sam, /\$1,620\.00/); assert.match(sam, /Website quote/); assert.match(sam, /Invoice PA-2026-000000101/);
+    assert.match(sam, /\$1,620\.00/); assert.match(sam, /Website quote/); assert.match(sam, /PA-2026-000000101/);
     // The existing record page is still all there.
     assert.ok(await t.page.$('#crm-record [data-form="contact"]'));
     assert.deepEqual(t.errors, []);

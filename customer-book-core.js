@@ -57,7 +57,7 @@
       const est = i.document_type === 'Estimate', paid = cents(paidBy.get(i.id));
       add({ kind: est ? 'estimate' : 'invoice', id: i.id, contactId: i.contact_id || '', at: ms(i.created_at), name: i.customer_name, email: i.customer_email,
         total: cents(i.total), paid: est ? 0 : paid, isOrder: !est && (i.status !== 'Draft' || paid > 0), status: i.status || '',
-        what: (est ? 'Estimate ' : 'Invoice ') + (i.invoice_number || ''), raw: i });
+        what: i.invoice_number || (est ? 'Estimate' : 'Invoice'), raw: i });
     }
     for (const q of quotes) {
       const s = q.design_summary && typeof q.design_summary === 'object' ? q.design_summary : {};
