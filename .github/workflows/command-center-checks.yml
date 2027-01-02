@@ -133,11 +133,6 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOT_DIR: ${{ runner.temp }}/soundside-shots/customers
         run: node --test tests/customer-book-screenshots.mjs
-      - name: TEMP customer book pictures into the log (removed before merge)
-        if: always()
-        run: |
-          cd "$RUNNER_TEMP/soundside-shots/customers" || exit 0
-          for f in *.png; do echo "CBSHOT-BEGIN $f"; base64 -w0 "$f"; echo; echo "CBSHOT-END $f"; done
       - name: Keep the preview pictures
         if: always()
         uses: actions/upload-artifact@v4
