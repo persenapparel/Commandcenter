@@ -41,3 +41,5 @@
 .cc-bottom button.cc-snap{color:#fff;background:#e4602a;border-radius:16px;margin:2px 4px;box-shadow:0 6px 14px #e4602a55}
 .cc-bottom button.cc-snap:active{background:#c4501f}
 .cc-side-snap{display:flex;align-items:center;gap:8px;width:calc(100% - 16px);margin:4px 8px 10px;justify-content:center;font-weight:800}
+.cc-side button.cc-side-snap:not(.cc-close),.cc-side button.cc-side-snap:not(.cc-close):hover{display:flex!important;justify-content:center;background:#e4602a!important;color:#fff!important;text-align:center;margin:4px 8px 12px!important;width:calc(100% - 16px)!important;padding:11px 12px!important;border-radius:12px!important;box-shadow:0 6px 14px #e4602a40}
+.cc-side button.cc-side-snap:not(.cc-close):hover{background:#c4501f!important}
