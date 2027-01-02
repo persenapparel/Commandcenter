@@ -35,7 +35,7 @@ body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.po
 body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) #refresh-products,
 body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) #add-event-products,
 body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) .quick-toolbar .backoffice-link{display:none!important}
-body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) .quick-toolbar .manual-register-lock{background:#123f76;color:#fff;border-color:#123f76}
+body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) .quick-toolbar .manual-register-lock{background:#1d396b;color:#fff;border-color:#1d396b}
 body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) .layout{
   flex:1;min-height:0;max-height:100%;overflow:hidden;
   display:grid!important;grid-template-columns:minmax(0,1.4fr) minmax(280px,.82fr)!important;
@@ -57,7 +57,7 @@ body.fast-mode[data-employee-mode="sales"][data-sales-search="true"][data-cashie
 body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) .pos-scan-form{flex:none;margin:0 0 8px;padding:10px;border-radius:12px}
 body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) .pos-scan-form label small{display:none}
 body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) .pos-scan-actions{flex-wrap:nowrap;gap:8px}
-body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) #scan-code{min-width:0;min-height:53px;flex:1;margin:0;font-size:17px;border:2px solid #2a65b6}
+body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) #scan-code{min-width:0;min-height:53px;flex:1;margin:0;font-size:17px;border:2px solid #c54d1d}
 body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) #scan-submit{min-width:100px;min-height:53px;flex:0 0 auto}
 body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) #scan-status{font-size:12px;margin:4px 0}
 body.fast-mode[data-employee-mode="sales"][data-cashier-stage="catalog"]:not(.pos-register-closed) .sales-search-toggle{font-size:11px;padding:6px 11px;min-height:32px}

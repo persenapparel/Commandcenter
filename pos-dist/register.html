@@ -1,0 +1,192 @@
+<!doctype html><html lang="en" data-pos-look="clean"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#112342"><title>Soundside POS | Register</title><link rel="stylesheet" href="pos.css"><link rel="stylesheet" href="cashier-focus.css"><link rel="stylesheet" href="swivel-mode.css"><link rel="stylesheet" href="christmas-cashier.css"><link rel="stylesheet" href="showroom-estimate.css"><link rel="stylesheet" href="clean-look.css"><link rel="stylesheet" href="fix-it.css"><link rel="stylesheet" href="quick-quote.css"><link rel="stylesheet" href="show-tools.css"><link rel="stylesheet" href="square-look.css"><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="config.js"></script><script defer src="backend.js"></script><script defer src="seasonal.js"></script><script defer src="pos-core.js"></script><script defer src="pos-events.js"></script><script defer src="pos-receipt.js"></script><script defer src="pos-cash.js"></script><script defer src="pos-experience.js"></script><script defer src="checkout-flow.js"></script><script defer src="barcode-tender-model.js"></script><script defer src="staff-badge-print.js?v=bbbbbbbbbbbb"></script><script defer src="stock-alerts.js?v=bbbbbbbbbbbb"></script><script defer src="product-photos.js?v=bbbbbbbbbbbb"></script><script defer src="pricing.js?v=bbbbbbbbbbbb"></script><script defer src="pos-settings-model.js?v=bbbbbbbbbbbb"></script><script defer src="pos-settings.js?v=bbbbbbbbbbbb"></script><script defer src="quick-quote.js?v=bbbbbbbbbbbb"></script><script defer src="register-orders.js?v=bbbbbbbbbbbb"></script><script defer src="register.js?v=bbbbbbbbbbbb"></script><script defer src="vendor-qrcode.js"></script><script defer src="show-tools.js?v=bbbbbbbbbbbb"></script><script defer src="handoff-config.js"></script><script defer src="secure-handoff-browser.js?v=bbbbbbbbbbbb"></script><script defer src="showroom-navigation.js"></script><script defer src="swivel-mode.js?v=bbbbbbbbbbbb"></script><script defer src="pin-pad.js?v=bbbbbbbbbbbb"></script><script defer src="fix-it.js?v=bbbbbbbbbbbb"></script><link rel="stylesheet" href="register-orders.css?v=bbbbbbbbbbbb"><link rel="icon" href="assets/brand/soundside-mark.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png"><link rel="stylesheet" href="soundside-pos.css?v=bbbbbbbbbbbb"></head><body class="pos-register-closed fast-mode" data-cashier-stage="catalog"><header><img class="pos-brand-logo" src="assets/brand/soundside-mark.svg" alt="Soundside Print Co. logo" onerror="this.hidden=true"><strong>SOUNDSIDE <span>POS</span></strong><a class="header-admin" href="admin.html">Laptop Back Office ↗</a><small>REGISTER</small></header><main><section class="hero"><div><small>COMMAND CENTER · CASHIER</small><div class="experience-overline"><span data-season-icon aria-hidden="true">✦</span> <span data-season-label>Soundside Print Co.</span> <span data-season-easter-egg hidden aria-hidden="true"></span></div><h1>Soundside POS Register</h1><div class="setup-pills"><span>📱 iPad / phone cashier</span><span>🔄 One swivel iPad</span><span>🖨️ Windows + Epson TM-T20IV station</span></div><p class="hint">Cashier works on phone, laptop, or iPad (portrait and landscape). Use one swivel iPad for both cashier and customer checkout; the Windows station handles Epson receipts.</p><p>Inventory-linked checkout and customer display. Cash sales are recorded here. Other payment choices require verified eligible merchant accounts.</p></div><div class="tag" data-staging-only hidden>Not approved for live selling</div></section><p id="notice" role="status">Connecting…</p><section class="panel" id="auth"><h2>Owner sign-in</h2><form id="login"><input name="email" type="email" autocomplete="email" required placeholder="Owner email"><input name="password" type="password" autocomplete="current-password" required placeholder="Password"><button class="primary">Sign in</button></form></section><div id="workspace" hidden><section id="register-launch" class="register-launch"><div class="launch-icon" aria-hidden="true">▦</div><span class="eyebrow">SOUNDSIDE PRINT CO. · HOME</span><h2>Welcome to Soundside Print Co.</h2><p id="launch-product-count">Checking saved products...</p><p>Ready for the next customer. The owner signs in to open the register. Secure customer handoff requires a separately enrolled staff badge and PIN.</p><button id="setup-event-launch" type="button" class="primary">New event / select products</button><button id="open-register" class="primary" type="button" disabled>Open Register →</button><button id="open-employee-badges" type="button" class="badge-setup-launch">Set up employee badges</button><button id="open-checkout-recovery" type="button" class="badge-setup-launch">Recover Unfinished Checkout</button><a class="backoffice-button" href="inventory.html">Manage Sales Products</a></section>
+ <details id="staff-enrollment" class="panel staff-enrollment">
+ <summary>Set up owner badge for secure customer handoff</summary>
+ <p class="hint">One-time setup: use the long code printed on your owner badge and choose a private 6+ digit PIN. Your badge and PIN are never stored in the browser.</p>
+ <form id="owner-badge-enrollment">
+  <label>First name<input name="first_name" maxlength="80" required placeholder="Luke"></label>
+  <label>Owner badge<input name="badge" minlength="8" maxlength="256" required autocomplete="off" placeholder="Scan your owner badge"></label>
+  <button id="generate-owner-badge" type="button">Generate a private badge code</button>
+  <p class="hint">Save or print your new code as a Code 128 barcode before enrolling it. Short existing barcodes cannot be used for this secure login.</p>
+  <label>PIN<input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="128" required autocomplete="new-password" placeholder="6+ digit PIN"></label>
+  <label>Confirm PIN<input name="pin_confirm" type="password" inputmode="numeric" minlength="6" maxlength="128" required autocomplete="new-password" placeholder="Confirm PIN"></label>
+  <button id="enroll-owner-badge" type="submit">Save owner badge</button>
+  <p id="owner-badge-message" class="hint" role="status" aria-live="polite"></p>
+ </form>
+ </details>
+ <details class="panel event-manager">
+ <summary><span>Event Manager</span> <small>Set up events and review your sales</small></summary>
+ <div class="event-columns">
+ <section><h3>Current checkout event</h3><p class="hint">Choose the active event from the cashier toolbar. This stays selected for the next sale.</p>
+ <form id="new-event"><h3>Create a new event</h3><label>Name <input name="name" required maxlength="100" placeholder="e.g. Rocky Point Holiday Boutique"></label><label>Date <input name="event_date" required type="date"></label><label>Location (optional) <input name="venue" maxlength="140" placeholder="Event location"></label><button type="submit">+ Create event</button></form>
+ <p class="hint">Your event is attached to each completed sale so you can review it later.</p></section>
+ <section><h3>Sales history & breakdown</h3><label for="report-event">View an event</label><select id="report-event"><option value="">Walk-in / no event</option></select>
+ <form id="edit-event" hidden><h3>Edit or close selected event</h3><label>Name <input name="name" required maxlength="100"></label><label>Date <input name="event_date" type="date" required></label><label>Location <input name="venue" maxlength="140"></label><label>Status <select name="status"><option value="open">Open</option><option value="closed">Closed</option></select></label><button type="submit">Save event changes</button></form><div id="report-stats" class="event-stats" aria-live="polite"></div><div id="service-summary"></div><p class="hint">Service breakdown is merchandise value before discounts. Event total includes applied discounts. Customer ratings remain private.</p></section>
+ </div></details><div class="quick-toolbar"><span><strong>FAST CHECKOUT</strong> · Tap a product, pick a size — customer sees live cart</span><label class="quick-event-label" for="event-select">Event<select id="event-select" aria-label="Select active event"><option value="">Walk-in / no event</option></select></label><button id="add-event-products" type="button">Add products / event setup</button><button id="refresh-products" type="button">↻ Refresh Products</button><button id="open-checkout-recovery-toolbar" type="button" class="staging-recovery-toolbar">Recover Checkout</button><button id="lock-register" class="manual-register-lock" type="button" aria-label="Lock register and require employee badge to unlock" title="Lock without clearing your cart">🔒 Lock Register</button><button id="close-register" type="button">Close Register</button><a href="admin.html" class="backoffice-link">Laptop Back Office ↗</a></div><div class="layout"><section class="panel"><h2>Shop products</h2><details class="product-manager"><summary>+ Add a new product / color / size</summary><p class="hint">Each size and color is a separate SKU, with its own stock and selling price. Save one variant at a time.</p><form id="new-product"><label>Product name <input name="name" maxlength="120" required placeholder="Christmas Long Island Hoodie"></label><label>SKU (unique) <input name="sku" minlength="2" maxlength="100" required placeholder="XMAS-HOOD-RED-M"></label><label>Category <input name="category" maxlength="90" value="Apparel"></label><label>Type <select name="type"><option value="hoodie">Hoodie</option><option value="tee">T-shirt</option><option value="crew">Crewneck</option><option value="hat">Hat</option><option value="other">Other</option></select></label><label>Color <input name="color" placeholder="Red"></label><label>Size <input name="size" placeholder="M"></label><label>Quantity <input name="quantity" type="number" min="0" max="1000000" step="1" value="0" required></label><label>Price ($) <input name="price" type="number" min="0" max="100000" step=".01" required></label><label>Reorder alert at <input name="reorder" type="number" min="0" max="1000000" step="1" value="5"></label><label>Supplier <input name="supplier" maxlength="120"></label><label>Description <textarea name="description" maxlength="500"></textarea></label><button type="submit">Save product variant</button></form><div id="product-variants"></div></details><section class="pos-label-export"><button type="button" id="barcode-csv">Export product-size barcode CSV for DYMO desktop</button><p class="hint">Print Code128 labels on your existing DYMO LabelWriter from your computer. Verify the exact DYMO model, label stock and first physical scan before buying anything.</p></section><form id="scan-form" class="pos-scan-form" autocomplete="off" aria-label="Scan a product-size barcode">
+  <div class="pos-scan-mode-toggle" role="group" aria-label="Choose barcode scanning action">
+    <button id="scan-mode-sell" type="button" aria-pressed="true" class="active">Add to cart</button>
+    <button id="scan-mode-inventory" type="button" aria-pressed="false">Check inventory</button>
+  </div>
+  <label for="scan-code"><strong id="scan-label">Scan product barcode to add to cart</strong> <small>Bluetooth HID scanner · Code 128 · configure Enter suffix · tap the field to scan</small></label>
+  <div class="pos-scan-actions"><input id="scan-code" type="text" inputmode="none" maxlength="64" autocapitalize="characters" spellcheck="false" autocomplete="off" aria-label="Scan product barcode to add to cart" placeholder="Ready to scan a product barcode"><button id="scan-submit" class="primary" type="submit">Add item</button></div><button id="show-product-search" type="button" class="sales-search-toggle">Search products</button>
+  <p id="scan-status" role="status" aria-live="polite">Product tiles and search always work without a scanner.</p>
+  <div id="scan-inventory-result" class="pos-inventory-result" aria-live="polite" hidden></div>
+  <button type="button" id="scan-search" hidden>Product Not Found — Search instead</button>
+</form><input id="search" placeholder="Search products, sizes, colors, SKUs"><div id="category-filters" class="category-filters" aria-label="Product categories"></div><div id="catalog" class="catalog quick-catalog"></div><h3>Custom quick-add</h3><form id="custom"><input name="name" maxlength="120" placeholder="Custom item name (optional)"><input name="price" required type="number" min="0" max="100000" step=".01" placeholder="Price in dollars"><button>Add custom item</button></form><div id="quick-amounts" class="quick-amounts" role="group" aria-label="Quick custom amounts"></div><button id="open-quick-quote" type="button" class="qq-open-button">🧮 Quick quote · custom printing</button></section><section class="panel"><div class="cart-heading"><h2>Current Cart <span class="cart-indicator">READY</span></h2><button id="clear-cart" type="button" class="clear-cart-action">Clear cart</button></div><div id="order-banner" class="order-banner" hidden></div><div id="cart" class="cart"></div><label>Discount (%) <input id="discount" type="number" min="0" max="100" step=".01" value="0"></label><div class="discount"><button data-discount="0">None</button><button data-discount="5">5%</button><button data-discount="10">10%</button><button data-discount="15">15%</button></div><div class="total"><span>Total</span><strong id="total">$0.00</strong></div><p class="hint live-cart-hint">Build your cart, then turn the screen toward your customer to collect their details.</p><button id="start" class="primary">Hand to Customer →</button><button id="cancel">Cancel checkout</button></section><section class="panel" id="cashier-checkout-panel">
+ <div id="cashier-stage-header" class="cashier-stage-header" hidden>
+   <div class="cashier-stage-badge">SOUNDSIDE POS · CHECKOUT</div>
+   <h1 id="cashier-stage-title">Customer is checking out</h1>
+   <p id="cashier-stage-description">The customer iPad is collecting their details.</p>
+   <button id="swivel-resume" type="button" hidden>Return to Customer Checkout ↗</button><button id="checkout-cancel-quick" type="button" class="cashier-stage-cancel">Cancel this checkout</button>
+ </div>
+ <h2>Customer checkout <span class="checkout-signal" id="payment-preference-badge">Cash checkout</span></h2><p id="status">Idle</p>
+<div class="cashier-customer-progress" id="cashier-customer-progress" aria-live="polite">
+  <div class="cashier-progress-heading">
+    <span class="eyebrow">CUSTOMER IPAD PROGRESS</span>
+    <strong id="cashier-progress-count">Waiting for checkout</strong>
+  </div>
+  <div class="cashier-progress-track" role="progressbar" aria-label="Customer checkout progress" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0" id="cashier-progress-bar"><span id="cashier-progress-fill"></span></div>
+  <p id="cashier-current-step">Start a sale to see which step the customer is on.</p>
+  <p class="hint">Only their current screen is shown here. Phone and email entries stay private while they type.</p>
+  <div id="customer-help-alert" class="customer-help-alert" hidden><strong>Customer requested assistance</strong><span>Check the customer iPad and help with the current step.</span></div>
+</div>
+<p id="receipt-request-status" class="hint">Receipt preferences will appear here after customer checkout.</p>
+<p id="pairing"></p><p id="external-payment-notice" class="hint" hidden>External transfer requested. This system cannot access Venmo or Apple Pay. Independently verify incoming funds in an eligible recipient account; a screenshot or customer confirmation is not proof of payment.</p>
+<section id="external-approval-panel" class="external-approval-panel" aria-label="External payment verification" hidden>
+<span class="eyebrow">PAYMENT AWAITING VERIFICATION</span><h3 id="external-approval-title">Confirm payment</h3>
+<div class="external-approval-total"><span>Amount due</span><strong id="external-approval-amount">$0.00</strong></div>
+<div class="external-pay-to" aria-live="polite"><span id="external-pay-to-label">Show the customer · send payment to</span><strong id="external-pay-to-handle">@persenapparel</strong><button type="button" id="copy-external-handle">Copy</button></div>
+<p>Cashier: check the actual recipient account and exact amount. Never mark paid from a customer's screenshot.</p>
+<label class="external-approval-check"><input id="external-cashier-confirmed" type="checkbox">Employee checked incoming funds in the approved recipient account</label>
+<fieldset><legend>Owner approval</legend><p>The owner must personally verify the transfer and enter their private badge and PIN.</p>
+<label class="external-approval-check"><input id="external-owner-verified" type="checkbox">I personally verified the transfer and amount in my authorized account</label>
+<label>Owner badge<input id="external-owner-badge" type="text" autocomplete="off" minlength="8" maxlength="256" placeholder="Scan owner badge"></label>
+<label>Owner PIN<input id="external-owner-pin" type="password" inputmode="numeric" autocomplete="off" minlength="6" maxlength="128" placeholder="Owner PIN"></label>
+</fieldset>
+<p id="external-approval-status" role="status" aria-live="polite">Waiting for owner approval. This order is unpaid.</p>
+<button id="external-owner-approve" type="button" class="primary">Owner: Approve received payment</button></section>
+<details class="cashier-payment-help">
+  <summary>Venmo and Apple Pay details</summary>
+  <div class="cashier-payment-options">
+    <div class="cashier-payment-option">
+      <span>Venmo · account details</span>
+      <strong>@persenapparel</strong>
+      <button type="button" id="copy-venmo">Copy Venmo</button>
+    </div>
+    <div class="cashier-payment-option">
+      <span>Apple Pay · phone number</span>
+      <strong>(631) 644-0633</strong>
+      <button type="button" id="copy-apple-cash">Copy Apple Pay</button>
+    </div>
+    
+  </div>
+  <p class="hint">These are reference details only. Confirm account eligibility with the provider and independently verify receipt of funds before proceeding. POS cannot record these methods as paid.</p>
+</details><section class="cash-terminal" aria-label="Cash checkout">
+<div class="terminal-heading"><div><span class="eyebrow">FAST CASH CHECKOUT</span><h3>Collect payment</h3></div><span class="terminal-icon" aria-hidden="true">💵</span></div>
+<div class="amount-due"><span>Amount due</span><strong id="cash-due">$0.00</strong></div>
+<label class="terminal-input-label" for="cash-received">Cash customer gave you</label>
+<div class="cash-entry"><span>$</span><input id="cash-received" type="number" inputmode="decimal" placeholder="0.00" min="0" max="10000" step="0.01" autocomplete="off"></div>
+<div class="cash-quick-actions" aria-label="Quick cash entry"><button type="button" id="cash-exact">Exact</button><button type="button" id="cash-clear">Clear</button></div>
+<div class="cash-bills-label">Tap each bill received</div><div id="cash-bills" class="cash-bill-grid"></div>
+<div class="change-total"><div><small>Change to return</small><strong id="change-amount">$0.00</strong></div><span id="change-indicator" class="change-indicator">Awaiting payment</span></div>
+<p id="change-message" role="status" aria-live="polite" class="cash-status">Enter the amount received to see change.</p>
+<div id="change-breakdown" class="change-breakdown"></div>
+<button id="cash" class="primary cash-confirm" disabled>Confirm cash received · Record sale</button>
+<div id="cash-handoff" class="cash-handoff" role="status" aria-live="polite" hidden>
+  <div class="cash-handoff-eyebrow" id="cash-handoff-eyebrow">CASH PAYMENT RECORDED</div>
+  <h3 id="cash-handoff-heading">Hand the customer their change</h3>
+  <strong id="cash-handoff-change" class="cash-handoff-change">$0.00</strong>
+  <p id="epson-drawer-status" role="status" aria-live="polite">Checking Epson cash drawer queue…</p>
+  <p id="cash-handoff-description">After giving change and receipt, tap Finish Order.</p>
+  <button id="finish-order" type="button" class="primary finish-order" disabled>Finish Order →</button>
+</div>
+<p class="hint">Only confirm after receiving the cash. With the Epson printer, a signed-in Windows print station handles the receipt and cash drawer. Do not run the retired browser print station; Epson printing is handled only by the separate Windows agent.</p>
+<details id="drawer-config" class="drawer-settings"><summary>Cash drawer setup & change float <span aria-hidden="true">⌄</span></summary>
+<p class="hint">Count cash actually in your register. The POS checks whether it can return exact change using your current bills and coins. Update counts when you add or remove cash.</p>
+<div class="drawer-grid" id="drawer-grid"></div>
+<div class="drawer-footer"><span>Counted cash: <strong id="drawer-value">$0.00</strong></span><button id="save-drawer" type="button">Save drawer counts</button></div>
+<p id="drawer-status" class="hint">Your drawer counts haven't been loaded.</p>
+<section class="panel drawer-owner-open">
+ <h3>Owner-only drawer access — Epson</h3>
+ <p class="hint">Manual opening requires your signed-in owner account PLUS a saved owner PIN or random owner badge. A regular staff barcode cannot open the drawer. The button only queues a request; a trusted Windows print station must be running.</p>
+ <label>Reason <select id="epson-owner-reason">
+  <option value="cash-count">Count cash</option><option value="change-float">Add change</option>
+  <option value="drawer-reconcile">Reconcile drawer</option><option value="supervisor-access">Owner access</option>
+ </select></label>
+ <label>Verify with <select id="epson-owner-method"><option value="pin">Owner PIN</option><option value="badge">Registered owner barcode</option></select></label>
+ <label>Owner credential <input id="epson-owner-value" data-pin-pad type="password" autocomplete="off" spellcheck="false" placeholder="PIN or scan registered owner barcode" maxlength="64"></label>
+ <button id="epson-owner-open" type="button">Request secure drawer opening</button>
+ <p id="epson-owner-message" class="hint" role="status">No request sent. Do not enter your login password here.</p>
+ <details><summary>Owner setup (only on your own signed-in device)</summary>
+  <p class="hint">Choose a NEW 6–12 digit drawer PIN (different from your account password). For a badge, use a randomly generated 32-character secret and print it as Code 128; badge scanning still requires your signed-in owner account. The credential is stored as a server-side hash, never on this page.</p>
+  <label>Set credential type <select id="epson-enroll-method"><option value="pin">PIN</option><option value="badge">Private owner badge</option></select></label>
+  <label>New credential <input id="epson-enroll-value" type="password" autocomplete="off" spellcheck="false" maxlength="64"></label>
+  <button type="button" id="epson-enroll-random">Generate random badge code</button>
+  <button type="button" id="epson-enroll-save">Save owner credential securely</button>
+  <p id="epson-enroll-result" class="hint" role="status">To generate a badge, select Private owner badge first. Save or print the generated code immediately; it cannot be retrieved later.</p>
+ </details>
+</section>
+</details></section><div class="receipt-studio"><h3>Receipt Studio · Seasonal Studio connected</h3><p class="hint" id="seasonal-status">Checking active seasonal campaign…</p><label>Template <select id="templates"></select></label><input id="template-name" maxlength="80" placeholder="Template name"><input id="headline" maxlength="100" placeholder="Receipt headline"><textarea id="promotion" maxlength="300" placeholder="Promo / website"></textarea><input id="footer" maxlength="120" placeholder="Footer"><label>Google review invitation <input id="review-message" maxlength="130" value="Enjoyed your experience? Leave us an honest Google review."></label><label><input type="checkbox" id="receipt-seasonal" checked style="width:auto"> Include current Seasonal Studio offer</label><label><input type="checkbox" id="receipt-review" checked style="width:auto"> Include Google review invitation</label><p class="hint"><strong>Epson automatic receipts:</strong> a paid cash sale queues a receipt to the authorized Epson Windows service. The laptop must be awake, online and running that service. The browser cannot detect physical printer readiness. A manual backup below can create a duplicate receipt.</p><details class="dell-printer-guide">
+  <summary>How Epson automatic receipts work (Windows laptop)</summary>
+  <ol>
+   <li>Install the Epson TM-T20IV Windows driver. Test a proper 80 mm thermal receipt roll and the automatic cutter.</li>
+   <li>Install and start the separate signed-in Epson Node print service on your Windows laptop using its setup guide.</li>
+   <li>Keep the laptop awake, online and connected to the printer. After a confirmed cash sale, the service claims a single receipt job and sends it directly to the Epson.</li>
+   <li>Confirm the paper actually printed before handing it out. Windows accepting a job cannot guarantee a printed receipt.</li>
+  </ol>
+  <p class="hint">The laptop back office displays the receipt and drawer queues. Epson printing and the cash drawer are handled only by the authorized Windows station.</p>
+ </details>
+ <p><a href="admin.html#print-center">Open Epson Print Center in Laptop Back Office ↗</a></p><button id="save-template">Save template</button><button id="print">Emergency browser reprint (check for duplicates)</button></div></section></div></div><article class="paper" id="receipt" hidden><img class="paper-logo" src="assets/brand/soundside-mark.svg" alt="Soundside Print Co. logo" onerror="this.hidden=true"><div class="paper-brand">SOUNDSIDE PRINT CO.</div><small>CUSTOM APPAREL · LONG ISLAND</small><hr><small id="receipt-id"></small><div id="receipt-order" class="receipt-order" hidden></div><div id="receipt-items"></div><hr><div class="receipt-breakdown"><div>Subtotal <span id="receipt-subtotal"></span></div><div>Discount <span id="receipt-discount"></span></div></div><hr><div class="receipt-total">TOTAL <span id="receipt-total"></span></div><div class="receipt-breakdown"><div><span id="receipt-tender-label">Cash received</span> <span id="receipt-cash-tendered"></span></div><div><span id="receipt-change-label">Change returned</span> <span id="receipt-cash-change"></span></div></div><hr><b id="receipt-headline"></b><p class="receipt-season-heading" id="receipt-season-heading" hidden></p><p id="receipt-season-message"></p><p id="receipt-promo"></p><hr><p id="receipt-thanks">THANK YOU FOR YOUR ORDER!</p><p id="receipt-review-message"></p><p><a id="receipt-review-url" href="#" hidden></a></p><p>Shop online: persenapparel.com</p><p>Instagram: @persenapparel</p><small id="receipt-footer"></small></article><dialog id="variant-dialog" class="variant-dialog" aria-labelledby="variant-title"><div class="picker-head"><div><span class="eyebrow">SELECT COLOR &amp; SIZE</span><h2 id="variant-title">Choose a size</h2></div><button type="button" id="close-variant" aria-label="Close size picker">×</button></div><div id="variant-options" class="variant-options"></div><p class="hint">Choose an available size to add it to the cart.</p></dialog><dialog id="event-setup-dialog" class="variant-dialog" aria-labelledby="event-setup-title">
+<div class="picker-head"><h2 id="event-setup-title">Set up your event</h2><button id="close-event-setup" type="button" aria-label="Close event setup">×</button></div>
+<form id="event-setup-form"><label>Choose an event<select id="setup-event"></select></label><label>Event name<input id="setup-name" required maxlength="100"></label><label>Event date<input id="setup-date" type="date" required></label>
+<p>Choose finished Sales Products. All available colors and sizes stay together. Blank inventory is never shown.</p><label>Find Sales Products<input id="event-product-search" type="search"></label><div id="event-product-options"></div><p id="event-selection-count"></p><p id="event-setup-message" role="status"></p><button id="save-event-selection" class="primary" type="submit">Save event &amp; open register</button></form></dialog><dialog id="recover-unpaid-dialog" class="variant-dialog staff-badge-dialog" aria-labelledby="recover-unpaid-title">
+  <div class="picker-head"><div><span class="eyebrow">OWNER ONLY</span><h2 id="recover-unpaid-title">Recover unfinished checkout</h2></div><button id="recover-unpaid-close" type="button" aria-label="Close recovery">×</button></div>
+  <p>This cancels only <strong>unpaid, unfinished checkouts</strong> for this register, and revokes their customer access. It cannot delete a completed sale or record a payment. Do not use it for an actual customer transaction.</p>
+  <form id="recover-unpaid-form" autocomplete="off">
+    <label>Your owner badge<input name="owner_badge" required type="text" autocomplete="off" minlength="8" maxlength="256" placeholder="Scan your owner badge"></label>
+    <label>Your owner PIN<input name="owner_pin" required type="password" inputmode="numeric" autocomplete="off" minlength="6" maxlength="128" placeholder="Owner PIN"></label>
+    <label class="external-approval-check"><input name="confirm_unpaid" type="checkbox" required> I confirm this checkout was never paid, and I want to cancel its unfinished order.</label>
+    <p id="recover-unpaid-status" role="status" aria-live="polite">A reload is required after recovery so every cashier uses a fresh, locked session.</p>
+    <button id="recover-unpaid-submit" class="primary" type="submit">Cancel Unpaid Checkout &amp; Reset</button>
+  </form>
+</dialog>
+<dialog id="staff-badge-setup-dialog" class="variant-dialog staff-badge-dialog" aria-labelledby="staff-badge-title">
+<div class="picker-head"><div><span class="eyebrow">OWNER ONLY</span><h2 id="staff-badge-title">Create employee badges</h2></div><button id="close-staff-badge-setup" type="button" aria-label="Close badge setup">×</button></div>
+<p class="hint">No employee emails or accounts needed. Create an 8-digit badge and private PIN for each employee (up to three slots). Employees will then scan their badge and enter the PIN at the Start Shift screen.</p>
+<p id="staff-setup-readiness" role="status" aria-live="polite" class="staff-setup-readiness">Checking available employee slots…</p>
+<form id="staff-badge-setup-form" autocomplete="off">
+<label>Employee slot<select name="slot" required><option value="1">Employee 1</option><option value="2">Employee 2</option><option value="3">Employee 3</option></select></label>
+<label>Employee first name<input name="first_name" required maxlength="80" placeholder="Employee first name"></label>
+<label>Employee badge number<input name="badge" inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" required autocomplete="off" placeholder="Generate or scan an 8-digit badge"></label>
+<button id="generate-staff-badge" type="button">Generate scannable EAN-8 badge</button>
+<button id="print-staff-badge" type="button">Print employee badge</button>
+<label>Employee PIN<input name="pin" type="password" minlength="6" maxlength="128" required autocomplete="new-password" inputmode="numeric" placeholder="Employee's private PIN"></label>
+<label>Confirm employee PIN<input name="pin_confirm" type="password" minlength="6" maxlength="128" required autocomplete="new-password" inputmode="numeric"></label>
+<fieldset class="staff-owner-verification"><legend>Confirm with your owner badge and PIN</legend>
+<label>Your owner badge<input name="owner_badge" type="text" minlength="8" maxlength="256" required autocomplete="off" placeholder="Scan owner badge"></label>
+<button id="print-owner-staff-badge" type="button">Print owner badge</button>
+<label>Your owner PIN<input name="owner_pin" type="password" minlength="6" maxlength="128" required autocomplete="off" inputmode="numeric"></label>
+</fieldset>
+<p id="staff-badge-setup-message" role="status" aria-live="polite">Create a badge, then save it. The badge number cannot be recovered later, so print the barcode while it's visible.</p>
+<button id="save-staff-badge" class="primary" type="submit">Create &amp; activate employee badge</button>
+<button id="test-staff-badge-pin" type="button" disabled>Test employee badge and PIN</button>
+<p class="hint">The owner signs into the POS once. Staff use badge + PIN for their own restricted cashier shift. Do not leave an owner-signed browser unattended.</p>
+</form>
+<section id="staff-register-access" class="staff-register-access" hidden aria-labelledby="staff-register-access-title">
+  <h3 id="staff-register-access-title">Employee register access</h3>
+  <p class="hint">This controls the selected employee badge on this register only. Revoking access also ends this employee's active shifts, including any in-progress customer handoff.</p>
+  <p id="staff-register-access-status" role="status" aria-live="polite">Checking register access…</p>
+  <div class="staff-register-access-actions">
+    <button id="staff-grant-register" type="button" disabled>Allow this register</button>
+    <button id="staff-revoke-register" type="button" disabled>Revoke register access</button>
+  </div>
+</section>
+</dialog></main><dialog id="swivel-shift-dialog" class="swivel-shift-dialog" aria-labelledby="swivel-shift-title">
+<form id="swivel-shift-form" novalidate>
+<h2 id="swivel-shift-title">Start your shift</h2>
+<p>Scan your staff badge and enter your PIN to open the register. After each sale, scan only your badge.</p>
+<label for="swivel-badge">Staff badge</label><input id="swivel-badge" type="text" inputmode="text" autocomplete="off" maxlength="256" required placeholder="Scan badge">
+<label for="swivel-pin">Staff PIN</label><input id="swivel-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="128" required placeholder="PIN">
+<p id="swivel-shift-message" role="status" aria-live="polite"></p>
+<div class="swivel-dialog-actions"><button id="swivel-shift-submit" type="submit" class="primary">Sign in & open register →</button><button id="swivel-shift-cancel" type="button">Cancel</button></div>
+</form>
+</dialog><section id="swivel-overlay" class="swivel-overlay" role="dialog" aria-modal="true" aria-label="Soundside Print Co. customer checkout" hidden><div class="swivel-topbar"><div class="swivel-brand"><strong>SOUNDSIDE PRINT CO.</strong><span>Customer checkout</span></div><button id="swivel-lock" type="button">Cashier only · Return to register</button></div><div id="swivel-guest-host" class="swivel-guest-host" aria-live="polite"></div><form id="swivel-return-form" class="swivel-unlock-form" hidden><h2>Cashier access</h2><p>Turn the iPad back toward the cashier and scan the original staff badge to continue to payment.</p><label for="swivel-return-badge">Staff badge</label><input id="swivel-return-badge" type="text" inputmode="text" autocomplete="off" maxlength="256" required placeholder="Scan badge"><p id="swivel-return-message" role="status" aria-live="polite"></p><button id="swivel-return-submit" type="submit" class="primary">Resume cashier</button><button id="swivel-keep-customer" type="button">Back to customer checkout</button></form></section></body></html>

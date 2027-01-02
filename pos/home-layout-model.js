@@ -13,7 +13,7 @@
   register:['New Sale','Events','Orders','Transactions','Receipt Reprint','Register Settings','Customers'],
   customer:[]
  };
- const CUSTOMER_WELCOME='Welcome to Persen Apparel';
+ const CUSTOMER_WELCOME='Welcome to Soundside Print Co.';
  const MAX_TILES=24,MAX_SLIDES=20;
  const isColor=x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x);
  const text=(x,max)=>typeof x==='string'&&x.trim().length>0&&x.length<=max&&/^[^<>\u0000-\u001f]*$/.test(x);

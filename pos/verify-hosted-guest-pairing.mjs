@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 const api='https://naaqcspvbntzdtwuchrr.supabase.co/functions/v1/pos-guest-checkout/guest-checkout/view';
-const assets=['index.html','guest.js','guest.css','holiday.js','holiday.css','preorder-summary.js'];
+const assets=['index.html','guest.js','guest.css','soundside-guest.css','holiday.js','holiday.css','preorder-summary.js'];
 function preview(value,project,path){
  const u=new URL(value);
  const host=new RegExp('^[a-f0-9]{8}\\.'+project+'\\.pages\\.dev$');

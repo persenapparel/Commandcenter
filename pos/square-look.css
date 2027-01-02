@@ -5,7 +5,7 @@
    back-office pages (body.sq-page) always use it. */
 body.pos-square,body.sq-page{
  --sq-bg:#f3f4f6;--sq-surface:#fff;--sq-ink:#121417;--sq-muted:#5f6670;--sq-line:#e3e5e9;
- --sq-soft:#f7f8fa;--sq-accent:#1460f2;--sq-good:#11845b;--sq-warn:#a35c00;--sq-radius:14px;
+ --sq-soft:#f9f9f8;--sq-accent:#d65320;--sq-good:#11845b;--sq-warn:#a35c00;--sq-radius:14px;
  background:var(--sq-bg)!important;color:var(--sq-ink);
  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,Arial,sans-serif;
  -webkit-font-smoothing:antialiased;

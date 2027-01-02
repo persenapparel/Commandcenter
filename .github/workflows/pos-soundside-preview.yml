@@ -1,0 +1,51 @@
+name: POS Soundside preview pictures
+# Builds the POS with placeholder settings (never connected to a database) and takes pictures of
+# each screen with the fake Supabase client (pos/shot-tour.cjs). Nothing here deploys.
+on:
+  pull_request:
+    paths:
+      - 'pos/soundside-pos.css'
+      - 'pos/shot-tour.cjs'
+      - 'pos/guest-shot-tour.cjs'
+      - 'pos-guest/soundside-guest.css'
+      - '.github/workflows/pos-soundside-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build the POS (CI dry run, placeholder database)
+        env:
+          CI: 'true'
+        run: node pos/build-pages.mjs
+      - name: Install Playwright and Chromium (outside the checkout)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pw"
+          cd "$RUNNER_TEMP/pw"
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Take the pictures
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          mkdir -p "$RUNNER_TEMP/pos-shots"
+          node pos/shot-tour.cjs "$RUNNER_TEMP/pos-shots"
+          node pos/guest-shot-tour.cjs "$RUNNER_TEMP/pos-shots"
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soundside-pos-preview
+          path: ${{ runner.temp }}/pos-shots
+          if-no-files-found: warn
+          retention-days: 14

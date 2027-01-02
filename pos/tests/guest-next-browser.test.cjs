@@ -18,6 +18,7 @@ const guestFiles=new Map([
  ['/pos-guest/',{type:'text/html',body:file('index.html')}],
  ['/pos-guest/guest.js',{type:'application/javascript',body:file('guest.js')}],
  ['/pos-guest/guest.css',{type:'text/css',body:file('guest.css')}],
+ ['/pos-guest/soundside-guest.css',{type:'text/css',body:file('soundside-guest.css')}],
  ['/pos-guest/holiday.css',{type:'text/css',body:file('holiday.css')}],
  ['/pos-guest/holiday.js',{type:'application/javascript',body:file('holiday.js')}],
  ['/pos-guest/holiday-tree.svg',{type:'image/svg+xml',body:file('holiday-tree.svg')}]

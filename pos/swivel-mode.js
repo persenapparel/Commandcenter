@@ -115,7 +115,7 @@
   const home=document.createElement('section');
   home.id='employee-home';home.className='employee-home panel';home.hidden=true;
   home.setAttribute('aria-label','Employee home');
-  home.innerHTML=`<div class="employee-home-brand"><img src="assets/persen-logo.png" alt="Persen Apparel logo" onerror="this.hidden=true"><div><span class="eyebrow">PERSEN APPAREL · EMPLOYEE REGISTER</span><h2 id="employee-home-greeting">Welcome to Persen Apparel</h2><p id="employee-home-role" class="employee-home-role"></p></div></div>
+  home.innerHTML=`<div class="employee-home-brand"><img src="assets/brand/soundside-mark.svg" alt="Soundside Print Co. logo" onerror="this.hidden=true"><div><span class="eyebrow">SOUNDSIDE PRINT CO. · EMPLOYEE REGISTER</span><h2 id="employee-home-greeting">Welcome to Soundside Print Co.</h2><p id="employee-home-role" class="employee-home-role"></p></div></div>
    <div class="employee-home-idle"><span aria-hidden="true">❄</span><time id="employee-home-clock"></time><span aria-hidden="true">✦</span></div>
    <p class="employee-home-intro">One register for retail and showroom. Choose your next action.</p>
    <div id="employee-home-menu">
@@ -445,7 +445,7 @@
   lock.hidden=true;
   document.body.classList.add('swivel-customer-active');
   returnForm.hidden=false;
-  returnForm.querySelector('h2').textContent='Persen Apparel · Register locked';
+  returnForm.querySelector('h2').textContent='Soundside Print Co. · Register locked';
   returnForm.querySelector('p').textContent='Thank you! Sale completed. Scan your staff badge to unlock the next order. No PIN required again this shift.';
   $('swivel-return-submit').textContent='Unlock register';
   returnMessage.textContent='Your checkout is finished. Employee badge required for the next sale.';
@@ -465,7 +465,7 @@
   returnForm.hidden=false;
   keepCustomer.hidden=true;
   document.body.classList.add('swivel-customer-active');
-  returnForm.querySelector('h2').textContent='Persen Apparel · Register locked';
+  returnForm.querySelector('h2').textContent='Soundside Print Co. · Register locked';
   returnForm.querySelector('p').textContent=reason==='manual'
    ?'You locked the register. Your current cart and checkout are preserved. Scan your staff badge to continue.'
    :'The register locked after 2 minutes without activity. Your current order is still here. Scan your staff badge to continue.';

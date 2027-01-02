@@ -28,15 +28,15 @@ function email(s,extras={}){
  }).join('');
  const brand=verifiedAccent(extras.accent);
  const logo=verifiedBrandImage(extras.logo_url);
- const logoHTML=logo?'<img src="'+escape(logo)+'" alt="Persen Apparel logo" style="display:block;max-width:160px;max-height:64px;object-fit:contain;margin-bottom:14px">':'';
- const holiday=extras.seasonal?'<p style="color:#365e94">'+escape(String(extras.seasonal).slice(0,180))+'</p>':'';
+ const logoHTML=logo?'<img src="'+escape(logo)+'" alt="Soundside Print Co. logo" style="display:block;max-width:160px;max-height:64px;object-fit:contain;margin-bottom:14px">':'';
+ const holiday=extras.seasonal?'<p style="color:#C4501E">'+escape(String(extras.seasonal).slice(0,180))+'</p>':'';
  const reviewLink=String(extras.review_url||'');
  let review='';
  if(reviewLink.startsWith('https://g.page/')||reviewLink.startsWith('https://www.google.com/')||reviewLink.startsWith('https://maps.app.goo.gl/')){
    review='<p><a href="'+escape(reviewLink)+'">Leave an honest Google review</a></p>';
  }
- const html='<html><body style="margin:0;padding:22px;background:#f3f7fc;font:15px Arial,sans-serif;color:#1b3354"><div style="max-width:580px;margin:auto;background:#fff;padding:25px;border-radius:15px">'+logoHTML+'<h2 style="color:'+brand+';margin-top:0">PERSEN APPAREL</h2><h3>Thank you for your order!</h3><p>Receipt #'+short+'</p>'+holiday+'<table style="width:100%;border-collapse:collapse">'+lines+'</table><p>Subtotal: '+escape(money(s.subtotal_cents))+' | Discount: '+escape(money(s.discount_cents))+' | Tax: '+escape(money(s.tax_cents))+'</p><h2>Total paid: '+escape(money(s.total_cents))+'</h2>'+review+'<p>Need custom apparel? Visit <a href="https://persenapparel.com">persenapparel.com</a>.</p><p>Thank you for supporting a Long Island business!</p></div></body></html>';
- return {subject:'Your Persen Apparel receipt #'+String(s.id||'').slice(0,8).toUpperCase(),html};
+ const html='<html><body style="margin:0;padding:22px;background:#F6F1E6;font:15px Arial,sans-serif;color:#14284B"><div style="max-width:580px;margin:auto;background:#fff;padding:25px;border-radius:15px">'+logoHTML+'<h2 style="color:'+brand+';margin-top:0">SOUNDSIDE PRINT CO.</h2><h3>Thank you for your order!</h3><p>Receipt #'+short+'</p>'+holiday+'<table style="width:100%;border-collapse:collapse">'+lines+'</table><p>Subtotal: '+escape(money(s.subtotal_cents))+' | Discount: '+escape(money(s.discount_cents))+' | Tax: '+escape(money(s.tax_cents))+'</p><h2>Total paid: '+escape(money(s.total_cents))+'</h2>'+review+'<p>Need custom apparel? Visit <a href="https://persenapparel.com">persenapparel.com</a>.</p><p>Thank you for supporting a Long Island business!</p></div></body></html>';
+ return {subject:'Your Soundside Print Co. receipt #'+String(s.id||'').slice(0,8).toUpperCase(),html};
 }
 return {escape,validateSale,verifiedBrandImage,verifiedAccent,email};
 });

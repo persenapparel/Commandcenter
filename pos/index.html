@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b2851">
-<title>Persen POS | Device Dashboard</title>
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#132749">
+<title>Soundside POS | Device Dashboard</title>
 <link rel="stylesheet" href="christmas-dashboard.css">
 <script defer src="christmas-dashboard.js"></script>
 <script defer src="handoff-config.js"></script>
@@ -11,28 +11,28 @@
 <style>
 :root{color-scheme:light;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
-body{background:radial-gradient(ellipse at top,#dceafb 0%,#f4f8ff 58%,#fff 100%);margin:0;color:#12335f;min-height:100vh}
-header{background:linear-gradient(105deg,#091e40,#164784);color:#fff;display:flex;align-items:center;gap:13px;padding:16px max(20px,calc((100vw - 1150px)/2))}
+body{background:radial-gradient(ellipse at top,#f6efe1 0%,#fdfbf6 58%,#fff 100%);margin:0;color:#183059;min-height:100vh}
+header{background:linear-gradient(105deg,#0f1f3a,#20417a);color:#fff;display:flex;align-items:center;gap:13px;padding:16px max(20px,calc((100vw - 1150px)/2))}
 .logo{width:42px;height:42px;background:white;border-radius:10px;object-fit:contain;padding:3px}
-header strong{font-size:17px;letter-spacing:.05em}header strong em{font-style:normal;color:#95c4ff}
+header strong{font-size:17px;letter-spacing:.05em}header strong em{font-style:normal;color:#f2bda2}
 main{max-width:1100px;margin:auto;padding:40px 20px 60px}
-.eyebrow{color:#4372aa;font-size:11px;letter-spacing:.13em;font-weight:900}
+.eyebrow{color:#4369aa;font-size:11px;letter-spacing:.13em;font-weight:900}
 h1{font-size:clamp(30px,4.7vw,49px);line-height:1.07;letter-spacing:-.045em;margin:9px 0 12px}
-.subtitle{color:#607896;line-height:1.55;margin-bottom:25px;max-width:660px}
+.subtitle{color:#607496;line-height:1.55;margin-bottom:25px;max-width:660px}
 .test{border-radius:11px;background:#fff5e0;border:1px solid #f1d7a2;padding:13px 16px;font-size:13px;color:#805b19;font-weight:700;line-height:1.55;margin-bottom:22px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.card{background:white;border:1px solid #dbe6f4;box-shadow:0 12px 30px #122b5212;border-radius:20px;padding:23px;display:flex;flex-direction:column;gap:11px;min-height:295px}
-.icon{display:grid;place-items:center;font-size:25px;color:#215dc2;background:#edf5ff;border-radius:14px;width:54px;height:54px}
+.card{background:white;border:1px solid #f4ecdb;box-shadow:0 12px 30px #122b5212;border-radius:20px;padding:23px;display:flex;flex-direction:column;gap:11px;min-height:295px}
+.icon{display:grid;place-items:center;font-size:25px;color:#c74e1e;background:#fbf8f1;border-radius:14px;width:54px;height:54px}
 .card h2{font-size:20px;letter-spacing:-.025em;margin:5px 0 0}
-.card p{margin:0;line-height:1.55;color:#627794;font-size:13px;flex:1}
-.card a{background:#155bc3;color:#fff;text-decoration:none;padding:13px 16px;border-radius:11px;font-weight:800;font-size:13px;text-align:center;min-height:46px}
-.card a:hover{background:#0d4eab}.card a:focus-visible{outline:3px solid #77afff;outline-offset:3px}
-.card .small{color:#567597;font-size:11px;line-height:1.4}
+.card p{margin:0;line-height:1.55;color:#627494;font-size:13px;flex:1}
+.card a{background:#c24c1d;color:#fff;text-decoration:none;padding:13px 16px;border-radius:11px;font-weight:800;font-size:13px;text-align:center;min-height:46px}
+.card a:hover{background:#b4461b}.card a:focus-visible{outline:3px solid #eeaa88;outline-offset:3px}
+.card .small{color:#566e97;font-size:11px;line-height:1.4}
 [data-staging-only][hidden]{display:none!important}
-.note{background:#fff;border:1px solid #dbe8f8;border-radius:17px;padding:18px 20px;margin-top:22px;line-height:1.55}
+.note{background:#fff;border:1px solid #f5edde;border-radius:17px;padding:18px 20px;margin-top:22px;line-height:1.55}
 .note h3{margin:0 0 8px;font-size:16px}
 .note p{font-size:12px;color:#60728e;margin:0}
-footer{color:#7b8eab;font-size:11px;text-align:center;padding-bottom:25px}
+footer{color:#a09786;font-size:11px;text-align:center;padding-bottom:25px}
 @media(max-width:800px){.grid{grid-template-columns:1fr 1fr}.card{min-height:285px}}
 @media(max-width:590px){.grid{grid-template-columns:1fr}main{padding:24px 15px}.card{min-height:220px}.subtitle{font-size:14px}header{padding:13px 16px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
@@ -52,7 +52,7 @@ footer{color:#7b8eab;font-size:11px;text-align:center;padding-bottom:25px}
 .pin-card button:hover{background:#74212e}
 .pin-card .pin-error{min-height:22px;color:#9a2436;font-weight:750;font-size:13px;margin:9px 0 0}
 .pin-card .pin-foot{font-size:11px;margin-bottom:0}
-.dashboard-logout{font:700 12px system-ui;border:1px solid #cbd7e5;background:white;color:#153e62;padding:9px 13px;border-radius:9px;cursor:pointer;float:right}
+.dashboard-logout{font:700 12px system-ui;border:1px solid #dfdad1;background:white;color:#19325e;padding:9px 13px;border-radius:9px;cursor:pointer;float:right}
 #device-dashboard[hidden],#pin-gate[hidden]{display:none!important}
 @media(max-width:590px){.pin-wrap{min-height:calc(100svh - 145px)}.pin-card{padding:25px 20px}}
 
@@ -62,12 +62,12 @@ footer{color:#7b8eab;font-size:11px;text-align:center;padding-bottom:25px}
 .staging-readiness summary:focus-visible{outline:3px solid #a77c36;outline-offset:4px;border-radius:5px}
 @media print{.staging-readiness{display:none!important}}
 </style>
-<link rel="stylesheet" href="square-look.css"></head>
+<link rel="stylesheet" href="square-look.css"><link rel="icon" href="assets/brand/soundside-mark.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png"><link rel="stylesheet" href="soundside-pos.css"></head>
 <body class="sq-page">
-<header><img class="logo" src="assets/persen-logo.png" alt="Persen Apparel logo" onerror="this.hidden=true"><strong>PERSEN <em>POS</em></strong></header>
+<header><img class="logo" src="assets/brand/soundside-mark.svg" alt="Soundside Print Co. logo" onerror="this.hidden=true"><strong>SOUNDSIDE <em>POS</em></strong></header>
 <main id="device-dashboard">
 <div class="christmas-dashboard-scene" aria-hidden="true"><img src="christmas-tree.svg" alt="" loading="eager"></div>
-<span class="eyebrow">PERSEN APPAREL · DEVICE DASHBOARD</span>
+<span class="eyebrow">SOUNDSIDE PRINT CO. · DEVICE DASHBOARD</span>
 <h1>Your checkout, all in one place.</h1>
 <p class="subtitle">Recommended: one swivel iPad for cashier and customer checkout. Your Windows laptop still runs the Epson TM-T20IV print service out of sight. There is no separate customer-facing iPad checkout mode.</p>
 <div class="test" role="status" data-staging-only>Development test build — not approved to accept real payments. This dashboard has NO client-side PIN gate. Before making any staging hostname accessible, require and verify Cloudflare Access on every hostname and keep Supabase authentication/RLS enabled. Use only a separate test database.</div>

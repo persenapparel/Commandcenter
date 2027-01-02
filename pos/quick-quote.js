@@ -91,12 +91,12 @@
   const dq=result.dq||{lines:result.lines,discountAmount:0,total:result.total};
   const rows=dq.lines.map(x=>`<tr><td>${esc(x.name)}${x.size?' · '+esc(x.size):''}<br><small>${esc(x.description)}</small></td><td>${x.qty}</td><td>${money(x.unit)}</td><td>${money(x.qty*x.unit)}</td></tr>`).join('');
   const disc=dq.discountAmount>0?`<p class="sub">Standard price ${money(dq.listSubtotal)}</p>${dq.inPersonAmount?`<p class="sub">In-person discount (${dq.inPersonPct}%) −${money(dq.inPersonAmount)}</p>`:''}${dq.extraAmount?`<p class="sub">Discount${dq.extraType==='Percent'?'':''} −${money(dq.extraAmount)}</p>`:''}`:'';
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Persen Apparel quote</title><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Soundside Print Co. quote</title><style>
 body{font:14px/1.45 -apple-system,Segoe UI,Arial,sans-serif;color:#111;max-width:720px;margin:24px auto;padding:0 18px}
-h1{font-size:24px;margin:0;color:#0c2547;letter-spacing:.06em}header{border-bottom:4px solid #174eb5;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end}
+h1{font-size:24px;margin:0;color:#14284B;letter-spacing:.06em}header{border-bottom:4px solid #C4501E;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end}
 table{width:100%;border-collapse:collapse;margin:14px 0}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #ddd;vertical-align:top}th:nth-child(n+2),td:nth-child(n+2){text-align:right}
 small{color:#555}.sub{text-align:right;margin:2px 0}.total{font-size:20px;text-align:right;font-weight:700}.note{color:#444;font-size:12px;margin-top:18px}
-@media print{body{margin:0}}</style></head><body><header><div><h1>PERSEN APPAREL</h1><div>Custom apparel · Long Island, NY · persenapparel.com</div></div><div><strong>QUOTE</strong><br>${esc(date)}</div></header>
+@media print{body{margin:0}}</style></head><body><header><div><h1>SOUNDSIDE PRINT CO.</h1><div>Custom apparel · Long Island, NY · persenapparel.com</div></div><div><strong>QUOTE</strong><br>${esc(date)}</div></header>
 ${customer?`<p><strong>For:</strong> ${esc(customer)}</p>`:''}
 <table><thead><tr><th>Item</th><th>Qty</th><th>Each</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table>
 ${disc}<p class="total">Total ${money(dq.total)}</p>
@@ -114,7 +114,7 @@ ${result.sized||result.oneSize||!upsText(result.ups)?'':`<p>Bigger sizes add per
  function build(){
   if(dialog)return dialog;
   dialog=el('dialog','qq-dialog');dialog.id='quick-quote-dialog';dialog.setAttribute('aria-labelledby','qq-title');
-  dialog.innerHTML=`<div class="qq-head"><div><span class="qq-eyebrow">PERSEN APPAREL</span><h2 id="qq-title">Quick Quote</h2><p class="qq-source" data-qq="source"></p></div><button type="button" class="qq-close" data-qq="close" aria-label="Close Quick Quote">×</button></div>
+  dialog.innerHTML=`<div class="qq-head"><div><span class="qq-eyebrow">SOUNDSIDE PRINT CO.</span><h2 id="qq-title">Quick Quote</h2><p class="qq-source" data-qq="source"></p></div><button type="button" class="qq-close" data-qq="close" aria-label="Close Quick Quote">×</button></div>
   <div class="qq-body"><div class="qq-form">
    <fieldset class="qq-garments"><legend>Garment</legend><input class="qq-find" data-qq="find" type="search" placeholder="Search: gildan hoodie, 18500, polo…" aria-label="Search garments" autocomplete="off"><div class="qq-chips qq-cats" data-qq="cats"></div><div class="qq-chips" data-qq="garments"></div></fieldset>
    <fieldset><legend>Print</legend><div class="qq-spots" data-qq="spots"></div></fieldset>

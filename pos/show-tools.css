@@ -5,7 +5,7 @@
 .show-cart-tools{display:flex;gap:6px;flex-wrap:wrap}
 .show-cart-tools button{min-height:40px;padding:0 12px;font-size:14px}
 .show-cart-tools button[hidden]{display:none!important}
-.show-tally{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid #e3e5e9;border-radius:999px;background:#f7f8fa;font-weight:650;font-size:14px;white-space:nowrap}
+.show-tally{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid #e3e5e9;border-radius:999px;background:#f9f9f8;font-weight:650;font-size:14px;white-space:nowrap}
 .show-tally:empty{display:none}
 .show-pay-qr{display:flex;flex-direction:column;align-items:center;gap:6px;margin:12px auto;padding:14px;max-width:300px;border:1px solid #e3e5e9;border-radius:16px;background:#fff;text-align:center}
 .show-pay-qr[hidden]{display:none!important}
@@ -38,6 +38,6 @@
 .show-cash-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin:12px 0}
 .show-cash-grid label{display:flex;flex-direction:column;gap:4px;font-weight:650}
 .show-cash-grid input{min-height:48px;font-size:18px;margin:0}
-.show-cash-result{display:grid;gap:4px;padding:12px;border-radius:12px;background:#f7f8fa;margin-bottom:12px;font-size:16px}
+.show-cash-result{display:grid;gap:4px;padding:12px;border-radius:12px;background:#f9f9f8;margin-bottom:12px;font-size:16px}
 .show-cash-result strong{font-size:20px}
 .show-cash-match{color:#11845b}.show-cash-over{color:#a35c00}.show-cash-short{color:#b42318}

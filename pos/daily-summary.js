@@ -38,9 +38,9 @@ body{width:80mm;padding:4mm 4mm 8mm;font:12px/1.35 "Helvetica Neue",Arial,sans-s
 .brand{text-align:center;font-weight:900;font-size:17px;letter-spacing:.08em}h1{text-align:center;font-size:14px;margin:2mm 0 0}
 .sub{text-align:center}hr{border:0;border-top:1px dashed #000;margin:3mm 0}.row{display:flex;justify-content:space-between;gap:3mm}
 .big{font-size:16px;font-weight:900}h2{font-size:12px;margin:0 0 1mm}.foot{text-align:center;font-size:10px;margin-top:4mm}
-.no-print{text-align:center;margin-top:5mm}.no-print button{font:700 14px Arial;padding:10px 18px;border:0;border-radius:8px;background:#0c2547;color:#fff}
+.no-print{text-align:center;margin-top:5mm}.no-print button{font:700 14px Arial;padding:10px 18px;border:0;border-radius:8px;background:#14284B;color:#fff}
 @media print{.no-print{display:none}}</style></head><body>
-<div class="brand">PERSEN APPAREL</div><h1>DAILY SALES</h1><div class="sub">${esc(label)}</div><hr>
+<div class="brand">SOUNDSIDE PRINT CO.</div><h1>DAILY SALES</h1><div class="sub">${esc(label)}</div><hr>
 ${row('Sales',String(s.count))}${row('TOTAL',money(s.total),'big')}<hr><h2>By payment</h2>
 ${s.methods.map(m=>row(m.label+' ('+m.count+')',money(m.cents))).join('')}<hr><h2>Cash drawer</h2>
 ${row('Cash received',money(s.tendered))}${row('Change given',money(s.change))}${row('Cash kept',money(s.cashIn),'big')}

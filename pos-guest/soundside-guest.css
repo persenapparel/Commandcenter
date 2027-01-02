@@ -1,0 +1,38 @@
+/* Soundside Print Co. look for the customer checkout screen (Jan 2, 2027). Look only: same steps,
+   same fields, same payment choices. Loaded right after guest.css; holiday.css still wins in December.
+   Navy #14284B, sand #EADFC8, orange #E4602A (orange ink #C4501E on white). No web fonts: the screen's security rules allow only its own scripts, styles and images,
+   so the wordmark uses Arial Black and the text uses the iPad's own font. */
+:root{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#14284B;background:#F7F3EA}
+body{background:#F7F3EA;color:#14284B}
+header{background:#14284B;color:#EADFC8;border-bottom:3px solid #E4602A;box-shadow:0 6px 18px rgba(11,26,51,.16)}
+header strong{font-family:'Archivo','Arial Black',system-ui,sans-serif;font-stretch:125%;font-weight:800;letter-spacing:.03em;color:#EADFC8}
+header strong em{font-style:normal;color:#E4602A}
+header span{color:#EADFC8;opacity:.85;font-family:'Space Mono',ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase}
+.customer-checkout{border:1px solid #E8E0D0;background:#fff}
+.customer-checkout h1{color:#14284B;font-family:'Archivo','Arial Black',system-ui,sans-serif;font-stretch:125%;letter-spacing:-.01em}
+.guest-muted,.guest-field-help,.guest-choice-copy small,.guest-notice{color:#5E6573}
+.guest-section-tag,.guest-eyebrow{color:#C4501E;font-family:'Space Mono',ui-monospace,Menlo,monospace;letter-spacing:.14em}
+.guest-progress-track{background:#EADFC8}
+.guest-progress-fill{background:#E4602A}
+.guest-grand-total,.guest-total-strip strong,.guest-choice-copy strong,.guest-field-label{color:#14284B}
+.guest-total-strip,.guest-confirm-recap,.guest-selected-payment{background:#F6F1E6;border:1px solid #E8E0D0;color:#14284B}
+.guest-items,.guest-item{border-color:#E8E0D0}
+.guest-field-label input{border-color:#D9CFBC;color:#14284B}
+.guest-field-label input:focus{border-color:#14284B;box-shadow:0 0 0 3px rgba(228,96,42,.28)}
+.guest-next{background:#C4501E;border-color:#C4501E!important;color:#fff}
+.guest-next:hover:not(:disabled){background:#A9431A}
+.guest-back,.guest-skip{color:#14284B;background:#fff;border-color:#D9CFBC}
+.guest-back:hover,.guest-skip:hover{background:#F6F1E6}
+.guest-navigation button:focus-visible,.guest-dialkey:focus-visible{outline:3px solid #E4602A;outline-offset:2px}
+.guest-notice{background:#F6F1E6;border-left-color:#E4602A}
+.guest-check-row input,.guest-payment-option input{accent-color:#C4501E}
+.guest-payment-option{border-color:#E8E0D0}
+.guest-payment-option.selected,.guest-payment-option:has(input:checked){border-color:#14284B;background:#FBF8F2}
+.guest-choice-icon{background:#F6F1E6;color:#14284B}
+.guest-dialpad-popup{background:#F6F1E6;border-color:#E8E0D0}
+.guest-dialkey{border-color:#E8E0D0;color:#14284B;background:#fff}
+.guest-dialkey:active{background:#EADFC8}
+.guest-dialkey-tool{background:#EADFC8}
+.guest-success-icon{background:#EADFC8;color:#14284B}
+.guest-progress-label,.guest-dialpad-title,.guest-item-name small{color:#5E6573}
+.guest-payment-option:focus-within{outline:2px solid #E4602A;outline-offset:3px}

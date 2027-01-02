@@ -51,8 +51,11 @@ function secureGuestEntry(value){
 // Live customer checkout page, pinned in code (owner approved Dec 10; Dec 12 re-pinned to the
 // build of ba3de33, the iPad phone-step fix; the Cloudflare
 // dashboard setting could not be changed). Production uses this address; the
-// POS_GUEST_ENTRY_URL setting must still be a valid guest address. To roll back: set it to the previous 'https://9eac52b3.commandcenter-4yg.pages.dev/pos-guest/'.
-const PRODUCTION_GUEST_ENTRY='https://57753e21.commandcenter-4yg.pages.dev/pos-guest/';
+// POS_GUEST_ENTRY_URL setting must still be a valid guest address.
+// Jan 2, 2027 (owner said go live): re-pinned to the build of 5427d85, the Soundside Print Co. look for the
+// customer screen. Only pos-guest/index.html and the new pos-guest/soundside-guest.css differ from ba3de33.
+// To roll back: set it to the previous 'https://57753e21.commandcenter-4yg.pages.dev/pos-guest/'.
+const PRODUCTION_GUEST_ENTRY='https://0a567486.commandcenter-4yg.pages.dev/pos-guest/';
 // The dashboard value is still checked, so a wrong setting still stops the build.
 const configuredGuestEntry=secureGuestEntry(process.env.POS_GUEST_ENTRY_URL||guestFallback);
 const guestEntry=production?secureGuestEntry(PRODUCTION_GUEST_ENTRY):configuredGuestEntry;
@@ -61,9 +64,14 @@ const dest='pos-dist';
 await mkdir(dest,{recursive:true});
 await mkdir(join(dest,'assets'),{recursive:true});
 await copyFile(join('assets','persen-logo.png'),join(dest,'assets','persen-logo.png'));
+// Soundside Print Co. look (Dec 30, 2026): logo, phone icon and fonts served from this site.
+await mkdir(join(dest,'assets','brand'),{recursive:true});
+for(const f of ['soundside-mark.svg','apple-touch-icon.png'])await copyFile(join('assets','brand',f),join(dest,'assets','brand',f));
+await mkdir(join(dest,'fonts'),{recursive:true});
+for(const f of ['archivo-expanded-latin.woff2','inter-latin.woff2','space-mono-400-latin.woff2','space-mono-700-latin.woff2'])await copyFile(join('pos','fonts',f),join(dest,'fonts',f));
 await copyFile(join('pos','christmas-tree.svg'),join(dest,'christmas-tree.svg'));
 await copyFile(join('pos','christmas-garland.svg'),join(dest,'christmas-garland.svg'));
-for(const f of ['product-photos.js','fix-it.js','fix-it.css','pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','staff-badge-print.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js','showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','clean-look.css','showroom-navigation.js','preorder-checkout-model.js','preorder-receipt.js','preorder-checkout-view.js','preorder-inquiry-contract.js','preorder-recovery-panel.js','showroom-inquiry-recovery.js','showroom-inquiry-recovery-panel.js','showroom-inquiry-adapter.js','pin-pad.js','daily-summary.js','pricing.js','pos-settings-model.js','pos-settings.js','quick-quote.js','preorder-picker.js','register-orders.js','register-orders.css','quick-quote.css','settings.js','settings.css','square-look.css','show-tools.js','show-tools.css','vendor-qrcode.js']){
+for(const f of ['product-photos.js','fix-it.js','fix-it.css','pos.css','cashier-focus.css','swivel-mode.css','christmas-cashier.css','christmas-dashboard.css','christmas-dashboard.js','deployment-readiness.js','pos.js','pos-core.js','pos-events.js','pos-receipt.js','pos-digital-receipt.js','pos-experience.js','checkout-flow.js','pos-cash.js','barcode-tender-model.js','staff-badge-print.js','register.js','swivel-mode.js','display.js','customer-guest-client.js','epson-center.js','epson-center.css','admin.css','admin.js','inventory.js','staff-test.css','staff-test.js','showroom-estimate-editor.mjs','showroom-estimate-model.mjs','showroom-estimate.css','clean-look.css','showroom-navigation.js','preorder-checkout-model.js','preorder-receipt.js','preorder-checkout-view.js','preorder-inquiry-contract.js','preorder-recovery-panel.js','showroom-inquiry-recovery.js','showroom-inquiry-recovery-panel.js','showroom-inquiry-adapter.js','pin-pad.js','daily-summary.js','pricing.js','pos-settings-model.js','pos-settings.js','quick-quote.js','preorder-picker.js','register-orders.js','register-orders.css','quick-quote.css','settings.js','settings.css','square-look.css','soundside-pos.css','show-tools.js','show-tools.css','vendor-qrcode.js']){
  await copyFile(join('pos',f),join(dest,f));
 }
 // POS settings rules are shared between the browser and the pos-settings Edge Function; fail build on drift.
@@ -113,6 +121,7 @@ for(const f of ['register.html','display.html','index.html','admin.html','invent
  if(f==='register.html'){
   s=s.replace('src="stock-alerts.js"','src="stock-alerts.js?v='+assetVersion+'"');
   s=s.replace('href="register-orders.css"','href="register-orders.css?v='+assetVersion+'"');
+  s=s.replace('href="soundside-pos.css"','href="soundside-pos.css?v='+assetVersion+'"');
   for(const script of ['register.js','staff-badge-print.js','secure-handoff-browser.js','swivel-mode.js','pin-pad.js','fix-it.js','product-photos.js','pricing.js','pos-settings-model.js','pos-settings.js','quick-quote.js','register-orders.js','show-tools.js']){
    s=s.replace('src="'+script+'"','src="'+script+'?v='+assetVersion+'"');
   }

@@ -4,7 +4,7 @@ const M=require('../home-layout-model.js');
 test('three distinct layouts, required tiles, exact customer headline',()=>{
  const owner=M.defaults('owner'),cashier=M.defaults('register'),customer=M.defaults('customer');
  assert.equal(owner.tiles.length,10);assert.equal(cashier.tiles.length,7);
- assert.equal(customer.title,'Welcome to Persen Apparel');assert.equal(customer.tiles.length,0);
+ assert.equal(customer.title,'Welcome to Soundside Print Co.');assert.equal(customer.tiles.length,0);
  for(const x of [owner,cashier,customer])assert.deepEqual(M.validate(x),x);
 });
 test('required navigation cannot be deleted, replaced or linked to unsafe destinations',()=>{

@@ -31,13 +31,13 @@
   if(!pop)throw Error('Allow pop-ups to print the badge.');
   pop.opener=null;
   const doc=pop.document;
-  doc.title='Persen Apparel Staff Badge';
+  doc.title='Soundside Print Co. Staff Badge';
   const style=doc.createElement('style');
   style.textContent='@page{margin:12mm}body{margin:0;color:#000;font:14px system-ui}.card{box-sizing:border-box;width:3.375in;min-height:2.125in;padding:0.15in 0.1in;border:1px solid #111;text-align:center;break-inside:avoid}.brand{font-weight:750}.name{font-size:24px;font-weight:750;margin:8px 0 2px}canvas{display:block;width:100%;height:0.63in;margin:6px auto 0}small{font-size:10px}@media screen{body{padding:20px}}';
   doc.head.append(style);
   const card=doc.createElement('main');
   card.className='card';
-  for(const [className,value] of [['brand','PERSEN APPAREL'],['name',name],['role','STAFF BADGE']]){
+  for(const [className,value] of [['brand','SOUNDSIDE PRINT CO.'],['name',name],['role','STAFF BADGE']]){
    const line=doc.createElement('div');
    line.className=className;
    line.textContent=value;
