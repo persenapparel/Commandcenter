@@ -74,6 +74,9 @@
     "/reports-core.js",
     "/reports.js",
     "/reports.css",
-    "/site-hub.js"
+    "/site-hub.js",
+    "/customer-book-core.js",
+    "/customer-book.js",
+    "/customer-book.css"
   ]
 }
