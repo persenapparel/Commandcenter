@@ -2,6 +2,15 @@
 
 Significant changes to the Persen Apparel Command Center and POS. Newest first.
 
+## 2027-01-02: Quick expense logging (branch, not live)
+- 📸 from anywhere: a Receipt button in the middle of the phone's bottom bar on every page, "Snap a receipt" at the top of the menu, and the first button on Home. A home-screen shortcut (long-press the Soundside CC icon) opens ?snap=1, which shows one big "Take a photo" button (phones need a tap to open the camera).
+- The card: total in large type, store (with suggestions from past stores), date, what it was for, **paid with** (card, cash, Venmo, PayPal, Cash App, Zelle, check, bank transfer, other; the last one used is remembered on that phone) and **sales tax**. The Save button shows the amount and stays in reach at the bottom. A store used before fills in its usual type ("Same as last time at this store").
+- Duplicates: the same photo snapped twice is caught before it is uploaded or read again (a SHA-256 fingerprint of the photo). The same amount at the same store within a week now asks from every page (Home used to skip it); the question is on the card ("Save anyway"), not a pop-up.
+- A cancelled snap's photo is removed from storage. After a save, a note at the bottom offers "Snap another", and "Which orders?" for blanks and transfers.
+- Receipt reader (cc-receipt-read): also reads how it was paid (a kind only, never card numbers). Needs a redeploy to take effect; the dashboard works with the old version too.
+- Database: supabase/storefront-migrations/20270102_01_quick_expense.sql (tax, paid_with, receipt_hash columns + index; a bookkeeper may delete only her own photo that no expense uses) and its ROLLBACK. Until it is applied, saves still work: tax and paid-with go into the note.
+- Tests: tests/quick-expense.test.mjs, tests/sql/quick_expense_test.sql, receipt reader tests; pictures: tests/quick-expense-screenshots.mjs (CI artifact, expenses/).
+
 ## 2026-12-30: Soundside Print Co. look (branch, not live)
 - Look: navy #14284B, sand #EADFC8 and orange #E4602A in place of the old blues; Archivo Expanded headings, Space Mono labels, Inter text; the crosshair Press Mark as logo, favicon and phone icon (assets/brand/). soundside.css is loaded last; the blue-to-Soundside color swap was done by a script on blue colors only (reds, greens, ambers, greys, Christmas and Venmo colors untouched).
 - Name: "Soundside Print Co." in the header, sign-in screen, page title, phone icon name and the top of printed invoices, estimates, receipts and Epson tickets.

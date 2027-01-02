@@ -123,6 +123,10 @@ function summarize({ entries, expenses, settings, period, now, tips = [] }) {
   return { range: r, sales: ins.length, bySource, byCat, expenseRows: outs, ...tipTotals(tips, r), ...split({ income, expenses: spent, pieces, settings }) };
 }
 
+// A receipt snapped from the bottom bar, menu or Home while Money is open shows up here right away.
+let onExternalSave = null;
+if (typeof document !== 'undefined') document.addEventListener('cc:expense-saved', (ev) => onExternalSave?.(ev.detail));
+
 function mount() {
   const root = document.getElementById('money-root');
   if (!root || root.dataset.mounted) return;
@@ -207,7 +211,7 @@ function mount() {
         ${expensesReady ? '' : '<p class="owner-flag">The expense log isn\'t set up yet. Money in and your split still work.</p>'}
         <div class="mn-form-box"></div>
         ${Object.keys(s.byCat).length ? `<div class="mn-cats">${Object.entries(s.byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="mn-cat">${esc(CAT_LABEL[k] || k)} <strong>${usd(v)}</strong></span>`).join('')}</div>` : ''}
-        <div class="mn-list">${s.expenseRows.length ? s.expenseRows.map((e) => `<div class="mn-exp"><div><strong>${usd(num(e.amount))}</strong> · ${esc(CAT_LABEL[e.category] || e.category)}${e.vendor ? ' · ' + esc(e.vendor) : ''}${e.checked === false ? '<span class="rs-check">Check me · from the bookkeeper</span>' : ''}<small>${esc(e.spent_on)}${e.note ? ' · ' + esc(e.note) : ''}</small></div><div class="mn-exp-btns">${e.checked === false ? `<button type="button" class="btn primary sm" data-mn="ok" data-id="${esc(e.id)}">✓ Looks right</button>` : ''}${e.receipt_path ? `<button type="button" class="btn ghost sm" data-mn="receipt" data-id="${esc(e.id)}">🧾 Receipt</button>` : ''}<button type="button" class="btn ghost sm" data-wf="link" data-ref="${esc(e.id)}" title="Which orders was this used for?">🔗 Orders</button><button type="button" class="btn ghost sm" data-mn="edit" data-id="${esc(e.id)}">Edit</button><button type="button" class="btn ghost sm" data-mn="delete" data-id="${esc(e.id)}">Delete</button></div></div>`).join('') : (expensesReady ? '<p class="owner-mini">Nothing logged for this period. Add what you pay S&S, DTF, supplies and equipment so your profit is real.</p>' : '')}</div>
+        <div class="mn-list">${s.expenseRows.length ? s.expenseRows.map((e) => `<div class="mn-exp"><div><strong>${usd(num(e.amount))}</strong> · ${esc(CAT_LABEL[e.category] || e.category)}${e.vendor ? ' · ' + esc(e.vendor) : ''}${e.checked === false ? '<span class="rs-check">Check me · from the bookkeeper</span>' : ''}<small>${esc(e.spent_on)}${window.PersenReceipts?.extras(e) ? ' · ' + esc(window.PersenReceipts.extras(e)) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><div class="mn-exp-btns">${e.checked === false ? `<button type="button" class="btn primary sm" data-mn="ok" data-id="${esc(e.id)}">✓ Looks right</button>` : ''}${e.receipt_path ? `<button type="button" class="btn ghost sm" data-mn="receipt" data-id="${esc(e.id)}">🧾 Receipt</button>` : ''}<button type="button" class="btn ghost sm" data-wf="link" data-ref="${esc(e.id)}" title="Which orders was this used for?">🔗 Orders</button><button type="button" class="btn ghost sm" data-mn="edit" data-id="${esc(e.id)}">Edit</button><button type="button" class="btn ghost sm" data-mn="delete" data-id="${esc(e.id)}">Delete</button></div></div>`).join('') : (expensesReady ? '<p class="owner-mini">Nothing logged for this period. Add what you pay S&S, DTF, supplies and equipment so your profit is real.</p>' : '')}</div>
       </section>
 
       <div class="mn-card" data-wf-stock></div>
@@ -233,6 +237,8 @@ function mount() {
       <label class="ao-field"><span class="form-label">What was it for? *</span><select class="field" name="category" required>${CATEGORIES.map(([k, t]) => `<option value="${k}"${(e ? e.category : 'blanks') === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
       <label class="ao-field"><span class="form-label">Date *</span><input class="field" name="spent_on" type="date" required value="${esc(e ? e.spent_on : ymd(new Date()))}"></label>
       <label class="ao-field"><span class="form-label">Where (store or company)</span><input class="field" name="vendor" maxlength="120" value="${esc(e?.vendor || '')}" placeholder="S&S Activewear"></label>
+      <label class="ao-field"><span class="form-label">Paid with</span><select class="field" name="paid_with"><option value="">Not sure</option>${(window.PersenReceipts?.PAID_WITH || []).map(([k, t]) => `<option value="${k}"${e?.paid_with === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      <label class="ao-field"><span class="form-label">Sales tax ($)</span><input class="field" name="tax" type="number" inputmode="decimal" step="0.01" min="0" max="100000" placeholder="0.00" value="${e && e.tax > 0 ? esc(e.tax) : ''}"></label>
       <label class="ao-field"><span class="form-label">Note</span><input class="field" name="note" maxlength="500" value="${esc(e?.note || '')}" placeholder="12 black hoodies for the Smith order"></label>
       <div class="ao-actions"><button type="submit" class="btn primary">${e ? 'Save' : 'Add expense'}</button><button type="button" class="btn ghost" data-mn="cancel">Cancel</button></div>
     </form>`;
@@ -241,6 +247,7 @@ function mount() {
   const say = (t) => { const s = root.querySelector('.mn-status'); if (s) s.textContent = t; };
   // After Snap receipt saves: show it, then (blanks / transfers) ask which orders it was for, as typed expenses do.
   function afterSnap(saved) {
+    if (expenses.some((x) => x.id === saved.id)) return;
     expenses = [saved, ...expenses].sort((a, b) => String(b.spent_on).localeCompare(String(a.spent_on)));
     draw(); say('Expense saved from the receipt.');
     if (['blanks', 'transfers'].includes(saved.category) && window.PersenWorkflow) void window.PersenWorkflow.reload().then(() => window.PersenWorkflow.linkExpense(saved.id));
@@ -286,10 +293,15 @@ function mount() {
     const btn = f.querySelector('[type="submit"]');
     if (f.dataset.mnForm === 'expense') {
       const row = { amount: r2(f.elements.amount.value), category: f.elements.category.value, spent_on: f.elements.spent_on.value,
-        vendor: f.elements.vendor.value.trim() || null, note: f.elements.note.value.trim() || null };
+        vendor: f.elements.vendor.value.trim() || null, note: f.elements.note.value.trim() || null,
+        tax: f.elements.tax && f.elements.tax.value !== '' && r2(f.elements.tax.value) > 0 ? r2(f.elements.tax.value) : null,
+        paid_with: f.elements.paid_with && f.elements.paid_with.value ? f.elements.paid_with.value : null };
       if (!(row.amount > 0) || !CAT_LABEL[row.category] || !/^\d{4}-\d{2}-\d{2}$/.test(row.spent_on)) return say('Check the amount, type and date.');
+      if (row.tax != null && row.tax > row.amount) return say('The tax can\'t be more than the amount.');
       busy = true; btn.disabled = true;
-      const q = editing ? PA.db.from('cc_expenses').update({ ...row, updated_at: new Date().toISOString() }).eq('id', editing).select('*') : PA.db.from('cc_expenses').insert(row).select('*');
+      const R = window.PersenReceipts;
+      const q = R ? R.saveRow(PA.db, editing ? { ...row, updated_at: new Date().toISOString() } : row, editing || undefined)
+        : editing ? PA.db.from('cc_expenses').update({ ...row, updated_at: new Date().toISOString() }).eq('id', editing).select('*') : PA.db.from('cc_expenses').insert(row).select('*');
       const { data, error } = await q;
       busy = false; btn.disabled = false;
       if (error || !data?.length) return say('Could not save the expense: ' + (error?.message || 'no change was made'));
@@ -309,6 +321,7 @@ function mount() {
     if (error) return say('Could not save your split: ' + error.message);
     settings = next; settingsSaved = true; draw(); say('Your split is saved.');
   });
+  onExternalSave = (row) => { if (root.isConnected && row?.id && !expenses.some((x) => x.id === row.id)) { expenses = [row, ...expenses].sort((a, b) => String(b.spent_on).localeCompare(String(a.spent_on))); draw(); say('Expense saved from the receipt.'); } };
   draw(); load();
 }
 window.PersenMoney = { DEFAULTS, normalize, split, incomeEntries, summarize, tipTotals, range, mount };

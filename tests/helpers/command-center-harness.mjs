@@ -38,9 +38,10 @@ export function sampleData() {
 //  - fail[table]: a message string, or { message, code }; every read and write on that table returns that error.
 //  - emptyWrites[table]: writes succeed but return no rows (what Supabase does when a row-level policy refuses).
 //  - insert adds the rows to tables[table]; delete with .eq('id', x) removes that row. Reads ignore filters.
+//  - failColumns: column names that don't exist yet; a write that sends one fails the way PostgREST does.
 function fakeSupabaseSource(options) {
   return `(() => {
-  const fake = window.__fake = { tables: ${JSON.stringify(options.tables || {})}, fail: ${JSON.stringify(options.fail || {})}, emptyWrites: {}, calls: [], rpc: ${JSON.stringify(options.rpc || {})}, functions: ${JSON.stringify(options.functions || {})}, storageFail: null };
+  const fake = window.__fake = { tables: ${JSON.stringify(options.tables || {})}, fail: ${JSON.stringify(options.fail || {})}, emptyWrites: {}, calls: [], rpc: ${JSON.stringify(options.rpc || {})}, functions: ${JSON.stringify(options.functions || {})}, storageFail: null, failColumns: ${JSON.stringify(options.failColumns || [])} };
   let nextId = 1;
   const USER = { id: '${OWNER_ID}', email: 'owner@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' };
   function builder(table) {
@@ -49,6 +50,9 @@ function fakeSupabaseSource(options) {
       const failure = fake.fail[table];
       if (failure) return { data: null, error: typeof failure === 'string' ? { message: failure, code: '42501' } : failure };
       if (state.write) {
+        const sent = state.payload && typeof state.payload === 'object' ? (Array.isArray(state.payload) ? state.payload : [state.payload]) : [];
+        const missing = fake.failColumns.find((c) => sent.some((r) => r && Object.prototype.hasOwnProperty.call(r, c)));
+        if (missing) return { data: null, error: { message: "Could not find the '" + missing + "' column of '" + table + "' in the schema cache", code: 'PGRST204' } };
         if (fake.emptyWrites[table]) return { data: state.single || state.maybe ? null : [], error: null };
         let rows = [{ id: 'new-1' }];
         if (state.write === 'insert') {
@@ -86,7 +90,7 @@ function fakeSupabaseSource(options) {
       signOut: async () => ({ error: null }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
     },
-    storage: { from: (bucket) => ({ upload: async (p, body, o) => { fake.calls.push({ op: 'upload', table: bucket, payload: { path: p, contentType: o && o.contentType, size: body && body.size } }); return fake.storageFail ? { data: null, error: { message: fake.storageFail } } : { data: { path: p }, error: null }; }, getPublicUrl: () => ({ data: { publicUrl: 'https://example.invalid/x.png' } }), createSignedUrl: async (p) => { fake.calls.push({ op: 'signed-url', table: bucket, payload: { path: p } }); return { data: { signedUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' }, error: null }; }, list: async () => ({ data: [], error: null }), remove: async () => ({ data: [], error: null }) }) },
+    storage: { from: (bucket) => ({ upload: async (p, body, o) => { fake.calls.push({ op: 'upload', table: bucket, payload: { path: p, contentType: o && o.contentType, size: body && body.size } }); return fake.storageFail ? { data: null, error: { message: fake.storageFail } } : { data: { path: p }, error: null }; }, getPublicUrl: () => ({ data: { publicUrl: 'https://example.invalid/x.png' } }), createSignedUrl: async (p) => { fake.calls.push({ op: 'signed-url', table: bucket, payload: { path: p } }); return { data: { signedUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' }, error: null }; }, list: async () => ({ data: [], error: null }), remove: async (paths) => { fake.calls.push({ op: 'remove', table: bucket, payload: paths }); return { data: [], error: null }; } }) },
     // fake.functions[name]: what invoke answers, e.g. { data: {...}, error: null }. Unset functions answer with an error.
     functions: { invoke: async (name, o) => { fake.calls.push({ op: 'invoke', table: name, payload: o && o.body }); const r = fake.functions[name]; return r ? r : { data: null, error: { message: 'Edge functions are disabled in tests' } }; } },
     channel: () => ({ on() { return this; }, subscribe() { return this; } }),
@@ -113,7 +117,7 @@ export async function startHarness() {
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
 
-  async function open({ tables = sampleData(), fail = {}, viewport = { width: 1366, height: 900 }, notAdmin = false, rpc = {}, functions = {}, realFonts = false, waitFor = '[data-click="view"][data-id="overview"]:visible' } = {}) {
+  async function open({ tables = sampleData(), fail = {}, viewport = { width: 1366, height: 900 }, notAdmin = false, rpc = {}, functions = {}, realFonts = false, failColumns = [], query = '', waitFor = '[data-click="view"][data-id="overview"]:visible' } = {}) {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
     const errors = [];
@@ -129,11 +133,11 @@ export async function startHarness() {
     await page.route('**/*', (route) => {
       const url = route.request().url();
       if (url.startsWith(base)) return route.continue();
-      if (url.includes('supabase-js')) return route.fulfill({ contentType: 'text/javascript', body: fakeSupabaseSource({ tables, fail, notAdmin, rpc, functions }) });
+      if (url.includes('supabase-js')) return route.fulfill({ contentType: 'text/javascript', body: fakeSupabaseSource({ tables, fail, notAdmin, rpc, functions, failColumns }) });
       if (/fonts\.(googleapis|gstatic)\.com/.test(url)) return realFonts ? route.continue() : route.fulfill({ contentType: 'text/css', body: '' }); // screenshots may load the real web fonts
       return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"external requests are refused in tests"}' });
     });
-    await page.goto(base + '/index.html');
+    await page.goto(base + '/index.html' + query);
     await page.locator(waitFor).first().waitFor({ timeout: 20000 });
     return {
       page, errors, dialogs,

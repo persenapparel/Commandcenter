@@ -42,6 +42,12 @@ jobs:
           set -euo pipefail
           sudo systemctl start postgresql.service
           sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/receipt_snap_test.sql | tail -n 5
+      - name: Quick expense database rules (tax, paid with, photo fingerprint; local PostgreSQL, no live data)
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/quick_expense_test.sql 2>&1 | grep -E 'ok|blocked|FAIL|ERROR|PASSED'
+          sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -f tests/sql/quick_expense_test.sql 2>&1 | grep -q 'QUICK EXPENSE: ALL CHECKS PASSED'
       - name: Invoice extras rules (deposit, tips, production, settle a past order)
         run: node --test tests/invoice-extras.test.mjs
       - name: Settle a past order database rules (local PostgreSQL, no live data)
@@ -100,7 +106,7 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOP_SHOTS_LOG: ${{ startsWith(github.head_ref || github.ref_name, 'claude/web-shop') && '1' || '' }}
-        run: node --test tests/stripe-connect.test.mjs tests/customer-messages.test.mjs tests/command-center-browser.test.mjs tests/customer-hub.test.mjs tests/money.test.mjs tests/workflow.test.mjs tests/receipt-snap.test.mjs tests/shop-prices.test.mjs tests/rewards.test.mjs tests/reports.test.mjs
+        run: node --test tests/stripe-connect.test.mjs tests/customer-messages.test.mjs tests/command-center-browser.test.mjs tests/customer-hub.test.mjs tests/money.test.mjs tests/workflow.test.mjs tests/receipt-snap.test.mjs tests/quick-expense.test.mjs tests/shop-prices.test.mjs tests/rewards.test.mjs tests/reports.test.mjs
       - name: Soundside preview pictures (sample data, fake Supabase)
         if: always()
         env:
@@ -113,6 +119,12 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOT_DIR: ${{ runner.temp }}/soundside-shots/reports
         run: node --test tests/reports.test.mjs
+      - name: Quick expense pictures (sample data, fake Supabase)
+        if: always()
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOT_DIR: ${{ runner.temp }}/soundside-shots/expenses
+        run: node --test tests/quick-expense-screenshots.mjs
       - name: Keep the preview pictures
         if: always()
         uses: actions/upload-artifact@v4

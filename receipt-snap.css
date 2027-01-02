@@ -21,3 +21,23 @@
 .bk-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--border,#efece6);border-radius:12px;background:#fff}
 .bk-row small{display:block;color:var(--muted,#617089);margin-top:3px}
 .bk-status{min-height:20px;color:var(--muted,#617089);font-size:13px}
+/* Quick logging (Jan 2): two fields to a row, a Save bar that stays in reach, the "saved" note and the 📸 buttons. */
+.rs-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:360px){.rs-two{grid-template-columns:1fr}}
+.rs-total .field{font-size:22px;font-weight:800;padding-top:12px;padding-bottom:12px}
+.rs-learned{display:block;margin-top:4px;color:#2f6b3a;font-size:11px;font-weight:700}
+.rs-learned[hidden]{display:none}
+.rs-actions{position:sticky;bottom:-20px;margin:0 -18px -20px;padding:12px 18px calc(14px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #efece6;display:flex;gap:10px}
+.rs-actions .btn{flex:1 1 0;min-height:48px;font-size:16px}
+.rs-actions .rs-save{flex:2 1 0}
+.rs-status.rs-warn{color:#8a3b00;font-weight:700;background:#fff1e6;border-radius:8px;padding:8px 10px}
+.rs-status:empty{display:none}
+.rs-prompt{display:grid;gap:12px;margin-top:14px}
+.rs-prompt .rs-snap{min-height:64px;font-size:17px}
+.rs-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:130;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);background:#14284b;color:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 12px 30px #0a234640;font-size:14px}
+@media(min-width:901px){.rs-toast{bottom:24px}}
+.rs-toast .btn.ghost{background:#fff;color:#14284b}
+.rs-toast-x{background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer;padding:4px 6px}
+.cc-bottom button.cc-snap{color:#fff;background:#e4602a;border-radius:16px;margin:2px 4px;box-shadow:0 6px 14px #e4602a55}
+.cc-bottom button.cc-snap:active{background:#c4501f}
+.cc-side-snap{display:flex;align-items:center;gap:8px;width:calc(100% - 16px);margin:4px 8px 10px;justify-content:center;font-weight:800}

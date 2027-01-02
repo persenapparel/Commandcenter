@@ -140,3 +140,12 @@ test('the schema the model fills matches the dashboard categories', () => {
   assert.equal(R.RECEIPT_SCHEMA.additionalProperties, false);
   assert.deepEqual([...R.RECEIPT_SCHEMA.required].sort(), Object.keys(R.RECEIPT_SCHEMA.properties).sort());
 });
+
+test('paid_with: only the fixed list comes back; anything else (or card digits) becomes empty', () => {
+  assert.deepEqual(R.RECEIPT_SCHEMA.properties.paid_with.enum, [...R.PAID_WITH, '']);
+  assert.ok(R.RECEIPT_SCHEMA.required.includes('paid_with'));
+  assert.match(R.SYSTEM_PROMPT, /Never copy card numbers/);
+  assert.equal(R.normalizeReading({ paid_with: 'venmo', total: 5, vendor: 'a', date: '2026-12-20', category: 'other' }, '2026-12-20').paid_with, 'venmo');
+  assert.equal(R.normalizeReading({ paid_with: 'Visa 4242', total: 5 }, '2026-12-20').paid_with, '');
+  assert.equal(R.normalizeReading({ total: 5 }, '2026-12-20').paid_with, '');
+});
