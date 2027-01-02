@@ -31,7 +31,7 @@ function start(root, { onSignOut } = {}) {
       <header class="bk-head"><div><span class="eyebrow">SOUNDSIDE PRINT CO. · BOOKS</span><h1>Expenses</h1></div><div style="display:flex;gap:10px;align-items:center"><img src="assets/brand/soundside-mark.svg" alt="Soundside Print Co. logo" width="44" height="44"><button type="button" class="btn ghost sm" data-bk="signout">Sign out</button></div></header>
       <div class="bk-actions"><button type="button" class="btn primary rs-snap" data-bk="snap">📸 Snap receipt</button><button type="button" class="btn ghost" data-bk="type">+ Type an expense</button></div>
       <p class="bk-status" aria-live="polite">${esc(status || problem || (waiting ? waiting + ' waiting for the owner to check.' : ''))}</p>
-      <div class="bk-list">${expenses.length ? expenses.slice(0, 200).map((e) => `<div class="bk-row"><div><strong>${usd(e.amount)}</strong> · ${esc(label[e.category] || e.category)}${e.vendor ? ' · ' + esc(e.vendor) : ''}${e.checked === false ? '<span class="rs-check">Waiting for check</span>' : ''}<small>${esc(e.spent_on)}${e.note ? ' · ' + esc(e.note) : ''}</small></div>${e.receipt_path ? `<button type="button" class="btn ghost sm" data-bk="receipt" data-id="${esc(e.id)}">🧾 Receipt</button>` : ''}</div>`).join('') : '<p class="owner-mini">No expenses yet. Snap the first receipt.</p>'}</div>
+      <div class="bk-list">${expenses.length ? expenses.slice(0, 200).map((e) => `<div class="bk-row"><div><strong>${usd(e.amount)}</strong> · ${esc(label[e.category] || e.category)}${e.vendor ? ' · ' + esc(e.vendor) : ''}${e.checked === false ? '<span class="rs-check">Waiting for check</span>' : ''}<small>${esc(e.spent_on)}${R.extras(e) ? ' · ' + esc(R.extras(e)) : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div>${e.receipt_path ? `<button type="button" class="btn ghost sm" data-bk="receipt" data-id="${esc(e.id)}">🧾 Receipt</button>` : ''}</div>`).join('') : '<p class="owner-mini">No expenses yet. Snap the first receipt.</p>'}</div>
     </div>`;
   }
   async function load() {
@@ -40,7 +40,7 @@ function start(root, { onSignOut } = {}) {
     expenses = data || [];
     draw();
   }
-  const saved = (row) => { expenses = [row, ...expenses].sort((a, b) => String(b.spent_on).localeCompare(String(a.spent_on))); draw('Saved. The owner will check it.'); };
+  const saved = (row) => { if (expenses.some((x) => x.id === row.id)) return; expenses = [row, ...expenses].sort((a, b) => String(b.spent_on).localeCompare(String(a.spent_on))); draw('Saved. The owner will check it.'); };
 
   root.dataset.view = 'books';
   active = { root, onSignOut, saved, list: () => expenses };

@@ -25,7 +25,8 @@ test('fromReading: fills the card, keeps what to check, and starts empty without
     lines: [{ description: 'Gildan 5000 Black M', quantity: 12, unit_price: 3.2, line_total: 38.4 }, { description: 'Gildan 18500 Navy L', quantity: 4, unit_price: 13.2, line_total: 52.9 }] }, '2026-12-20');
   assert.equal(v.amount, 98.4); assert.equal(v.spent_on, '2026-12-17'); assert.equal(v.category, 'blanks');
   assert.equal(v.note, '12 × Gildan 5000 Black M, 4 × Gildan 18500 Navy L');
-  assert.equal(v.summary, '2 lines · tax $7.10');
+  assert.equal(v.summary, '2 lines'); // tax has its own field now
+  assert.equal(v.tax, 7.1);
   assert.deepEqual([...v.unsure], ['date']);
   const empty = R.fromReading(null, '2026-12-20');
   assert.equal(empty.amount, ''); assert.equal(empty.spent_on, '2026-12-20'); assert.equal(empty.unsure.size, 0);
@@ -121,13 +122,14 @@ test('Owner: a likely duplicate asks first; "Looks right" checks a bookkeeper ex
     await t.go('money'); await t.page.waitForSelector('[data-mn="ok"][data-id="e2"]');
     assert.match(await t.page.innerText('#money-root'), /Check me/);
     await snap(t, '[data-mn="snap"]');
-    t.page.dialogAnswer = false;
     await t.page.click('[data-rs-form] [type="submit"]');
-    await t.page.waitForFunction(() => /Not saved/.test(document.querySelector('.rs-status')?.textContent || ''));
-    assert.match(t.dialogs.at(-1), /looks like the \$31\.75 Uline expense/);
+    await t.page.waitForFunction(() => /looks like the \$31\.75 Uline expense/.test(document.querySelector('.rs-status')?.textContent || ''));
+    assert.equal(await t.page.innerText('[data-rs-form] .rs-save'), 'Save anyway');
     assert.equal((await t.writes('insert', 'cc_expenses')).length, 0);
     await t.page.click('[data-rs="close"] >> nth=0');
-    t.page.dialogAnswer = true;
+    await t.page.waitForSelector('.rs-overlay', { state: 'detached' });
+    const removed = await t.writes('remove', 'expense-receipts');
+    assert.equal(removed.length, 1, 'the photo of a cancelled snap is removed');
 
     await t.page.click('[data-mn="receipt"][data-id="e2"]');
     await t.page.waitForSelector('.rs-img');
