@@ -125,9 +125,6 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOT_DIR: ${{ runner.temp }}/soundside-shots/expenses
         run: node --test tests/quick-expense-screenshots.mjs
-      - name: TEMP print quick expense pictures (removed after copying)
-        if: always()
-        run: for f in "$RUNNER_TEMP"/soundside-shots/expenses/*.png; do echo "QESHOT $(basename "$f") $(base64 -w0 "$f")"; done
       - name: Keep the preview pictures
         if: always()
         uses: actions/upload-artifact@v4
