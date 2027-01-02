@@ -10,7 +10,7 @@
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.PersenPOSLandscape=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
- const WELCOME='Welcome to Persen Apparel';
+ const WELCOME='Welcome to Soundside Print Co.';
  const STAGES=Object.freeze({HOME:'home',CATALOG:'catalog',TENDER:'tender',RECEIPT:'receipt'});
  const safeCents=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000;
  function assertMoney(n){if(!safeCents(n))throw Error('Invalid cents amount');return n;}

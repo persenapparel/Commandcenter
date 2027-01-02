@@ -14,7 +14,7 @@ export function formatConfirmedEstimateCopy(estimate,answer){
  const e=normalizeEstimate(estimate);
  if(!isConfirmedDocument(answer,'Estimate',e.total_cents))throw Error('Confirmed estimate required');
  const money=n=>'$'+(n/100).toFixed(2);
- return ['PERSEN APPAREL','ESTIMATE — NOT PAID',answer.invoice_number,'persenapparel.com','',
+ return ['SOUNDSIDE PRINT CO.','ESTIMATE — NOT PAID',answer.invoice_number,'persenapparel.com','',
  e.customer_name,e.customer_email,e.customer_phone,'',
  ...e.items.flatMap(i=>[i.name,...(i.description?[i.description]:[]),...(i.size?['Size: '+i.size]:[]),...(i.design?['Design: '+i.design]:[]),i.qty+' × '+money(i.unit_cents)+' = '+money(i.line_cents),'']),
  'Subtotal: '+money(e.subtotal_cents),'Shipping: '+money(e.shipping_cents),'TOTAL ESTIMATE: '+money(e.total_cents),'',

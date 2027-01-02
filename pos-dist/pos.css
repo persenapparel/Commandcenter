@@ -1,0 +1,936 @@
+[data-staging-only][hidden]{display:none!important}
+:root{font-family:Inter,Manrope,system-ui,sans-serif;color:#122442;background:#faf6ee}*{box-sizing:border-box}body{margin:0}header{height:72px;background:#11213e;color:white;display:flex;align-items:center;gap:13px;padding:0 max(20px,calc((100vw - 1400px)/2))}header img{width:39px;height:39px;object-fit:contain}header strong{letter-spacing:.07em}header strong span{color:#f1b89b}header small{margin-left:auto;color:#f4cab5}main{max-width:1400px;margin:auto;padding:28px 20px 60px}.hero{display:flex;justify-content:space-between;gap:24px;align-items:center;margin-bottom:22px}.hero small{color:#5370a2;font-weight:800;letter-spacing:.13em}.hero h1{font-size:clamp(25px,3vw,42px);margin:8px 0}.hero p{color:#66788e}.tag{background:#fff2d8;color:#865500;padding:12px 18px;border-radius:99px;font-weight:700}.layout{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:18px}.panel{background:white;border:1px solid #eae6df;border-radius:20px;padding:22px;box-shadow:0 12px 35px #0b214409}.panel h2{margin:0 0 18px;font-size:20px}.panel h3{margin:24px 0 10px;font-size:15px}input,textarea,select{width:100%;font:inherit;padding:12px;border:1px solid #dfdad1;border-radius:10px;margin:6px 0 12px}button{cursor:pointer;border:1px solid #f2c1a8;background:#fcf9f4;color:#19335f;font-weight:750;padding:11px 13px;border-radius:10px}button:hover:not(:disabled){background:#f9f4ea}button:disabled{opacity:.55;cursor:not-allowed}.primary{background:#c34c1d;color:white;border:0;width:100%}.primary:hover:not(:disabled){background:#244886}.catalog{max-height:390px;overflow:auto}.product{padding:12px 0;border-bottom:1px solid #f5f3ef;display:flex;justify-content:space-between;gap:10px;align-items:center}.product small,.hint{display:block;color:#708199;font-size:12px}.product button{white-space:nowrap}.cart{min-height:135px}.cart-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f5f3ef;gap:8px}.cart-row small{display:block;color:#77879b}.cart-row button{padding:6px 10px}.discount{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:14px 0}.discount label{width:100%;font-weight:700}.discount button{font-size:12px}.total{display:flex;justify-content:space-between;font-size:24px;font-weight:800;padding:15px 0;border-top:1px solid #ece9e4}#status{background:#fcf9f4;padding:10px;border-radius:8px;color:#47608a}.tablet{background:#fdfbf6;border:8px solid #14284a;border-radius:25px;padding:22px 15px;text-align:center}.tablet-brand{font-weight:900;letter-spacing:.08em}.tablet strong{display:block;font-size:33px;margin:14px}.tablet label{text-align:left;display:block;font-size:12px;font-weight:700}.tablet .consent{display:flex;align-items:flex-start;gap:7px}.consent input{width:auto;margin:0}.payments{display:flex;flex-direction:column;gap:6px;margin-top:10px}.receipt-editor{display:grid;grid-template-columns:1fr auto;gap:30px;margin-top:18px;align-items:start}.receipt-editor>div{max-width:550px}.receipt-editor label{display:block;font-weight:700;font-size:13px}.paper{width:58mm;min-height:105mm;background:white;color:#111;padding:4mm 3mm;border:1px solid #ccc;box-shadow:0 10px 20px #0001;text-align:center;font:11px/1.45 monospace;overflow-wrap:anywhere}.paper-brand{font-size:15px;font-weight:900}.paper hr{border:0;border-top:1px dashed #777;margin:12px 0}.paper p{font-size:11px}.paper small{font-size:9px}.receipt-total{display:flex;justify-content:space-between;font-weight:900}.receipt-line{display:flex;justify-content:space-between;text-align:left;margin-top:8px}@media(max-width:1050px){.layout{grid-template-columns:1fr 1fr}.layout>.panel:last-child{grid-column:1/-1}.receipt-editor{grid-template-columns:1fr auto}}@media(max-width:650px){.layout,.receipt-editor{grid-template-columns:1fr}.layout>.panel:last-child{grid-column:auto}.hero{display:block}.tag{display:inline-block}.paper{margin:auto}}@page{size:58mm auto;margin:0}@media print{body *{visibility:hidden!important}#receipt,#receipt *{visibility:visible!important}#receipt{position:absolute;top:0;left:0;border:0;box-shadow:none;width:58mm;min-height:0;padding:3mm}}
+/* Cashier is touch-friendly on phones and laptops; iPad display uses the same style system. */
+[hidden]{display:none!important}
+.event-manager{margin-bottom:18px}
+.event-manager summary{cursor:pointer;font-weight:850;font-size:18px;list-style-position:inside;padding-bottom:8px}
+.event-manager summary small{font-weight:400;color:#61758b;margin-left:10px;font-size:12px}
+.event-columns{display:grid;grid-template-columns:1fr 1.3fr;gap:24px}
+.event-columns h3{margin:12px 0 8px}
+.event-columns label{font-weight:650;font-size:13px;display:block}
+.event-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:13px 0}
+.event-stat{background:#fbf8f3;border-radius:12px;padding:12px;min-height:72px}
+.event-stat strong{font-size:19px;display:block;color:#1c396b}
+.event-stat small{color:#61758b;font-size:11px}
+.service-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+.service-table th,.service-table td{padding:9px 5px;border-bottom:1px solid #f5eddd;text-align:left}
+.service-table td:last-child,.service-table th:last-child{text-align:right}
+.customer-questions{padding-top:18px;border-top:1px solid #f5eddc;margin:16px 0;text-align:left}
+.customer-questions h2{font-size:21px}
+.customer-questions fieldset{border:1px solid #e7e2d9;border-radius:13px;margin:12px 0;padding:14px}
+.customer-questions legend{font-size:14px;font-weight:750;padding:0 5px}
+.customer-questions label{display:flex!important;align-items:center;gap:10px;margin:9px 0;font-size:14px!important;font-weight:500!important;line-height:1.4}
+.customer-questions input[type=radio]{width:19px!important;height:19px;flex:none;margin:0!important;accent-color:#c34c1d}
+.customer-questions small{color:#687b90}
+.rating-choices{display:flex;flex-wrap:wrap;gap:9px;justify-content:space-between}
+.rating-choices label{background:#fbf8f1;border-radius:9px;padding:9px}
+#new-event button{width:100%}
+@media(max-width:950px){.event-columns{grid-template-columns:1fr}}
+@media(max-width:650px){
+ header{height:auto;min-height:58px;flex-wrap:wrap;padding:13px 16px;gap:5px 11px}
+ header small{font-size:10px;margin-left:0;width:100%}
+ main{padding:15px 12px 90px}
+ .hero{margin-bottom:14px}.hero h1{font-size:25px}.hero p{font-size:13px}
+ .panel{padding:16px;border-radius:15px;margin-bottom:12px}
+ .event-manager summary small{display:block;margin:4px 0 0}
+ .event-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .event-columns{gap:10px}
+ .cart-row{display:grid;grid-template-columns:minmax(0,1fr) 70px 90px 36px;gap:5px}
+ .cart-row input{width:100%!important;min-width:0;font-size:16px}
+ .cart-row>div{font-size:13px;overflow-wrap:anywhere}
+ .cart-row button{min-height:44px;padding:6px 8px}
+ input,textarea,select{font-size:16px!important;min-height:46px}
+ button{min-height:44px}
+ .total strong{font-size:24px}
+ .rating-choices label{flex:1;justify-content:center}
+ .customer-questions fieldset{padding:10px}
+}
+@media print{.event-manager{display:none!important}}
+
+/* Service category on cashier line items. */
+.cart-row:has(.service-picker){display:grid;grid-template-columns:minmax(120px,1fr) 65px 105px minmax(135px,165px) 38px;gap:8px;align-items:center}
+.cart-row .service-picker{margin:0;padding:8px;max-width:100%}
+@media(max-width:1050px){.cart-row:has(.service-picker){grid-template-columns:minmax(0,1fr) 60px 90px 38px}.cart-row .service-picker{grid-column:1/-1;grid-row:auto}}
+@media(max-width:650px){.cart-row:has(.service-picker){grid-template-columns:minmax(0,1fr) 62px 85px 34px}.cart-row .service-picker{grid-column:1/-1;width:100%!important}}
+
+
+/* Seasonal Studio accents only affect the POS UI, not printed ink color. */
+:root{--pos-season:#d0511f}
+.display-season-banner{margin:18px 0;padding:15px 16px;border:2px solid var(--pos-season);border-radius:14px;background:#fdfbf7;text-align:left}
+.display-season-banner strong{display:block;color:#162c53;font-size:17px}
+.display-season-banner p{margin-bottom:0;color:#44597e;font-size:14px}
+#seasonal-status{background:#fbf8f3;border-left:3px solid var(--pos-season);padding:8px 10px;border-radius:6px}
+#receipt a{color:inherit;text-decoration:none;overflow-wrap:anywhere}
+#receipt .receipt-breakdown>div{display:flex;justify-content:space-between;gap:6px;text-align:left;margin:5px 0}
+#receipt p{margin:10px 0}
+#receipt-review-message{font-weight:800}
+#receipt-season-message{font-weight:700}
+#receipt-thanks{font-weight:900;font-size:12px}
+input[type=checkbox]{min-width:19px;min-height:19px;accent-color:var(--pos-season)}
+@media (min-width:651px) and (max-width:1023px) and (orientation:portrait){
+  /* Most portrait iPads (~768-834 CSS px): use a readable one-column workflow. */
+  main{padding:18px}
+  .layout{grid-template-columns:1fr!important;gap:15px}
+  .layout>.panel:last-child{grid-column:auto!important}
+  .panel{padding:19px}
+  .event-columns{grid-template-columns:1fr 1fr;gap:20px}
+  .catalog{max-height:360px}
+  .cart-row:has(.service-picker){grid-template-columns:minmax(0,1fr) 80px 115px 145px 45px!important}
+  .cart-row .service-picker{grid-column:auto!important}
+  button{min-height:46px}
+}
+@media (min-width:1024px) and (orientation:landscape){
+  /* Landscape tablet: inventory, checkout and register status side-by-side. */
+  .layout{grid-template-columns:1.12fr 1fr 1fr}
+  .catalog{max-height:480px}
+}
+@media (max-width:650px){
+  /* Phone cashier: product selection and cart are comfortable touch targets. */
+  #workspace>.layout{grid-template-columns:1fr}
+  .receipt-breakdown{font-size:11px}
+}
+@media print{
+  html,body{margin:0;padding:0;width:58mm!important;background:white!important}
+  #receipt{font-size:10px!important;color:black!important}
+  #receipt-review-url{font-size:8px;overflow-wrap:anywhere;display:block}
+  .display-season-banner{display:none!important}
+  #receipt[hidden]{display:none!important}
+}
+
+
+/* Persen POS — fast cash tender, premium navy/blue register UI.
+   Separate from the customer display and optimized for touch input. */
+:root{
+ --pos-navy:#132648;--pos-blue:#c74e1e;--pos-accent:#df5b27;
+ --pos-mint:#dff8ef;--pos-muted:#65768f;
+}
+body{background:linear-gradient(160deg,#fcf9f4 0%,#f9f5ec 65%,#f8fbff 100%);min-height:100vh}
+header{background:linear-gradient(90deg,#0d1b33,#1d3b6e);box-shadow:0 5px 22px #091d391b}
+.hero{background:linear-gradient(120deg,#162d54,#204179);color:#fff;padding:23px 27px;border-radius:22px;box-shadow:0 18px 40px #092f6530}
+.hero small,.hero h1,.hero p,.hero .hint{color:#fff!important}.hero small{opacity:.75}
+.hero h1{font-weight:900;letter-spacing:-.03em}
+.hero p{opacity:.9}.hero .tag{background:#fff0c3;color:#7b4c05;flex-shrink:0;font-size:12px}
+.panel{border:1px solid #f0ede7;box-shadow:0 12px 34px #0d2c5e0a}
+.panel h2{font-weight:850;letter-spacing:-.02em}
+.product{border-radius:11px;padding:12px 9px;transition:background .12s}
+.product:hover{background:#fdfbf7}.product button{background:#f9f5ec;border-color:#f4c8b2}
+.primary{background:linear-gradient(135deg,#ca4f1e,#ba491c);box-shadow:0 5px 12px #1646a332}
+.primary:disabled{box-shadow:none}
+.cash-terminal{background:linear-gradient(155deg,#fdfbf8,#fbf8f2);border:1px solid #f4ebd9;border-radius:19px;padding:18px;margin-top:18px}
+.terminal-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.terminal-heading h3{margin:3px 0 13px!important;font-size:20px!important;color:#162c53}
+.eyebrow{font-size:10px;font-weight:900;letter-spacing:.15em;color:#ce511f}
+.terminal-icon{font-size:27px;background:#fff;border:1px solid #f6efe2;width:50px;height:50px;display:grid;place-items:center;border-radius:15px}
+.amount-due{display:flex;justify-content:space-between;align-items:center;background:#fff;padding:12px 15px;border-radius:13px;color:#395381;font-size:14px}
+.amount-due strong{font-size:24px;color:#19315c;letter-spacing:-.04em}
+.terminal-input-label{display:block;color:#193360;font-weight:760;font-size:13px;margin-top:15px}
+.cash-entry{position:relative}.cash-entry span{position:absolute;left:15px;top:13px;font-size:26px;font-weight:800;color:#a89d87}
+.cash-entry input{font-size:28px!important;line-height:1.2;font-weight:850;color:#162d55;padding:12px 13px 12px 34px;min-height:64px;border:2px solid #efb090;background:white}
+.cash-entry input:focus{outline:3px solid #72a8ff42;border-color:#df5c28}
+.cash-quick-actions{display:flex;gap:8px;margin:-3px 0 14px}
+.cash-quick-actions button{flex:1;background:#fff;min-height:40px}
+.cash-bills-label{font-weight:760;color:#203f76;font-size:12px;margin-bottom:9px}
+.cash-bill-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cash-bill-grid button{background:white;color:#1f3e73;border:1px solid #f4c8b2;border-radius:12px;font-size:18px;min-height:53px;box-shadow:0 3px 9px #091d3610}
+.cash-bill-grid button:active{background:#f7f0e3;transform:translateY(1px)}
+.cash-bill-grid button:disabled{opacity:.4;box-shadow:none}
+.change-total{display:flex;justify-content:space-between;gap:8px;align-items:center;background:#132648;color:#fff;border-radius:13px;margin-top:14px;padding:15px}
+.change-total small{display:block;color:#f2bea4;font-size:12px}
+.change-total strong{display:block;color:#fff;font-size:29px;letter-spacing:-.035em;margin-top:3px}
+.change-indicator{font-size:10px;font-weight:850;background:#354c75;color:#f9f5ec;border-radius:999px;padding:8px 10px;text-align:center;max-width:140px}
+.change-indicator.ready{background:#d8fbed;color:#135c40}.change-indicator.warning{background:#fff2d4;color:#835600}.change-indicator.blocked{background:#ffe0de;color:#952b2e}
+.cash-status{font-size:12px;font-weight:600;color:#395482;min-height:20px;margin:10px 1px}
+.change-breakdown{font-size:12px;color:#1e3d73;background:white;border-radius:9px;padding:11px 13px;min-height:38px}
+.cash-confirm{min-height:53px;border-radius:12px;margin-top:14px;font-size:15px}
+.drawer-settings{margin-top:20px;padding-top:14px;border-top:1px solid #f1e5cd}
+.drawer-settings summary{cursor:pointer;color:#224480;font-weight:760;display:flex;justify-content:space-between;font-size:13px}
+.drawer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.drawer-denom{padding:8px 10px;background:#fff;border:1px solid #f6eede;border-radius:10px}
+.drawer-denom label{display:block;color:#364f7a;font-size:12px;font-weight:750;margin-bottom:0}
+.drawer-denom input{margin:4px 0 0;min-height:41px;font-size:16px}
+.drawer-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:13px 0}
+.drawer-footer span{font-size:12px;color:#37507a}
+.drawer-footer button{white-space:nowrap}
+.drawer-settings>.hint{margin-bottom:0}
+.cash-terminal button:focus-visible,.cash-terminal input:focus-visible{outline:3px solid #3d8dff88;outline-offset:2px}
+@media(min-width:680px) and (max-width:1100px){
+ .cash-terminal{padding:20px}
+ .cash-bill-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .drawer-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:650px){
+ .hero{padding:18px 17px;border-radius:18px}
+ .cash-terminal{padding:14px;border-radius:15px}
+ .cash-bill-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .cash-bill-grid button{min-height:55px}
+ .terminal-icon{width:43px;height:43px}
+ .drawer-footer{flex-wrap:wrap}
+}
+@media print{.cash-terminal{display:none!important}}
+
+
+/* Persen POS studio polish: minimal seasonal flourishes, accessible iPad touch choices */
+:root{--pos-season-soft:#fcfaf5}
+.experience-overline{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:850;letter-spacing:.06em;text-transform:uppercase}
+.experience-overline span[data-season-icon]{display:grid;place-items:center;width:31px;height:31px;background:#ffffff27;border:1px solid #ffffff35;border-radius:10px;font-size:19px}
+.experience-overline [data-season-easter-egg]{font-size:17px;opacity:.92}
+.setup-pills{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 16px}
+.setup-pills span{font-size:11px;color:#f7f0e2;background:#ffffff24;border:1px solid #ffffff30;padding:6px 10px;border-radius:20px}
+.checkout-signal{display:inline-block;vertical-align:middle;margin-left:5px;font-size:10px;font-weight:750;letter-spacing:.01em;color:#204078;background:#faf6ee;padding:6px 9px;border-radius:20px}
+#external-payment-notice{padding:10px 11px;background:#fff4df;border-left:3px solid #c3893b;border-radius:8px;color:#80580e!important}
+.customer-device{max-width:760px;margin:auto;padding:22px 17px 65px}
+.customer-device>.panel{border-radius:25px;border:1px solid #f5eddd;box-shadow:0 18px 55px #173e7120;padding:29px;background:linear-gradient(178deg,#fff 75%,var(--pos-season-soft) 100%)}
+.customer-device .experience-overline{justify-content:center;color:var(--pos-season);font-size:12px}
+.customer-device .experience-overline [data-season-icon]{background:var(--pos-season-soft);border-color:#f0ede7}
+.customer-device h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.035em;margin:12px 0 5px;color:#162c53}
+.display-intro{color:#6b7f9c;font-size:13px;margin:0 0 17px}
+.customer-device .total{margin:12px 0;background:#15294d;color:#fff;border-radius:15px;padding:17px 22px}
+.customer-device .total strong{color:#fff;font-size:30px}
+.customer-device form{text-align:left}
+.customer-device form>label{display:block;color:#1b3665;font-size:13px;font-weight:760}
+.customer-device form>label input{margin-top:7px;min-height:48px;background:#fff;font-size:16px}
+.customer-receipt-options,.customer-pay-method{margin:18px 0;padding-top:13px;border-top:1px solid #f4ecdb}
+.customer-receipt-options h2,.customer-pay-method h2{font-size:19px;color:#18305a;letter-spacing:-.02em;margin:0 0 13px}
+.receipt-choice-grid,.method-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.receipt-choice,.method-tile{position:relative;cursor:pointer;border:1px solid #f2e8d3;border-radius:15px;background:#fff;min-height:105px;padding:13px 11px;display:flex!important;gap:9px!important;text-align:left;align-items:flex-start!important;transition:box-shadow .15s,border-color .15s}
+.receipt-choice:has(input:checked),.method-tile:has(input:checked){border-color:var(--pos-season);background:var(--pos-season-soft);box-shadow:0 0 0 2px #4b83d41e}
+.receipt-choice input,.method-tile input{flex:0 0 auto;width:18px!important;height:18px;margin:2px 0 0!important;accent-color:var(--pos-season)}
+.receipt-choice strong,.method-tile strong{display:block;font-size:13px;color:#182f58;line-height:1.35}
+.receipt-choice small,.method-tile small{display:block;font-size:11px;color:#6d7e94;line-height:1.35;margin-top:5px}
+.payment-instructions{border:1px solid #f2e6d0;border-left:4px solid var(--pos-season);padding:14px 16px;margin:12px 0 8px;border-radius:11px;background:#fff}
+.payment-instructions strong{color:#1b3664;font-size:14px}
+.payment-instructions p{margin:6px 0 0;color:#516486;font-size:13px;line-height:1.55}
+.payment-instructions[data-method="venmo_info"],.payment-instructions[data-method="apple_cash_info"]{background:#fff8eb;border-left-color:#c48734}
+.customer-questions{margin-top:18px}
+.customer-device .primary{min-height:52px;font-size:15px;border-radius:12px}
+.customer-device .hint{font-size:11px;line-height:1.5}
+.customer-device .display-season-banner{background:var(--pos-season-soft);border-color:var(--pos-season)}
+.customer-device .display-season-banner p{font-size:13px}
+@media(max-width:650px){.customer-device{padding:10px 10px 45px}.customer-device>.panel{padding:18px 15px;border-radius:18px}.receipt-choice-grid,.method-grid{grid-template-columns:1fr}.receipt-choice,.method-tile{min-height:60px;align-items:center!important}.customer-device .total{padding:14px}}
+@media(min-width:850px) and (orientation:landscape){.customer-device{max-width:880px}.customer-device>.panel{padding:31px 37px}.customer-device .total{margin-left:auto;margin-right:auto;max-width:600px}}
+@media(prefers-reduced-motion:reduce){.receipt-choice,.method-tile,.product,.cash-bill-grid button{transition:none!important}}
+[data-season="christmas"] .customer-device .experience-overline span[data-season-easter-egg]{transform:rotate(-8deg)}
+[data-season="halloween"] .customer-device .experience-overline span[data-season-easter-egg]{transform:rotate(9deg)}
+
+
+/* Official brand logo and monochrome-friendly seasonal receipt heading. */
+.pos-brand-logo{width:42px;height:42px;object-fit:contain;flex-shrink:0;background:#fff;border-radius:8px;padding:3px}
+.pos-brand-logo[hidden]{display:none!important}
+.paper-logo{display:block;width:auto;max-width:40mm;max-height:18mm;margin:0 auto 6px;object-fit:contain;filter:grayscale(1) contrast(2.5)}
+.paper-logo[hidden]{display:none!important}
+.receipt-season-heading{display:block;text-align:center;border-top:1px dashed #111;border-bottom:1px dashed #111;font-size:10px;font-weight:900;line-height:1.4;padding:5px 0;letter-spacing:.02em;overflow-wrap:anywhere}
+.receipt-season-heading[hidden]{display:none!important}
+@media print{.paper-logo{max-height:16mm;filter:grayscale(1) contrast(3)}.receipt-season-heading{color:#000}}
+
+
+/* Customer checkout v2: simple, quiet step-by-step pages on a dedicated iPad. */
+.kiosk-body{background:radial-gradient(ellipse at 55% -15%,#f7f1e4 0%,#fbf7f0 45%,#f9fbff 100%);}
+.kiosk-header{position:relative}
+.customer-device.customer-wizard{max-width:690px;margin:0 auto;padding:18px 14px 54px}
+.customer-wizard>.kiosk-shell{margin-top:0!important;padding:22px 27px 26px;border-radius:25px;min-height:540px;box-shadow:0 20px 65px #10386b1c;overflow:visible}
+.customer-wizard .experience-overline{font-size:11px;letter-spacing:.11em}
+.customer-wizard .display-season-banner{margin:14px 0;padding:10px 13px}
+.kiosk-order-summary{text-align:left;margin:16px 0 18px;background:#fdfbf7;border:1px solid #f7f1e4;border-radius:17px;overflow:hidden}
+.order-summary-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 17px}
+.kiosk-order-summary .eyebrow{font-size:10px;color:#a08e6b}
+#state{margin:5px 0 0;font-size:12px;line-height:1.45;color:#53688d}
+.order-total-box{flex:none;text-align:right}
+.order-total-box span{display:block;font-size:10px;font-weight:720;color:#61779d;text-transform:uppercase}
+.order-total-box strong{display:block;font-size:24px;color:#1e3c6f;line-height:1.25;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.order-details{border-top:1px solid #f8f2e5}
+.order-details summary{font-size:12px;padding:10px 17px;color:#c24c1d;font-weight:800;cursor:pointer;list-style:inside}
+.order-details summary span{float:right}
+.order-details #items{min-height:0;padding:0 17px 9px}
+.order-details #items .cart-row{font-size:12px}
+.customer-wizard #contact{text-align:left}
+.wizard-progress{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;color:#5471a3;letter-spacing:.03em;margin-bottom:7px}
+.progress-track{height:6px;background:#f7f1e5;overflow:hidden;border-radius:100px}
+#progress-fill{display:block;height:100%;width:12.5%;background:linear-gradient(90deg,var(--pos-season),#e99064);border-radius:100px;transition:width .15s ease}
+.wizard-step{text-align:center;padding:16px 0 10px;min-height:330px;animation:kiosk-step-enter .16s ease-out}
+.wizard-step[hidden]{display:none!important}
+.wizard-step .step-icon{width:51px;height:51px;border-radius:16px;background:var(--pos-season-soft,#faf6ee);color:var(--pos-season,#c74e1e);border:1px solid #f6eede;margin:0 auto 12px;font-size:24px;display:grid;place-items:center;font-weight:900}
+.customer-wizard .wizard-step h1{font-size:clamp(22px,3.3vw,29px);line-height:1.18;margin:4px 0 9px;font-weight:900;color:#183059;letter-spacing:-.035em;outline:none}
+.wizard-step .step-subtitle{margin:0 auto 18px;font-size:13px;line-height:1.55;color:#657898;max-width:490px}
+.wizard-step .step-helper{font-size:11px;color:#7d8fa8;line-height:1.5;margin:11px auto 0;max-width:420px}
+.kiosk-phone-display{font-size:clamp(23px,3.8vw,31px)!important;font-weight:850!important;text-align:center;letter-spacing:.04em;color:#1e3c70!important;max-width:355px;height:64px;min-height:64px;background:#fdfbf7!important;border:2px solid #f5cfbc!important;border-radius:15px!important;font-variant-numeric:tabular-nums;caret-color:transparent;margin:3px auto 12px!important;padding:12px!important}
+.kiosk-phone-display::placeholder{font-weight:400;font-size:17px;letter-spacing:.015em;color:#c4bcab}
+.phone-keypad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;max-width:334px;margin:0 auto}
+.phone-keypad button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;height:54px;min-height:54px;background:#fff;border-radius:13px;border:1px solid #f4ebda;font-size:23px;font-weight:800;color:#1e3c6f;box-shadow:0 2px 5px #123c6a0e;padding:3px}
+.phone-keypad button small{display:block;min-height:10px;color:#b1a896;font-size:8px;letter-spacing:.1em;font-weight:800}
+.phone-keypad button:active{background:#f7f1e4;transform:scale(.985)}
+.phone-keypad .key-action{font-size:14px;color:#5170a5;background:#fdfbf6}
+.wizard-choice-stack{max-width:510px;margin:0 auto;display:grid;gap:9px}
+.wizard-choice{position:relative;display:flex!important;align-items:center!important;gap:15px!important;min-height:80px;text-align:left;cursor:pointer;border:1.5px solid #f5ecdb;border-radius:15px;background:#fff;padding:12px 14px;margin:0!important;transition:background .14s,border-color .14s,box-shadow .14s}
+.wizard-choice input[type=radio]{width:20px!important;height:20px;flex:0 0 auto;margin:0!important;accent-color:var(--pos-season)}
+.wizard-choice:has(input:checked){background:var(--pos-season-soft,#fbf8f1);border-color:var(--pos-season,#ce511f);box-shadow:0 0 0 2px #3173b812}
+.wizard-choice .choice-icon{display:grid;place-items:center;flex:0 0 41px;width:41px;height:41px;border-radius:12px;background:#fbf8f1;color:#c24c1d;font-size:19px;font-weight:900}
+.wizard-choice .choice-copy{min-width:0;flex:1}
+.wizard-choice .choice-copy strong{display:block;font-size:14px;font-weight:850;color:#1a3462;line-height:1.3}
+.wizard-choice .choice-copy small{display:block;margin:4px 0 0;font-size:11px;color:#75859b;line-height:1.4}
+.wizard-choice .choice-tick{opacity:0;background:#ca4f1e;border-radius:50%;width:19px;height:19px;color:white;text-align:center;line-height:19px;font-size:12px;font-weight:900}
+.wizard-choice:has(input:checked) .choice-tick{opacity:1}
+.wizard-field-label{display:block;max-width:510px;margin:12px auto 4px;text-align:left;font-size:12px;font-weight:850;color:#335186}
+.kiosk-email{width:100%;max-width:510px;font-size:18px!important;font-weight:700!important;min-height:62px;padding:15px!important;border:1.5px solid #efe1c6!important;text-align:center;border-radius:14px!important;letter-spacing:.01em}
+.kiosk-email:focus{outline:3px solid #83b6ef50;border-color:#df5e2b!important}
+.wizard-step .payment-instructions{text-align:left;max-width:510px;margin:13px auto 0}
+.wizard-stars{display:flex;gap:9px;justify-content:center;margin:20px auto 15px;max-width:510px}
+.wizard-stars label{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1;cursor:pointer;padding:15px 6px;border-radius:14px;border:1px solid #f4ebd9;background:white}
+.wizard-stars input{position:absolute;opacity:0;width:1px!important;height:1px!important}
+.wizard-stars label span{font-size:34px;color:#d1ccc3;transition:color .1s,transform .1s}
+.wizard-stars label small{font-size:11px;font-weight:900;color:#978e7b}
+.wizard-stars label:has(input:checked){border-color:#d3a23c;background:#fff8e7;box-shadow:0 0 0 2px #dbbb6b30}
+.wizard-stars label:has(input:checked) span{color:#d9a229;transform:scale(1.12)}
+.wizard-stars label:focus-within{outline:3px solid #efae8d}
+.wizard-review-summary{max-width:510px;margin:12px auto 0;text-align:left;background:#f8faff;border:1px solid #f7f1e4;border-radius:15px;padding:8px 15px}
+.wizard-review-row{display:flex;justify-content:space-between;align-items:baseline;gap:13px;padding:11px 0;border-bottom:1px solid #f8f2e5}
+.wizard-review-row:last-child{border-bottom:0}
+.wizard-review-row span{color:#6d809b;font-size:12px}
+.wizard-review-row strong{text-align:right;overflow-wrap:anywhere;color:#1a3461;font-weight:800;font-size:12px}
+.wizard-navigation{display:flex;align-items:center;gap:10px;margin-top:13px}
+.wizard-navigation button{min-height:55px;border-radius:14px;font-size:14px;font-weight:850}
+.wizard-navigation .wizard-back{flex:0 0 120px;background:#faf6ef;border-color:#f3e9d6}
+.wizard-navigation .wizard-next{flex:1;margin:0;box-shadow:0 6px 18px #124a9c29}
+.wizard-secure-note{margin:12px 0 0;color:#8391a7;font-size:10px;text-align:center}
+.step-error{background:#fff3ec;border:1px solid #f2c7a6;color:#9b3c22;border-radius:10px;padding:9px 11px;margin:13px 0 0;font-size:12px;font-weight:700;line-height:1.45}
+.kiosk-finished{text-align:center;padding:56px 15px 62px}
+.finished-icon{display:grid;place-items:center;margin:0 auto 18px;background:#e0f7ed;width:75px;height:75px;border-radius:22px;font-weight:900;font-size:32px;color:#16754f}
+.kiosk-finished h2{font-size:28px;color:#1c3868;margin:0 0 10px}
+.kiosk-finished p{max-width:410px;margin:0 auto;line-height:1.55;color:#72869e;font-size:14px}
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;border:0!important}
+@keyframes kiosk-step-enter{from{opacity:.6;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:650px){
+ .customer-device.customer-wizard{padding:9px 9px 35px}
+ .customer-wizard>.kiosk-shell{padding:15px;border-radius:18px;min-height:0}
+ .customer-wizard .wizard-step h1{font-size:24px}
+ .wizard-step{min-height:0;padding-top:12px}
+ .phone-keypad button{height:59px;min-height:59px}
+ .wizard-choice{min-height:75px;padding:9px}
+ .wizard-choice .choice-icon{width:35px;flex-basis:35px}
+ .wizard-navigation .wizard-back{flex-basis:96px}
+ .wizard-stars label span{font-size:27px}
+ .order-summary-head{padding:10px 12px}
+ .order-total-box strong{font-size:22px}
+}
+@media(min-width:700px) and (orientation:landscape) and (max-height:700px){
+ .customer-device.customer-wizard{max-width:850px}
+ .customer-wizard>.kiosk-shell{padding:14px 26px}
+ .kiosk-order-summary{margin:9px 0 13px}
+ .order-summary-head{padding:8px 13px}
+ .wizard-step{min-height:0;padding:7px 0}
+ .wizard-step .step-icon{width:37px;height:37px;font-size:20px;margin-bottom:7px}
+ .wizard-step .step-subtitle{margin-bottom:10px}
+ .phone-keypad{max-width:430px;gap:7px}
+ .phone-keypad button{height:43px;min-height:43px}
+ .kiosk-phone-display{height:52px;min-height:52px;margin:0 auto 8px!important}
+ .wizard-navigation button{min-height:43px}
+}
+@media(prefers-reduced-motion:reduce){.wizard-step{animation:none}#progress-fill,.wizard-choice,.wizard-stars label span{transition:none}}
+
+
+/* One-tap opt-out of optional feedback for busy event lines. */
+.wizard-navigation{flex-wrap:wrap}
+.wizard-skip-optional{order:3;flex:1 1 100%;background:transparent!important;border:0!important;box-shadow:none!important;color:#5c739a!important;font-size:12px!important;text-decoration:underline;min-height:30px!important;padding:4px 8px!important;margin-top:-3px}
+.wizard-skip-optional:hover{color:#b2461b!important;background:transparent!important}
+
+
+/* Cashier assistance: a small clear live-progress card, without exposing typed customer data. */
+.cashier-customer-progress{margin:12px 0 14px;padding:15px;border:1px solid #f4ecdb;border-radius:16px;background:linear-gradient(130deg,#fdfbf6,#fbf8f1)}
+.cashier-progress-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.cashier-progress-heading strong{font-size:12px;color:#22447f}
+.cashier-progress-track{height:8px;background:#f6efe0;overflow:hidden;border-radius:100px;margin:12px 0 11px}
+.cashier-progress-track span{display:block;height:100%;width:0%;border-radius:100px;background:var(--pos-season,#d55320);transition:width .2s}
+#cashier-current-step{font-size:15px;color:#224480;font-weight:850;margin:0 0 7px}
+.cashier-customer-progress .hint{line-height:1.45;margin:7px 0 0}
+.customer-help-alert{display:flex;gap:4px;flex-direction:column;margin-top:10px;background:#fff2d9;color:#885116;border-radius:11px;border:1px solid #ebcb8e;padding:11px 13px}
+.customer-help-alert strong{font-size:13px}
+.customer-help-alert span{font-size:11px}
+.cashier-payment-help,.dell-printer-guide{border:1px solid #f4ecdb;border-radius:12px;margin:12px 0;padding:11px 13px;background:#f8fbff}
+.cashier-payment-help summary,.dell-printer-guide summary{color:#21437d;font-size:13px;font-weight:850;cursor:pointer}
+.cashier-payment-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.cashier-payment-option{background:white;padding:12px;border:1px solid #f6efe2;border-radius:11px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.cashier-payment-option span{font-size:11px;color:#657a96;line-height:1.45}
+.cashier-payment-option strong{font-size:17px;color:#1d3b6f;overflow-wrap:anywhere}
+.cashier-payment-option button{font-size:11px;min-height:39px;white-space:nowrap}
+.dell-printer-guide ol{margin:12px 0 8px;padding-left:22px;font-size:12px;color:#3e5680;line-height:1.6}
+.dell-printer-guide li{margin:7px 0}
+.customer-help-row{margin:14px 0 6px;display:flex;align-items:center;flex-direction:column;gap:4px}
+.customer-help-button{background:#fcfaf6!important;border:1px solid #f2e6d0!important;color:#244989!important;border-radius:999px!important;font-size:12px!important;min-height:44px!important;padding:9px 16px!important}
+.customer-help-button.requested{background:#fff0d5!important;border-color:#e8b967!important;color:#80541a!important}
+.customer-help-state{margin:3px auto 0;max-width:400px;text-align:center;font-size:11px;line-height:1.5;color:#978e7c}
+.kiosk-payment-identifier{padding:10px 13px;background:#fdfbf6;border-radius:9px;border:1px solid #f2e7d2;margin:9px 0;font-size:22px;font-weight:900;letter-spacing:.015em;color:#1e3c6f;text-align:center;overflow-wrap:anywhere}
+@media(max-width:650px){.cashier-payment-options{grid-template-columns:1fr}.cashier-progress-heading{flex-wrap:wrap}.kiosk-payment-identifier{font-size:20px}}
+@media(prefers-reduced-motion:reduce){.cashier-progress-track span{transition:none}}
+
+/* Fast admin event/product management — isolated to POS */
+.product-manager{margin:12px 0 18px;padding:14px;border:1px solid #f4ead7;border-radius:14px;background:#f8fbff}
+.product-manager summary{cursor:pointer;font-weight:800;color:#203f76}
+#new-product,#edit-event{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+#new-product label,#edit-event label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700}
+#new-product input,#new-product select,#new-product textarea,#edit-event input,#edit-event select{width:100%;min-width:0}
+#new-product button,#edit-event button{grid-column:1/-1}
+#edit-event[hidden]{display:none}
+.product-variant-row{display:flex;justify-content:space-between;gap:12px;padding:9px 3px;border-bottom:1px solid #f4ecdb;font-size:12px}
+@media(max-width:650px){#new-product,#edit-event{grid-template-columns:1fr}.product-variant-row{flex-direction:column;gap:3px}}
+
+
+/* Quick price editing for existing inventory without remaking a product. */
+.product-variant-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 14px;border:1px solid #f7f0e3;border-radius:13px;background:#fff;margin:8px 0}
+.variant-info{min-width:150px;flex:1 1 180px}
+.variant-info strong{display:block;font-size:13px;color:#183059;line-height:1.35}
+.variant-info small{display:block;color:#637799;font-size:11px;line-height:1.5}
+.variant-quick-price{flex:1 1 220px;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.variant-quick-price input[type=number]{width:105px;min-height:40px;margin:0;font-size:14px}
+.variant-tax-check{display:inline-flex;align-items:center;gap:5px;color:#375486;font-size:11px;font-weight:750;margin:0;white-space:nowrap}
+.variant-tax-check input{width:auto!important;accent-color:#ce501f;margin:0!important}
+.variant-quick-price button{min-height:41px;background:#faf6ef;border-color:#eee0c5;color:#b3461b;font-size:12px}
+@media(max-width:650px){.variant-quick-price{justify-content:flex-start}.variant-quick-price input[type=number]{width:105px}}
+
+/* Fast POS tiles and laptop-only back-office workflow. */
+.fast-mode .hero{margin:12px 0 14px}.fast-mode .hero h1{font-size:clamp(22px,2.6vw,32px)}
+.fast-mode .hero .setup-pills,.fast-mode .hero p{display:none}
+.fast-mode .event-manager,.fast-mode .product-manager,.fast-mode #custom,.fast-mode #product-variants{display:none!important}
+.fast-mode .layout{grid-template-columns:minmax(0,1.7fr) minmax(300px,.86fr);align-items:start}
+.fast-mode .layout>.panel:nth-child(3){grid-column:1/-1}
+.fast-mode:not(.checkout-active) .layout>.panel:nth-child(3){display:none}
+.fast-mode .layout>.panel:nth-child(1){min-height:470px}
+.fast-mode #cart{min-height:150px}
+.fast-mode .cart-row{background:#fdfbf6;border:1px solid #f5eddc;border-radius:12px;padding:13px;margin:9px 0}
+.fast-mode .cart-row input[aria-label^="Unit price"],.fast-mode .cart-row select[aria-label^="Service category"]{display:none}
+.fast-mode .layout #start{min-height:64px;font-size:18px;box-shadow:0 9px 18px #1053af24}
+.fast-mode #tax{max-width:100px}
+.fast-mode .discount button{min-height:44px}
+.fast-mode #catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;align-items:stretch}
+.quick-product{position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:12px;min-height:183px;border-radius:17px;background:#fdfbf7;border:1px solid #f2e6d0;padding:17px;color:#152a4e;box-shadow:0 6px 16px #103b6c08;transition:transform .12s,box-shadow .12s}
+.quick-product:hover:not(:disabled){transform:translateY(-2px);background:#faf6ee;box-shadow:0 12px 22px #174e941a}
+.quick-product:disabled{opacity:.5}.quick-product .quick-symbol{display:grid;place-items:center;background:white;border:1px solid #f6efe1;border-radius:13px;width:47px;height:47px;font-size:25px}
+.quick-product .quick-name{font-size:15px;font-weight:900;line-height:1.25}
+.quick-product .quick-detail{font-size:11px;color:#918670;line-height:1.4;margin-top:auto}
+.quick-product .quick-price{font-size:17px;font-weight:900;color:#b4461b}
+.quick-product .quick-count{position:absolute;top:13px;right:13px;background:#f8f2e6;color:#c44d1d;border-radius:999px;padding:5px 8px;font-size:10px;font-weight:900}
+.category-filters{display:flex;overflow-x:auto;gap:8px;padding:0 0 15px;margin-top:6px}
+.category-filters button{flex-shrink:0;border-radius:100px;min-height:42px;font-size:12px}
+.category-filters button[aria-pressed=true]{color:#fff;background:#bf4b1d;border-color:#bf4b1d}
+.quick-toolbar{display:none;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:9px 0 15px;padding:10px 14px;border-radius:12px;background:#f8f2e7;color:#22447e;font-size:13px}
+.quick-toolbar strong{letter-spacing:.06em;font-size:11px}.quick-toolbar a{color:#b9481c;font-weight:800}
+.header-admin{color:#f3e9d4;text-decoration:none;font-size:12px;font-weight:800}
+.fast-mode header small{margin-left:8px}
+.register-launch{max-width:720px;background:linear-gradient(145deg,#fff,#fbf7f0);border:1px solid #f1e6d0;padding:36px;border-radius:25px;box-shadow:0 15px 34px #1b477a14;margin:25px auto;text-align:center}
+.register-launch .launch-icon{font-size:38px;background:#f8f2e7;border-radius:20px;width:86px;height:86px;display:grid;place-items:center;margin:0 auto 15px;color:#ba491c}
+.register-launch h2{font-size:clamp(25px,4vw,40px);letter-spacing:-.045em;margin:7px 0}
+.register-launch p{color:#8e8572;font-size:14px;line-height:1.65}
+.register-launch #launch-product-count{color:#b6471b;font-weight:900;font-size:16px}
+.register-launch .primary{display:block;max-width:390px;margin:20px auto 12px;min-height:61px;font-size:18px}
+.register-launch .backoffice-button{display:inline-block;color:#b6471b;font-size:13px;font-weight:850;padding:12px}
+.pos-register-closed #workspace .layout,.pos-register-closed #workspace .quick-toolbar{display:none!important}
+.fast-mode:not(.pos-register-closed) #register-launch{display:none}
+/* Server-verified staff home. It is intentionally display-only until the
+   employee chooses a permitted action; sensitive buttons still validate on
+   the server through the active shift. */
+body[data-employee-home="true"] .hero,
+body[data-employee-home="true"] #workspace>:not(#employee-home){display:none!important}
+.employee-home{max-width:760px;margin:24px auto;text-align:center;background:linear-gradient(145deg,#fff,#fbf8f1);border-color:#f1e6cf}
+.employee-home-brand{display:flex;align-items:center;justify-content:center;gap:14px;text-align:left}
+.employee-home-brand img{width:68px;height:68px;object-fit:contain}.employee-home-brand h2{margin:4px 0 0;font-size:clamp(26px,4vw,38px)}
+.employee-home-role{margin:6px 0 0;color:#526c99;font-size:13px;font-weight:750}
+.employee-home-idle{display:flex;justify-content:center;align-items:center;gap:14px;margin:21px 0 13px;color:#c64d1e}
+.employee-home-idle time{font-size:clamp(21px,3.5vw,31px);font-weight:900;color:#19315c;font-variant-numeric:tabular-nums}
+.employee-home-intro{color:#5e7192;line-height:1.55;margin:0 auto 18px;max-width:510px}
+.employee-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;text-align:left}
+.employee-home-actions button{min-height:132px;padding:16px;border:1px solid #f0e4cc;border-radius:17px;background:#fff;color:#19325e;display:flex;flex-direction:column;align-items:flex-start;gap:6px;box-shadow:0 5px 15px #183f7310}
+.employee-home-actions button:hover{background:#faf6ef;border-color:#eb9a72}.employee-home-actions button>span{font-size:23px}.employee-home-actions strong{font-size:18px}.employee-home-actions small{color:#928873;font-size:12px;font-weight:650;line-height:1.35}
+.employee-home-status{min-height:22px;margin:17px 2px 0;color:#36568e;font-weight:700;font-size:13px}
+body[data-staff-role="cashier"] #drawer-config,body[data-staff-role="cashier"] .receipt-studio,body[data-staff-role="cashier"] #add-event-products,body[data-staff-role="cashier"] .quick-event-label{display:none!important}
+/* Inventory Check is a compact read-only scanner surface. The server still
+   enforces the same shift/register scope if a client is tampered with. */
+body[data-employee-mode="inventory"] #search,
+body[data-employee-mode="inventory"] #category-filters,
+body[data-employee-mode="inventory"] #catalog,
+body[data-employee-mode="inventory"] .product-manager,
+body[data-employee-mode="inventory"] .pos-label-export,
+body[data-employee-mode="inventory"] #custom,
+body[data-employee-mode="inventory"] .layout>.panel:nth-child(2),
+body[data-employee-mode="inventory"] .layout>.panel:nth-child(3),
+body[data-employee-mode="inventory"] .receipt-studio,
+body[data-employee-mode="inventory"] #add-event-products,
+body[data-employee-mode="inventory"] .quick-event-label{display:none!important}
+body[data-employee-mode="inventory"] .layout{grid-template-columns:minmax(0,1fr);max-width:760px;margin-inline:auto}
+body[data-employee-mode="inventory"] .pos-scan-form{margin-bottom:0}
+@media(max-width:570px){.employee-home{padding:23px 16px}.employee-home-brand{align-items:flex-start}.employee-home-actions{grid-template-columns:1fr}.employee-home-actions button{min-height:112px}}
+.cart-indicator{font-size:10px;letter-spacing:.08em;background:#e6f5ee;color:#248258;padding:7px 10px;border-radius:100px;vertical-align:middle;margin-left:6px}
+.variant-dialog{position:fixed;max-width:min(530px,calc(100vw - 28px));width:100%;max-height:85dvh;overflow:auto;border-radius:23px;border:1px solid #f1e6cf;padding:24px;background:#fff;color:#162c52;box-shadow:0 25px 60px #061d4290}
+.variant-dialog::backdrop{background:#071a3c90;backdrop-filter:blur(3px)}
+.picker-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.picker-head h2{margin:5px 0 14px;font-size:25px;line-height:1.2}
+#close-variant{font-size:24px;padding:3px 12px}
+.variant-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.variant-options button{text-align:left;display:flex;flex-direction:column;gap:4px;padding:17px;background:#fcfaf6;border:1px solid #f1e6d0;min-height:95px}
+.variant-options strong{font-size:17px}.variant-options small{color:#908671}.variant-options .variant-price{font-weight:900;color:#bc491c}
+.quick-empty{padding:35px;background:#fdfcf9;border:1px dashed #f4c7b1;border-radius:13px;color:#526b96;grid-column:1/-1;line-height:1.6}
+@media(max-width:900px){.fast-mode .layout{grid-template-columns:1fr}.fast-mode .layout>.panel:nth-child(3){grid-column:auto}.fast-mode #catalog{grid-template-columns:repeat(auto-fill,minmax(135px,1fr))}}
+@media(max-width:570px){.fast-mode #catalog{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.quick-product{min-height:160px;padding:12px}.quick-product .quick-count{top:8px;right:8px}.variant-options{grid-template-columns:1fr}.register-launch{padding:23px 18px}.header-admin{display:none}}
+
+/* Dedicated cashier event selector: persistent across sales without showing setup controls. */
+.quick-event-label{margin:0;font-size:11px;font-weight:900;color:#22447f;display:flex;align-items:center;gap:8px}.quick-event-label select{margin:0;width:min(250px,48vw);min-width:125px;padding:9px 11px;background:white;border:1px solid #f5cdb9;border-radius:9px;color:#1c396b}
+
+/* Visible after cashier is opened; leave hidden only in setup mode. */
+.fast-mode:not(.pos-register-closed) .quick-toolbar{display:flex}
+
+/* Secure client-side share fallback for iPadOS clipboard restrictions. */
+.pair-link-panel{margin:14px 0;padding:17px;border:1px solid #f2bda2;border-radius:15px;background:#fcf9f3;color:#1c3767;display:grid;gap:10px}
+.pair-link-panel[hidden]{display:none!important}
+.pair-link-panel strong{font-size:14px;font-weight:900}
+.pair-link-panel p{margin:0;line-height:1.5}
+.pair-link-panel label{margin:2px 0 -3px;font-size:11px;font-weight:850;color:#37578d}
+.pair-link-panel input{display:block;width:100%;min-width:0;border:1px solid #f4cab5;border-radius:9px;padding:13px;background:#fff;font-size:12px;direction:ltr;color:#1f3f75}
+.pair-link-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pair-link-actions button,.pair-link-actions a{min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:11px 14px;border-radius:9px;font-weight:800;text-decoration:none;font-size:12px}
+.pair-link-actions button:first-child{background:#c54d1d;color:#fff;border-color:#c54d1d}
+.pair-link-actions a{color:#b5471b;background:#fff;border:1px solid #efe2c9}
+.pair-link-actions [hidden]{display:none!important}
+@media(max-width:520px){.pair-link-actions>*{flex:1 1 100%}}
+
+
+/* Event-specific quick tiles, synced only when POS and Command Center share a database. */
+.quick-product.event-featured{border:2px solid #e05f2d!important;background:linear-gradient(160deg,#fcf9f3,#fff)!important;box-shadow:0 8px 20px #1454a81f}
+.quick-product.event-featured .quick-detail{font-weight:800;color:#b7481b}
+.quick-event-hint{grid-column:1/-1;color:#607599;font-size:12px;font-weight:750;padding:9px 4px;margin:0}
+
+
+/* Holiday appearance controls — visual-only, no checkout/data changes. */
+:root{font-variant-numeric:tabular-nums}
+.pos-appearance-control{position:fixed;right:12px;bottom:12px;z-index:9998;display:flex;align-items:center;gap:8px;padding:7px 10px;background:#fff;color:#142749;border:1px solid #d2ccc1;border-radius:13px;box-shadow:0 6px 22px #12253d25;font:700 12px/1.3 system-ui,sans-serif}
+.pos-appearance-control select{width:auto;min-width:150px;max-width:200px;min-height:44px;margin:0;padding:8px 28px 8px 10px;font:700 13px system-ui,sans-serif;background:#fff;color:#142749}
+.pos-holiday-lights{pointer-events:none;position:fixed;top:0;left:0;right:0;z-index:9997;height:25px;display:flex;justify-content:space-around;align-items:flex-start;border-top:2px solid #184c37}
+.pos-holiday-lights span{font-size:23px;line-height:1;color:#e13e49;text-shadow:0 0 9px currentColor;animation:pos-twinkle 2.8s ease-in-out infinite alternate}
+.pos-holiday-lights span:nth-child(3n+1){color:#26a35d;animation-delay:-.8s}.pos-holiday-lights span:nth-child(3n+2){color:#f3bf3c;animation-delay:-1.7s}
+@keyframes pos-twinkle{from{opacity:.55;filter:brightness(.85)}to{opacity:1;filter:brightness(1.3)}}
+[data-pos-appearance="festive"][data-season="christmas"] body{background:linear-gradient(180deg,#f1faf4 0,#faf9f8 240px)}
+[data-pos-appearance="festive"][data-season="christmas"] .experience-overline::after{content:" ❄  🦌  ❄";font-size:16px;white-space:nowrap}
+[data-pos-appearance="festive"][data-season="halloween"] .experience-overline::after{content:" ✦ 🎃 ✦"}
+[data-pos-appearance="festive"][data-season="winter"] .experience-overline::after{content:" ❄ ❄"}
+[data-pos-appearance="festive"] .experience-overline{border-color:var(--pos-season)!important}
+.pos-simple-mode,.pos-simple-mode .customer-device>.panel{background:#fff!important;color:#111!important}
+.pos-simple-mode header,.pos-simple-mode .kiosk-header{background:#111!important;color:#fff!important}
+.pos-simple-mode .panel,.pos-simple-mode .customer-device>.panel,.pos-simple-mode .quick-product{background:#fff!important;color:#111!important;border-color:#777!important;box-shadow:none!important}
+.pos-simple-mode .primary,.pos-simple-mode button.primary{background:#111!important;color:#fff!important}
+.pos-simple-mode .experience-overline,.pos-simple-mode .display-season-banner,[data-pos-appearance="simple"] [data-season-easter-egg]{display:none!important}
+.pos-simple-mode .pos-appearance-control{background:#111;color:#fff;border-color:#666}
+.pos-simple-mode .pos-appearance-control select{background:#fff;color:#111}
+.pos-simple-mode button,.pos-simple-mode input,.pos-simple-mode select{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.pos-holiday-lights span{animation:none!important}}
+@media print{.pos-appearance-control,.pos-holiday-lights{display:none!important}}
+@media(max-width:480px){.pos-appearance-control{right:6px;bottom:6px;padding:5px 7px}.pos-appearance-control span{display:none}.pos-appearance-control select{min-width:135px;max-width:155px}}
+
+/* Simple Black is a distraction-free accessibility setting, not just a palette. */
+[data-pos-appearance="simple"] *,
+[data-pos-appearance="simple"] *::before,
+[data-pos-appearance="simple"] *::after{
+  animation:none!important;
+  transition:none!important;
+  text-shadow:none!important;
+  scroll-behavior:auto!important;
+}
+[data-pos-appearance="simple"] .pos-holiday-lights,
+[data-pos-appearance="simple"] .display-season-banner,
+[data-pos-appearance="simple"] .experience-overline::after{display:none!important}
+[data-pos-appearance="simple"] button:not(:disabled):focus-visible,
+[data-pos-appearance="simple"] a:focus-visible,
+[data-pos-appearance="simple"] input:focus-visible,
+[data-pos-appearance="simple"] select:focus-visible{
+  outline:3px solid #111!important;outline-offset:3px!important;
+}
+[data-pos-appearance="simple"] button:not(:disabled){min-height:44px}
+[data-pos-appearance="simple"] .primary:not(:disabled):focus-visible{
+  outline:3px solid #fff!important;outline-offset:2px!important;
+  box-shadow:0 0 0 5px #111!important;
+}
+[data-pos-appearance="simple"] .quick-product.event-featured{
+  background:#fff!important;border-color:#111!important;box-shadow:none!important;
+}
+[data-pos-appearance="simple"] .quick-product.event-featured .quick-detail{color:#111!important}
+[data-pos-appearance="simple"] .variant-options button{background:#fff!important;color:#111!important;border-color:#777!important}
+[data-pos-appearance="simple"] .variant-options .variant-price{color:#111!important}
+[data-pos-appearance="simple"] .tag{background:#fff!important;color:#111!important;border:2px solid #111!important}
+[data-pos-appearance="simple"] .pos-appearance-control{color:#fff!important;background:#111!important}
+
+/* Holiday countdown is decorative information, never a checkout interaction. */
+.pos-christmas-countdown{
+ display:inline-flex;align-items:center;gap:7px;margin:5px 0 13px;padding:6px 12px;
+ border:1px solid #b7d6be;border-radius:999px;background:#f1faf3;color:#1d5936;
+ font:800 12px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;
+ font-variant-numeric:tabular-nums;white-space:normal;
+}
+[data-pos-appearance="simple"] .pos-christmas-countdown{display:none!important}
+@media print{.pos-christmas-countdown{display:none!important}}
+
+#event-setup-dialog{width:min(680px,94vw);max-height:90vh;overflow:auto}#event-setup-form>label{display:grid;gap:6px;margin:12px 0}.event-product-choice{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #ddd9d1;border-radius:12px;margin:8px 0}.event-product-choice input{width:22px;height:22px;flex:none}#event-product-options{max-height:34vh;overflow:auto}#event-setup-message{color:#a32323}#setup-event-launch{margin-bottom:12px}
+
+
+/* Persen Holiday Market — 2026 Christmas facelift (decorative only).
+   Scoped: checkout logic, stock, prices, cash drawer and receipts are unchanged. */
+:root[data-pos-appearance="festive"][data-season="christmas"]{
+ --pa-holly:#153f34;--pa-forest:#1b5841;--pa-berry:#9e2838;--pa-gold:#d9b569;
+ --pa-cream:#fffaf0;--pa-ink:#173b32;--pos-season:#a92d3c;--pos-season-soft:#fff6e3;
+}
+[data-pos-appearance="festive"][data-season="christmas"] body{
+ background:
+ radial-gradient(circle at 16% 19%,#ffffffb5 0 2px,transparent 3px),
+ radial-gradient(circle at 73% 29%,#ffffffc8 0 3px,transparent 4px),
+ radial-gradient(circle at 44% 72%,#ffffffa9 0 2px,transparent 3px),
+ linear-gradient(145deg,#e8f0e7 0%,#f9f4e9 50%,#eef4ec 100%);
+ background-size:160px 170px,230px 210px,280px 250px,auto;
+ color:var(--pa-ink);
+}
+[data-pos-appearance="festive"][data-season="christmas"] header,
+[data-pos-appearance="festive"][data-season="christmas"] .kiosk-header{
+ background:linear-gradient(105deg,#0f372e 0%,#18543d 58%,#841f35 100%);
+ border-bottom:4px solid var(--pa-gold);
+ box-shadow:0 8px 24px #174a3533;
+}
+[data-pos-appearance="festive"][data-season="christmas"] header strong span{color:#f4dba4}
+[data-pos-appearance="festive"][data-season="christmas"] .hero{
+ position:relative;overflow:hidden;isolation:isolate;min-height:154px;
+ background:linear-gradient(112deg,#0e4637,#1e6749 52%,#a72d3e);
+ border:1px solid #d4b265;border-bottom:5px solid #d4b265;border-radius:24px;
+ color:#fff;padding:30px 34px;box-shadow:0 19px 38px #16463425;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .hero::before{
+ content:"❄   ✦   ❄   ✦   ❄";position:absolute;top:12px;right:10px;
+ width:40%;font-size:34px;letter-spacing:16px;line-height:1.6;
+ color:#fffae53d;white-space:normal;pointer-events:none;z-index:-1;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .hero::after{
+ content:"✧  LONG ISLAND HOLIDAY MARKET  ✧";
+ display:block;position:absolute;right:22px;bottom:18px;
+ font-size:10px;letter-spacing:.24em;font-weight:900;color:#ffecbe;
+ pointer-events:none;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .hero small,
+[data-pos-appearance="festive"][data-season="christmas"] .experience-overline{color:#ffebbc!important}
+[data-pos-appearance="festive"][data-season="christmas"] .hero h1{
+ color:#fff;font-weight:950;letter-spacing:-.035em;text-shadow:0 2px 10px #12392855;
+ font-size:clamp(25px,3.2vw,41px);
+}
+[data-pos-appearance="festive"][data-season="christmas"] .tag{
+ background:#fff6dd;color:#714c17;border:1px solid #e7c982;box-shadow:0 3px 12px #0e2f2b25;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .panel,
+[data-pos-appearance="festive"][data-season="christmas"] .kiosk-shell{
+ background:#fffdf8;border:1px solid #e2d6b9;
+ box-shadow:0 15px 35px #1f473514;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .panel h2,
+[data-pos-appearance="festive"][data-season="christmas"] .panel h3{color:#184b3b}
+[data-pos-appearance="festive"][data-season="christmas"] .quick-toolbar{
+ background:linear-gradient(100deg,#e4f1e7,#fff0dc);color:#225444;
+ border:1px solid #ddcda9;border-radius:14px;box-shadow:0 6px 16px #16452d14;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .quick-toolbar strong,
+[data-pos-appearance="festive"][data-season="christmas"] .quick-toolbar a,
+[data-pos-appearance="festive"][data-season="christmas"] .quick-event-label{color:#19513f}
+[data-pos-appearance="festive"][data-season="christmas"] .quick-product,
+[data-pos-appearance="festive"][data-season="christmas"] .quick-product.event-featured{
+ background:linear-gradient(155deg,#fffdf6,#f4faef)!important;
+ border:2px solid #bed8c0!important;min-height:210px;border-radius:19px;
+ box-shadow:0 8px 19px #2c6d3b16;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .quick-product:hover:not(:disabled){
+ transform:translateY(-3px);border-color:var(--pa-gold)!important;
+ box-shadow:0 15px 25px #1b56362c;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .quick-product.event-featured{
+ border-color:#d9b569!important;background:linear-gradient(145deg,#fff9eb,#f0f6e8)!important;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .quick-product .quick-symbol{
+ background:#e6f2e7;border:1px solid #ccdfca;font-size:28px;
+ width:56px;height:56px;border-radius:15px;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .quick-product .quick-name{color:#184a39;font-size:17px}
+[data-pos-appearance="festive"][data-season="christmas"] .quick-product .quick-detail{color:#617c67}
+[data-pos-appearance="festive"][data-season="christmas"] .quick-product .quick-price{color:#9c2637;font-size:21px}
+[data-pos-appearance="festive"][data-season="christmas"] .quick-product .quick-count{
+ color:#174432;background:#e5f2e4;border:1px solid #c0dbbe;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .primary,
+[data-pos-appearance="festive"][data-season="christmas"] button.primary{
+ background:linear-gradient(100deg,#a62a3c,#7e1c2b);color:white;border:1px solid #b95461;
+ box-shadow:0 7px 19px #8d263425;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .primary:hover:not(:disabled),
+[data-pos-appearance="festive"][data-season="christmas"] button.primary:hover:not(:disabled){
+ background:linear-gradient(100deg,#8c2031,#681728);
+}
+[data-pos-appearance="festive"][data-season="christmas"] .category-filters button[aria-pressed="true"]{
+ color:#fff;background:#18523e;border-color:#18523e;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .total{
+ border-top:2px solid #d5b76d;color:#832539;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .register-launch{
+ background:linear-gradient(145deg,#fffdf7,#e6f3e9);
+ border:2px solid #dabd78;box-shadow:0 20px 35px #1f473520;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .register-launch .launch-icon{
+ background:#e3efe2;color:#8d2433;border:1px solid #d5bb7a;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .pos-christmas-countdown{
+ display:block!important;position:relative;z-index:1;color:#ffe9b4!important;
+ font-weight:900;font-size:13px;letter-spacing:.05em;margin:8px 0 0;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .pos-appearance-control{
+ border:2px solid #c7a65b;background:#fdf6e7;color:#214d3d;
+}
+[data-pos-appearance="festive"][data-season="christmas"] .pos-holiday-lights{
+ height:24px;border-top:2px solid #e7c477;
+}
+@media(max-width:700px){
+ [data-pos-appearance="festive"][data-season="christmas"] .hero{padding:20px 18px 33px;min-height:130px}
+ [data-pos-appearance="festive"][data-season="christmas"] .hero::after{left:19px;right:auto;bottom:10px;font-size:8px;letter-spacing:.1em}
+ [data-pos-appearance="festive"][data-season="christmas"] .hero::before{font-size:22px;letter-spacing:9px}
+ [data-pos-appearance="festive"][data-season="christmas"] .quick-product{min-height:190px}
+}
+@media(prefers-reduced-motion:reduce){
+ [data-pos-appearance="festive"][data-season="christmas"] .quick-product{transition:none}
+}
+@media print{
+ [data-pos-appearance="festive"][data-season="christmas"] .hero::before,
+ [data-pos-appearance="festive"][data-season="christmas"] .hero::after{display:none!important}
+}
+
+
+/* Keep the payment and physical-change handoff as two clearly separate steps. */
+.cash-handoff{padding:23px 20px;margin:18px 0 5px;border:2px solid #a2ccb5;background:linear-gradient(140deg,#effcf4,#fffef7);border-radius:19px;text-align:center;box-shadow:0 9px 28px #145c341d}
+.cash-handoff[hidden]{display:none!important}
+.cash-handoff-eyebrow{font-size:11px;color:#206148;font-weight:900;letter-spacing:.13em}
+.cash-handoff h3{font-size:21px;margin:10px 0 7px;color:#174a33}
+.cash-handoff-change{display:block;font-size:clamp(34px,5vw,54px);line-height:1.15;color:#1d764d;font-weight:950;letter-spacing:-.055em}
+.cash-handoff p{color:#3d6655;line-height:1.55;font-size:13px;max-width:480px;margin:12px auto 19px}
+.cash-handoff .finish-order{width:100%;min-height:65px;font-size:19px;background:#19774b;border:0}
+.cash-handoff .finish-order:hover:not(:disabled){background:#125b38}
+.customer-change-amount{display:block;font-size:clamp(32px,5vw,52px);font-weight:950;color:#20774b;margin:15px 0;letter-spacing:-.05em}
+.customer-change-amount[hidden]{display:none!important}
+[data-pos-appearance="festive"][data-season="christmas"] .cash-handoff{border-color:#cfa65f;background:linear-gradient(145deg,#eaf6e9,#fffaeb)}
+[data-pos-appearance="festive"][data-season="christmas"] .cash-handoff .finish-order{background:#176448}
+@media print{.cash-handoff{display:none!important}}
+
+
+/* Nov 2026 — standalone welcome/checkout pages. No change to receipt printing or inventory sync. */
+.kiosk-body.kiosk-idle{background:#10203b;color:#fff}
+.kiosk-body.kiosk-idle .kiosk-header{display:none}
+.kiosk-body.kiosk-idle .customer-device{max-width:none;padding:0;margin:0;min-height:100dvh}
+.customer-welcome{isolation:isolate;position:relative;display:grid;place-items:center;min-height:100dvh;overflow:hidden;padding:48px 24px;background:radial-gradient(circle at 85% 15%,#b6471b 0,transparent 34%),linear-gradient(145deg,#0b172b 0%,#1b3664 58%,#132749 100%);color:#fff;text-align:center}
+.welcome-content{position:relative;z-index:2;width:min(100%,850px);margin:auto}
+.welcome-logo{width:clamp(110px,16vw,178px);max-height:155px;object-fit:contain;margin:0 auto 28px;filter:drop-shadow(0 14px 28px #0004)}
+.welcome-eyebrow,.welcome-footer{font-size:clamp(11px,1.3vw,15px);font-weight:800;letter-spacing:.24em;color:#efe2c8}
+.customer-welcome h1{font-size:clamp(47px,7.4vw,100px);line-height:1.05;letter-spacing:-.055em;margin:18px auto 22px;font-weight:850}
+.customer-welcome h1 span{color:#efe2c8}
+.welcome-description{font-size:clamp(17px,2.3vw,25px);line-height:1.5;max-width:630px;margin:0 auto 28px;color:#f9f4e9}
+.welcome-divider{display:flex;align-items:center;justify-content:center;gap:18px;color:#f4c9b4;margin:22px auto}
+.welcome-divider span{height:1px;width:68px;background:#9ec7ff7d}
+.welcome-thank-you{font-size:clamp(23px,3.5vw,38px);font-weight:750;margin:14px auto}
+.welcome-status{display:inline-block;max-width:540px;padding:13px 24px;border:1px solid #ffffff4a;border-radius:999px;background:#ffffff14;font-size:clamp(13px,1.7vw,17px);color:#f8f2e7}
+.welcome-footer{margin-top:42px;color:#f3c1a8}
+.welcome-footer span{padding:0 10px}
+.welcome-orbit{position:absolute;pointer-events:none;border:1px solid #ffffff1c;border-radius:50%;z-index:1}
+.welcome-orbit-a{width:650px;height:650px;right:-380px;top:-290px}
+.welcome-orbit-b{width:550px;height:550px;left:-390px;bottom:-330px}
+@media(max-width:650px){.customer-welcome{padding:38px 18px}.welcome-footer{letter-spacing:.12em}.welcome-logo{margin-bottom:18px}}
+@media(prefers-reduced-motion:no-preference){.welcome-content{animation:pos-welcome-in .6s ease both}@keyframes pos-welcome-in{from{opacity:.5;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}}
+@media print{.customer-welcome{display:none!important}}
+.kiosk-body.kiosk-completed .kiosk-order-summary{display:none}
+/* Cashier uses one focused screen at a time while the existing cart/stock code remains intact. */
+.cashier-stage-header{background:linear-gradient(135deg,#172f58,#bd4a1c);color:#fff;padding:27px 30px;margin:-22px -22px 23px;border-radius:20px 20px 12px 12px}
+.cashier-stage-badge{font-weight:850;letter-spacing:.15em;font-size:11px;color:#efe3ca}
+.cashier-stage-header h1{font-size:clamp(29px,4vw,44px);margin:10px 0 8px;line-height:1.15;color:#fff}
+.cashier-stage-header p{font-size:15px;line-height:1.5;color:#f8f3e8;max-width:680px}
+.cashier-stage-cancel{border:1px solid #fff8;background:#ffffff1d;color:white;padding:10px 17px;min-height:44px}
+.cashier-stage-cancel:hover:not(:disabled){background:#ffffff35}
+body[data-cashier-stage="customer"] .hero,
+body[data-cashier-stage="payment"] .hero,
+body[data-cashier-stage="external"] .hero,
+body[data-cashier-stage="handoff"] .hero,
+body[data-cashier-stage="customer"] .event-manager,
+body[data-cashier-stage="payment"] .event-manager,
+body[data-cashier-stage="external"] .event-manager,
+body[data-cashier-stage="handoff"] .event-manager,
+body[data-cashier-stage="customer"] .quick-toolbar,
+body[data-cashier-stage="payment"] .quick-toolbar,
+body[data-cashier-stage="external"] .quick-toolbar,
+body[data-cashier-stage="handoff"] .quick-toolbar{display:none!important}
+body[data-cashier-stage="customer"] .layout,
+body[data-cashier-stage="payment"] .layout,
+body[data-cashier-stage="external"] .layout,
+body[data-cashier-stage="handoff"] .layout{display:block;max-width:960px;margin:0 auto}
+body[data-cashier-stage="customer"] .layout>.panel:not(#cashier-checkout-panel),
+body[data-cashier-stage="payment"] .layout>.panel:not(#cashier-checkout-panel),
+body[data-cashier-stage="external"] .layout>.panel:not(#cashier-checkout-panel),
+body[data-cashier-stage="handoff"] .layout>.panel:not(#cashier-checkout-panel){display:none!important}
+body[data-cashier-stage="customer"] .receipt-studio,
+body[data-cashier-stage="payment"] .receipt-studio,
+body[data-cashier-stage="external"] .receipt-studio,
+body[data-cashier-stage="handoff"] .receipt-studio{display:none!important}
+body[data-cashier-stage="catalog"] .cash-terminal{display:none}
+body[data-cashier-stage="customer"] .cash-terminal{display:none}
+body[data-cashier-stage="customer"] .cashier-payment-help{display:none}
+body[data-cashier-stage="external"] .cash-terminal{display:none}
+body[data-cashier-stage="payment"] .cashier-customer-progress,
+body[data-cashier-stage="external"] .cashier-customer-progress,
+body[data-cashier-stage="handoff"] .cashier-customer-progress{display:none}
+body[data-cashier-stage="handoff"] .cash-terminal>:not(#cash-handoff){display:none!important}
+body[data-cashier-stage="handoff"] #receipt-request-status{display:none}
+body[data-cashier-stage="handoff"] .cashier-payment-help{display:none}
+body[data-cashier-stage="handoff"] #cashier-stage-header .cashier-stage-cancel{display:none}
+body[data-cashier-stage="handoff"] .cash-handoff{border:0;background:#fff;padding:24px}
+@media(max-width:650px){.cashier-stage-header{padding:22px 20px;margin:-22px -22px 20px}.customer-welcome h1{letter-spacing:-.04em}}
+
+/* Staging register scanner field: original Persen UI, no required hardware. */
+.pos-scan-form {padding:1rem; margin:0 0 1rem; border:2px solid #4566a0; background:#fcfaf6; border-radius:16px}
+.pos-scan-form label {display:block; margin-bottom:.5rem; color:#193360}
+.pos-scan-form label small {display:block; font-weight:400; margin-top:.25rem}
+.pos-scan-actions {display:flex; flex-wrap:wrap; gap:.6rem; align-items:stretch}
+.pos-scan-actions input {flex:2 1 230px; min-height:52px; font-size:1.1rem}
+.pos-scan-actions button {flex:1 1 160px; min-height:52px}
+#scan-status {margin:.6rem 0; font-weight:600; color:#182f58}
+#scan-search {min-height:48px}
+@media(prefers-reduced-motion:reduce){.pos-scan-form *{animation:none!important;transition:none!important}}
+
+.pos-label-export{margin:.8rem 0 1rem;padding:.7rem 1rem;background:#fff;border:1px solid #f3e9d6;border-radius:12px}
+.pos-label-export button{min-height:48px;font-weight:700}
+.pos-label-export .hint{margin:.45rem 0 0}
+
+/* Square Register-inspired staging refinement. Persen brand, not Square assets. */
+body.fast-mode #catalog{grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:11px}
+body.fast-mode .quick-product{min-height:153px;padding:15px;gap:8px;border-radius:13px;background:#fff;border:1px solid #eae6dd;box-shadow:0 2px 7px #103b6c0b}
+body.fast-mode .quick-product:hover:not(:disabled){background:#fdfbf7;box-shadow:0 6px 16px #174e9412}
+body.fast-mode .quick-product:focus-visible{outline:3px solid #ce511f;outline-offset:2px}
+body.fast-mode .quick-product .quick-symbol{width:43px;height:43px;border-radius:10px;background:#fbf8f1;font-size:23px}
+body.fast-mode .quick-product .quick-name{font-size:14px;line-height:1.23}
+body.fast-mode .quick-product .quick-detail{font-size:11px;margin-top:0}
+body.fast-mode .quick-product .quick-price{margin-top:auto;font-variant-numeric:tabular-nums}
+body.fast-mode .quick-product.event-featured{border-color:#eda683;box-shadow:inset 0 0 0 1px #eda683}
+.cart-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.cart-heading h2{margin:0}
+.clear-cart-action{border:1px solid #e5e0d5;background:#fff;color:#395079;border-radius:10px;padding:9px 12px;cursor:pointer;white-space:nowrap}
+.clear-cart-action:hover{background:#faf6ef}
+.live-cart-hint{margin:12px 0;color:#485f87}
+.customer-device .order-breakdown{border-top:1px solid #f4ebda;padding:10px 17px 12px}
+.order-breakdown>div{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:13px;padding:4px 0;color:#536b95}
+.order-breakdown strong{color:#1c3869;font-variant-numeric:tabular-nums}
+.live-preview-note{margin:0;padding:12px 17px 16px;background:#faf6ee;color:#224582;font-weight:700;font-size:12px;line-height:1.5}
+.kiosk-preview .kiosk-order-summary{border:1px solid #f2bca1;background:#f9fbff}
+.kiosk-preview .order-total-box strong{font-size:clamp(26px,5vw,38px)}
+.kiosk-preview .order-details summary{font-weight:850}
+.kiosk-preview #contact{display:none!important}
+.kiosk-preview .order-details .cart-row{font-size:14px;padding:11px 0}
+@media(min-width:1000px){
+ body.fast-mode[data-cashier-stage="catalog"] .layout>.panel:nth-child(2){position:sticky;top:12px;align-self:start;max-height:calc(100vh - 30px);overflow:auto}
+}
+@media(max-width:630px){
+ body.fast-mode #catalog{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ body.fast-mode .quick-product{min-height:142px;padding:11px}
+ .cart-heading{flex-wrap:wrap}
+ .order-summary-head{align-items:flex-start}
+ .order-total-box{max-width:45%}
+}
+
+/* Read-only stock lookup mode: distinct from adding a product to the cart. */
+.pos-scan-mode-toggle{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.8rem}
+.pos-scan-mode-toggle button{min-height:48px;border:1px solid #bbaf98;border-radius:10px;background:#fff;color:#193360;font-weight:700}
+.pos-scan-mode-toggle button.active{background:#182f58;color:#fff;border-color:#182f58}
+.pos-inventory-result{padding:.85rem;margin-top:.65rem;background:#fff;border:1px solid #bbaf98;border-radius:12px}
+.pos-inventory-name{display:block;font-size:1.12rem;margin-bottom:.7rem}
+.pos-inventory-result dl{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(7rem,1.4fr);gap:.4rem .8rem;margin:0}
+.pos-inventory-result dt{font-weight:600;color:#4d6080}
+.pos-inventory-result dd{margin:0;overflow-wrap:anywhere;font-weight:650}
+.pos-inventory-availability{margin:.8rem 0 0;font-weight:700;color:#182f58}
+
+.external-approval-panel{max-width:660px;margin:18px auto;padding:26px;border:2px solid #eb9c75;background:#fdfcf9;border-radius:18px}
+.external-approval-panel h3{font-size:26px;margin:9px 0 13px}
+.external-approval-total{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:15px;background:white;border:1px solid #f0e4cc;border-radius:12px}
+.external-approval-total strong{font-size:30px}
+.external-pay-to{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:12px 0;padding:16px 18px;background:#11213e;color:#fff;border-radius:14px}
+.external-pay-to span{flex-basis:100%;font-size:14px;opacity:.85}
+.external-pay-to strong{font-size:clamp(28px,6vw,40px);letter-spacing:.01em;overflow-wrap:anywhere}
+.external-pay-to button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:#fff;color:#11213e;font-weight:700}
+.external-approval-panel p{color:#455a7e;line-height:1.5}
+.external-approval-panel fieldset{border:1px solid #f1e5cd;border-radius:12px;padding:15px;margin:15px 0}
+.external-approval-panel legend{font-weight:900}
+.external-approval-check{display:flex;align-items:flex-start;gap:12px;padding:10px 0;font-weight:700}
+.external-approval-check input{flex:none;width:21px;height:21px;margin:2px 0}
+.external-approval-panel #external-owner-approve{min-height:58px;font-size:16px}
+.staff-badge-dialog{width:min(92vw,650px);max-height:90dvh;overflow-y:auto}
+.staff-badge-dialog form{display:grid;gap:7px}
+.staff-badge-dialog fieldset{border:1px solid #f1e5cd;border-radius:12px;padding:12px}
+.employee-home-badge-setup,.badge-setup-launch{display:block;margin:18px auto;padding:12px 18px;min-height:45px;background:#f9f5ec;border:1px solid #f2bfa5;color:#224480}
+body[data-staff-role="cashier"] .employee-home-badge-setup{display:none!important}
+
+body[data-cashier-stage="handoff"] #external-approval-panel{display:none!important}
+
+/* Christmas styling tokens for cashier screens; opt-in only, no checkout behavior. */
+:root[data-pos-season="christmas"]{--pos-holiday-green:#174b3c;--pos-holiday-red:#a82d39;--pos-holiday-gold:#d4aa56}
+:root[data-pos-season="christmas"] body{background:radial-gradient(circle at 90% 5%,#f6e6e5,transparent 36%),radial-gradient(circle at 5% 12%,#e4f2e8,transparent 40%),#f7faf6}
+:root[data-pos-season="christmas"] header{background:linear-gradient(110deg,#103a30,#1e5844 75%,#78343a);border-bottom:3px solid var(--pos-holiday-gold)}
+:root[data-pos-season="christmas"] .quick-product{border-color:#c7ded0}
+:root[data-pos-season="christmas"] .quick-product:focus-visible,:root[data-pos-season="christmas"] button:focus-visible{outline:3px solid #a77929;outline-offset:3px}
+:root[data-pos-season="christmas"] .employee-home-badge-setup{background:#e9f4eb;border-color:#8bb49b;color:#174b3c}
+@media(prefers-reduced-motion:reduce){:root[data-pos-season="christmas"] *, :root[data-pos-season="christmas"] *:before,:root[data-pos-season="christmas"] *:after{animation:none!important;transition:none!important}}
+
+
+/* Combined retail/showroom employee home — navigation only.
+   Keep the existing seasonal colors and never style customer/guest surfaces. */
+#employee-home{max-width:1040px;margin:16px auto;padding:20px 24px}
+#employee-home [hidden],#employee-home[hidden]{display:none!important}
+#employee-home .employee-home-brand{gap:12px}
+#employee-home .employee-home-idle{margin:9px 0}
+#employee-home .employee-home-intro{max-width:unset;margin:0 0 14px}
+#employee-home .employee-home-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#employee-home .employee-home-actions button{min-width:0;min-height:112px;padding:12px 14px;text-align:left;justify-content:center;touch-action:manipulation}
+#employee-home .employee-home-actions button>span{font-size:21px}
+#employee-home .employee-home-actions strong{font-size:17px;line-height:1.2}
+#employee-home .employee-home-actions small{font-size:12px;line-height:1.4}
+#employee-home .employee-home-actions button:disabled{opacity:.67;cursor:not-allowed;box-shadow:none;transform:none;background:#f5f4f2;border-color:#cdd4db;color:#384357}
+#employee-home .employee-home-actions button:disabled small{color:#455565}
+#employee-home .employee-home-actions button:disabled::after{display:none}
+#employee-home .employee-home-footer{display:flex;justify-content:flex-end;margin-top:12px}
+#employee-home .employee-home-footer button,#employee-home .employee-home-settings-actions button{min-height:48px;touch-action:manipulation}
+#employee-home .employee-home-settings-panel{text-align:left;max-width:720px;margin:0 auto;padding:18px;border:1px solid #f1e6cf;border-radius:14px;background:#fff;color:#19325e}
+#employee-home .employee-home-settings-panel h3{margin-top:0}
+#employee-home .employee-home-settings-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#employee-home .employee-home-settings-actions button{margin:0;width:100%;white-space:normal}
+#employee-home .employee-home-status{margin-top:10px}
+:root[data-pos-season="christmas"] #employee-home .employee-home-brand{grid-template-columns:58px minmax(0,1fr) 100px;padding:4px 0 10px}
+:root[data-pos-season="christmas"] #employee-home .employee-home-brand::after{width:100px;height:78px}
+:root[data-pos-season="christmas"] #employee-home .employee-home-brand img{width:58px;height:58px}
+:root[data-pos-season="christmas"] #employee-home .employee-home-settings-panel{background:#fffefa;border-color:#c5dccb;color:#174b3c}
+@media (min-width:850px) and (orientation:landscape){
+ #employee-home{margin:8px auto;padding:16px 22px}
+ #employee-home .employee-home-actions{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+ #employee-home .employee-home-actions button{min-height:118px}
+}
+@media (max-width:700px){
+ #employee-home{padding:18px 14px}
+ #employee-home .employee-home-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:420px){
+ #employee-home .employee-home-actions,#employee-home .employee-home-settings-actions{grid-template-columns:1fr}
+ :root[data-pos-season="christmas"] #employee-home .employee-home-brand{grid-template-columns:52px minmax(0,1fr)}
+}
+
+/* Cashier-only showroom container. Keep forms within iPad viewport and make the lock accessible. */
+#employee-home-showroom-host{min-width:0;width:100%;max-width:100%;overflow-wrap:anywhere}
+#employee-home-showroom-toolbar{display:flex;justify-content:flex-end;gap:12px;margin:0 0 12px}
+#employee-home-showroom-toolbar button{min-height:44px}
+#employee-home-showroom-host input,#employee-home-showroom-host select,#employee-home-showroom-host button{min-height:44px;max-width:100%}
+#employee-home-showroom-host .estimate-grid{min-width:0}
+#employee-home-showroom-host .estimate-grid>*{min-width:0}
+
+/* Phone-style PIN keypad (pin-pad.js) */
+.pin-pad{display:grid;grid-template-columns:repeat(3,minmax(64px,1fr));gap:10px;max-width:300px;margin:10px auto 6px}
+.pin-pad[hidden]{display:none!important}
+.pin-pad-key{min-height:60px;border-radius:999px;border:1px solid #ddd8cf;background:#fff;color:#112342;font-size:26px;font-weight:700;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.pin-pad-key:active{background:#112342;color:#fff}
+.pin-pad-clear,.pin-pad-back{font-size:17px;background:#f6f4f0}
+
+/* Low-stock alerts by size */
+.quick-product .quick-alert{font-size:11px;font-weight:850;color:#9a5b00;background:#fff4dc;border-radius:8px;padding:4px 7px;line-height:1.3}
+.variant-options small.variant-low{color:#9a5b00;font-weight:850}
+[data-pos-appearance="simple"] .quick-product .quick-alert{background:#fff!important;color:#111!important;border:1px solid #777}

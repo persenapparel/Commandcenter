@@ -6,7 +6,7 @@ function estimateText(e){
  const wrap=v=>{const result=[];let s=v;while(s.length>42){let p=s.lastIndexOf(' ',42);if(p<1)p=42;result.push(s.slice(0,p));s=s.slice(p).trimStart()}if(s)result.push(s);return result};
  if(!e||e.document_type!=='Estimate'||!/^EST-POS-[A-F0-9]{48}$/.test(e.invoice_number)||!Array.isArray(e.items)||e.items.length<1||e.items.length>40)throw Error('Invalid estimate payload');
  const date=new Date(e.created_at);if(!Number.isFinite(date.getTime()))throw Error('Invalid estimate date');
- const lines=['PERSEN APPAREL','Custom apparel | Long Island, NY','persenapparel.com','luke@persenapparel.com','(631) 644-0633','------------------------------------------','ESTIMATE - NOT PAID',...wrap(e.invoice_number),date.toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'})+' ET','',...wrap(clean(e.customer_name,150)),...wrap(clean(e.customer_phone,40)),...wrap(clean(e.customer_email,250)),'------------------------------------------'];
+ const lines=['SOUNDSIDE PRINT CO.','Custom apparel | Long Island, NY','persenapparel.com','luke@persenapparel.com','(631) 644-0633','------------------------------------------','ESTIMATE - NOT PAID',...wrap(e.invoice_number),date.toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'})+' ET','',...wrap(clean(e.customer_name,150)),...wrap(clean(e.customer_phone,40)),...wrap(clean(e.customer_email,250)),'------------------------------------------'];
  let subtotal=0;
  for(const item of e.items){
   const qty=int(item.qty,1,999),unit=int(item.unit_cents,0,10000000),line=int(qty*unit,0,100000000);

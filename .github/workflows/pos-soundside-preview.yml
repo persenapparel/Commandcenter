@@ -6,6 +6,8 @@ on:
     paths:
       - 'pos/soundside-pos.css'
       - 'pos/shot-tour.cjs'
+      - 'pos/guest-shot-tour.cjs'
+      - 'pos-guest/soundside-guest.css'
       - '.github/workflows/pos-soundside-preview.yml'
   workflow_dispatch:
 permissions:
@@ -38,6 +40,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pos-shots"
           node pos/shot-tour.cjs "$RUNNER_TEMP/pos-shots"
+          node pos/guest-shot-tour.cjs "$RUNNER_TEMP/pos-shots"
+      - name: TEMP print pictures into the log (removed after)
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/pos-shots" && tar czf /tmp/shots.tgz *.png && echo "SHOTS-BEGIN" && base64 -w0 /tmp/shots.tgz && echo && echo "SHOTS-END"
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v4
