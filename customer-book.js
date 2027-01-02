@@ -55,7 +55,7 @@
     return `${p.email ? `<a class="btn ghost sm" href="mailto:${encodeURIComponent(p.email)}">Email</a>` : ''}${tel ? `<a class="btn ghost sm" href="tel:${safe(tel)}">Call</a><a class="btn ghost sm" href="sms:${safe(tel)}">Text</a>` : ''}`;
   }
   function openBtn(p, label = 'Open') {
-    return p.contactId ? `<button type="button" class="btn ghost sm" data-click="select-contact" data-id="${safe(p.contactId)}">${label}</button>`
+    return p.contactId ? `<button type="button" class="btn ghost sm" data-cb="go" data-id="${safe(p.contactId)}">${label}</button>`
       : `<button type="button" class="btn ghost sm" data-cb="open" data-key="${safe(p.key)}" aria-expanded="${state.open === p.key}">${state.open === p.key ? 'Hide' : 'See orders'}</button>`;
   }
   function saveBtn(p) { return p.contactId ? '' : `<button type="button" class="btn primary sm" data-cb="save" data-key="${safe(p.key)}">Save as customer</button>`; }
@@ -106,7 +106,7 @@ ${!term && rows.length > shown.length ? `<button type="button" class="btn ghost 
   }
   function dups(b) {
     if (!b.duplicates.length) return '<p>No possible duplicates found.</p>';
-    const rec = (c) => `<li><span><strong>${safe(c.full_name || '(no name)')}</strong><small>${[c.email, c.phone, c.organization].filter(Boolean).map(safe).join(' · ') || 'No contact details'} · added ${d(c.created_at)}</small></span><button type="button" class="btn ghost sm" data-click="select-contact" data-id="${safe(c.id)}">Open</button></li>`;
+    const rec = (c) => `<li><span><strong>${safe(c.full_name || '(no name)')}</strong><small>${[c.email, c.phone, c.organization].filter(Boolean).map(safe).join(' · ') || 'No contact details'} · added ${d(c.created_at)}</small></span><button type="button" class="btn ghost sm" data-cb="go" data-id="${safe(c.id)}">Open</button></li>`;
     const per = (p) => `<li><span><strong>${safe(p.name)}</strong><small>${[...p.emails, ...p.phones.map(C.prettyPhone)].map(safe).join(' · ') || 'No contact details'} · ${p.orderCount} order${p.orderCount === 1 ? '' : 's'}</small></span>${openBtn(p)}</li>`;
     return `<p class="owner-mini">Nothing here is merged or deleted. Open each one and decide; you can move details over and delete the extra record yourself.</p><ul class="cb-cards">${b.duplicates.map((g) => `<li class="cb-card"><div><strong>${safe(g.reason)}</strong></div><ul class="cb-dup">${g.kind === 'records' ? g.people[0].contactIds.map((id) => (data.contacts || []).find((c) => c.id === id)).filter(Boolean).map(rec).join('') : g.people.map(per).join('')}</ul></li>`).join('')}</ul>`;
   }
@@ -130,17 +130,20 @@ ${state.problems.length ? `<p class="hub-err" role="status">Some orders didn't l
     const p = personFor(c.id);
     if (!p) return '<section class="crm-related" id="cust-book-summary"></section>';
     const others = p.contactIds.filter((id) => id !== c.id).map((id) => (data.contacts || []).find((x) => x.id === id)).filter(Boolean);
-    return `<div class="cb-summary" id="cust-book-summary" aria-label="Customer summary">${others.length ? `<p class="cb-dupnote" role="note">Possible duplicate: ${others.map((o) => `<button type="button" class="linkish" data-click="select-contact" data-id="${safe(o.id)}">${safe(o.full_name || o.email || 'another record')}</button>`).join(', ')} shares an email or phone with this customer. Nothing was merged.</p>` : ''}${tiles(p)}
+    return `<div class="cb-summary" id="cust-book-summary" aria-label="Customer summary">${others.length ? `<p class="cb-dupnote" role="note">Possible duplicate: ${others.map((o) => `<button type="button" class="linkish" data-cb="go" data-id="${safe(o.id)}">${safe(o.full_name || o.email || 'another record')}</button>`).join(', ')} shares an email or phone with this customer. Nothing was merged.</p>` : ''}${tiles(p)}
 <details class="cb-all" open><summary>Everything with ${safe(c.full_name || 'this customer')} (${p.timeline.length})${state.loading ? ' · loading more…' : ''}</summary>${timeline(p, 40)}<p class="owner-mini">Matched by email${p.emails.length > 1 ? 's' : ''} ${p.emails.map(safe).join(', ') || '—'}${p.phones.length ? ' and phone ' + p.phones.map(C.prettyPhone).map(safe).join(', ') : ''}. Walk-in register sales have no name, so they aren't here.</p></details></div>`;
   }
 
-  function afterRender() {
-    const s = document.getElementById('cb-search');
-    if (s && s.dataset.wired !== '1') {
-      s.dataset.wired = '1';
-      s.addEventListener('input', () => { state.search = s.value; const pos = s.selectionStart; paint(); afterRender(); const n = document.getElementById('cb-search'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) { /* ok */ } } });
-    }
-  }
+  function afterRender() { /* search is handled by the input listener below */ }
+  document.addEventListener('input', (e) => {
+    const s = e.target;
+    if (!s || s.id !== 'cb-search' || !owner) return;
+    state.search = s.value;
+    const pos = s.selectionStart;
+    paint();
+    const n = document.getElementById('cb-search');
+    if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) { /* ok */ } }
+  });
   const repaint = () => { paint(); afterRender(); };
 
   async function saveCustomer(key, btn) {
@@ -168,6 +171,7 @@ ${state.problems.length ? `<p class="hub-err" role="status">Some orders didn't l
     const act = b.dataset.cb;
     if (act === 'tab') { state.tab = b.dataset.id || 'everyone'; state.open = ''; repaint(); return; }
     if (act === 'open') { state.open = state.open === b.dataset.key ? '' : b.dataset.key; repaint(); return; }
+    if (act === 'go') { selectedContactId = b.dataset.id || ''; render(); document.getElementById('crm-record')?.scrollIntoView({ block: 'start' }); return; }
     if (act === 'all') { state.showAll = true; repaint(); return; }
     if (act === 'reload') { loadOrders(true); refresh(); return; }
     if (act === 'save') { saveCustomer(b.dataset.key, b); return; }
