@@ -34,3 +34,5 @@ header span{color:#EADFC8;opacity:.85;font-family:'Space Mono',ui-monospace,Menl
 .guest-dialkey:active{background:#EADFC8}
 .guest-dialkey-tool{background:#EADFC8}
 .guest-success-icon{background:#EADFC8;color:#14284B}
+.guest-progress-label,.guest-dialpad-title,.guest-item-name small{color:#5E6573}
+.guest-payment-option:focus-within{outline:2px solid #E4602A;outline-offset:3px}
