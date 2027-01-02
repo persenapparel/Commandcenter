@@ -1,5 +1,7 @@
 /* Customer book (customer-book.js) */
+.cb-wrap{scroll-margin-top:96px}
 .cb-wrap .owner-row{align-items:flex-start}
+.cb-tr>span:last-child{text-align:right}
 .cb-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px}
 .cb-tabs button{font:inherit;font-size:13px;font-weight:600;padding:7px 12px;border-radius:999px;border:1px solid #e4e1da;background:#fff;color:#22314a;cursor:pointer;min-height:36px}
 .cb-tabs button span{display:inline-block;min-width:20px;margin-left:4px;padding:0 6px;border-radius:999px;background:#f1efeb;font-size:12px;text-align:center}
@@ -7,7 +9,7 @@
 .cb-tabs button.active span{background:rgba(255,255,255,.18)}
 .cb-tabs button.cb-hot:not(.active) span{background:#fde6d9;color:#a83c12}
 .cb-table{margin-top:12px;border:1px solid #ece9e4;border-radius:14px;overflow:hidden;background:#fff}
-.cb-tr{display:grid;grid-template-columns:minmax(0,2.4fr) .7fr 1fr 1.1fr 1.1fr auto;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid #f0ede8;font-size:14px}
+.cb-tr{display:grid;grid-template-columns:minmax(0,2.4fr) 70px 110px 130px 130px 118px;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid #f0ede8;font-size:14px}
 .cb-tr:first-child{border-top:0}
 .cb-th{background:#faf8f4;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5c6779}
 .cb-name strong{font-weight:700}

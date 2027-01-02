@@ -22,7 +22,10 @@ async function ready(t) {
   await t.page.evaluate(() => document.fonts?.ready); await t.page.waitForTimeout(400);
 }
 const tab = async (t, id) => { await t.page.click(`[data-cb="tab"][data-id="${id}"]`); await t.page.waitForTimeout(200); };
-const book = (t, name) => t.page.locator('#cust-book-root').screenshot({ path: shot(name) });
+// Element pictures: hide the fixed top and bottom bars so they don't cover the panel.
+const HIDE = '.cc-bottom,.owner-header{visibility:hidden!important}';
+const el = async (t, sel, name) => { const tag = await t.page.addStyleTag({ content: HIDE }); await t.page.locator(sel).screenshot({ path: shot(name) }); await tag.evaluate((n) => n.remove()); };
+const book = (t, name) => el(t, '#cust-book-root', name);
 
 for (const [label, viewport] of [['desktop', { width: 1366, height: 900 }], ['phone', PHONE]]) {
   test(label + ': book tabs and a customer page', async () => {
@@ -42,7 +45,7 @@ for (const [label, viewport] of [['desktop', { width: 1366, height: 900 }], ['ph
       await t.page.waitForTimeout(300);
       await t.page.evaluate(() => window.scrollTo(0, 0));
       await t.page.screenshot({ path: shot(label + '-06-customer-page.png'), fullPage: false });
-      await t.page.locator('#cust-book-summary').screenshot({ path: shot(label + '-07-customer-summary.png') });
+      await el(t, '#cust-book-summary', label + '-07-customer-summary.png');
     } finally { await t.close(); }
   });
 }
