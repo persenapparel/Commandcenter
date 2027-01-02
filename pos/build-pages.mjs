@@ -51,8 +51,11 @@ function secureGuestEntry(value){
 // Live customer checkout page, pinned in code (owner approved Dec 10; Dec 12 re-pinned to the
 // build of ba3de33, the iPad phone-step fix; the Cloudflare
 // dashboard setting could not be changed). Production uses this address; the
-// POS_GUEST_ENTRY_URL setting must still be a valid guest address. To roll back: set it to the previous 'https://9eac52b3.commandcenter-4yg.pages.dev/pos-guest/'.
-const PRODUCTION_GUEST_ENTRY='https://57753e21.commandcenter-4yg.pages.dev/pos-guest/';
+// POS_GUEST_ENTRY_URL setting must still be a valid guest address.
+// Jan 2, 2027 (owner said go live): re-pinned to the build of 5427d85, the Soundside Print Co. look for the
+// customer screen. Only pos-guest/index.html and the new pos-guest/soundside-guest.css differ from ba3de33.
+// To roll back: set it to the previous 'https://57753e21.commandcenter-4yg.pages.dev/pos-guest/'.
+const PRODUCTION_GUEST_ENTRY='https://0a567486.commandcenter-4yg.pages.dev/pos-guest/';
 // The dashboard value is still checked, so a wrong setting still stops the build.
 const configuredGuestEntry=secureGuestEntry(process.env.POS_GUEST_ENTRY_URL||guestFallback);
 const guestEntry=production?secureGuestEntry(PRODUCTION_GUEST_ENTRY):configuredGuestEntry;
